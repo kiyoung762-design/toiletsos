@@ -1229,16 +1229,54 @@
     }
 
     function findNearestEmergency() {
-      if (filteredRestrooms.length === 0) {
-        setSearchRadius(15000);
+      // 1) 기준점을 항상 내 실제 현재 GPS 위치(myGpsPos)로 강제 동기화
+      isAutoFollowGps = true;
+      currentCenter = { lat: myGpsPos.lat, lng: myGpsPos.lng };
+      panMapTo(myGpsPos.lat, myGpsPos.lng);
+
+      // 2) 전체 데이터에서 내 실제 GPS 기준 물리적 거리를 다시 계산
+      const candidates = [];
+      for (const r of allRestrooms) {
+        if (!isValidKoreanAddress(r.address)) continue;
+        if (r.needsGeocode || !isFinite(r.lat) || !isFinite(r.lng)) continue;
+
+        const dist = calcDistanceMeters(myGpsPos.lat, myGpsPos.lng, r.lat, r.lng);
+        const openStatus = getRestroomOpenStatus(r);
+        candidates.push({
+          ...r,
+          distance: dist,
+          isClosed: openStatus.isClosed,
+          openStatusLabel: openStatus.label
+        });
       }
-      if (filteredRestrooms.length === 0) {
-        showToast('주변에 표시 가능한 화장실이 없습니다.');
+
+      if (candidates.length === 0) {
+        showToast('주변에 표시 가능한 화장실이 없습니다. 데이터나 위치 권한을 확인해 주세요.');
         return;
       }
-      selectedRestroom = filteredRestrooms[0];
+
+      // 3) 현재 문이 열려 있는 곳 중 내 위치에서 진짜 가장 가까운 곳 우선 선택
+      const openCandidates = candidates
+        .filter((c) => !c.isClosed)
+        .sort((a, b) => a.distance - b.distance);
+
+      // 모든 곳이 문 닫은 심야 시간대라면 전체 중 가장 가까운 곳을 선택
+      const nearest = openCandidates.length > 0
+        ? openCandidates[0]
+        : candidates.sort((a, b) => a.distance - b.distance)[0];
+
+      // 선택된 화장실이 현재 반경보다 멀다면 반경 자동 확장
+      if (nearest.distance > searchRadius) {
+        const nextRad = nearest.distance <= 5000 ? 5000 : 15000;
+        setSearchRadius(nextRad);
+      } else {
+        applyFiltersAndRender();
+      }
+
+      selectedRestroom = nearest;
       renderRestroomLists();
       updateMobileSpotlight();
+      showToast(`가장 가까운 [${normalizeRegionName(nearest.name)}] (${formatDistance(nearest.distance)}) 안내를 시작합니다!`);
       startSelectedWalkingNav();
     }
 
@@ -1851,4 +1889,4 @@
     });
   </script>
 </body>
-  </html>
+</html>
