@@ -497,6 +497,9 @@
     let mapMarkers = [];
     let userMarker = null;
     let navPolyline = null;
+    let navRouteCoords = [];
+    let navRouteTargetId = null;
+    let isFetchingNavRoute = false;
 
     let allRestrooms = [];
     let filteredRestrooms = [];
@@ -1234,19 +1237,72 @@
       if (selectedRestroom) startWalkingNavigation(selectedRestroom);
     }
 
+    async function fetchWalkingRouteCoords(startLat, startLng, endLat, endLng, targetId) {
+      if (isFetchingNavRoute) return;
+      isFetchingNavRoute = true;
+      try {
+        const url = `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`;
+        const resp = await fetch(url);
+        if (resp.ok) {
+          const data = await resp.json();
+          const coords = data?.routes?.[0]?.geometry?.coordinates;
+          if (Array.isArray(coords) && coords.length > 1 && activeNavTarget && activeNavTarget.id === targetId) {
+            navRouteCoords = coords.map(([lng, lat]) => ({ lat, lng }));
+            navRouteTargetId = targetId;
+          }
+        }
+      } catch (e) {
+        // 네트워크 제한 시 현재 위치 -> 목적지 직선 남은 경로 사용
+      } finally {
+        isFetchingNavRoute = false;
+      }
+    }
+
+    function buildRemainingRoutePath(curLat, curLng, target) {
+      // 이미 지나온 경로 좌표는 제거하고 현재 위치부터 목적지까지의 남은 구간만 반환
+      if (navRouteTargetId === target.id && navRouteCoords.length > 1) {
+        let closestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < navRouteCoords.length; i++) {
+          const d = calcDistanceMeters(curLat, curLng, navRouteCoords[i].lat, navRouteCoords[i].lng);
+          if (d < minDist) {
+            minDist = d;
+            closestIdx = i;
+          }
+        }
+        // 가장 가까운 지점 이후의 남은 경로만 유지 (지나간 앞부분은 삭제)
+        const remaining = navRouteCoords.slice(closestIdx + 1);
+        navRouteCoords = [{ lat: curLat, lng: curLng }, ...remaining];
+        return navRouteCoords;
+      }
+      return [
+        { lat: curLat, lng: curLng },
+        { lat: target.lat, lng: target.lng }
+      ];
+    }
+
     function startWalkingNavigation(target) {
       activeNavTarget = target;
+      navRouteCoords = [];
+      navRouteTargetId = target.id;
       toggleHeadingUpMode(true);
       const banner = document.getElementById('walkingNavBanner');
       if (banner) banner.classList.remove('hidden');
       updateWalkingNavProgress();
       panMapTo(currentUserPos.lat, currentUserPos.lng, 17);
+      fetchWalkingRouteCoords(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng, target.id).then(() => {
+        if (activeNavTarget && activeNavTarget.id === target.id) {
+          updateWalkingNavProgress();
+        }
+      });
     }
 
     function updateWalkingNavProgress() {
       if (!activeNavTarget) return;
       const dist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng);
-      const bearing = calcBearingDegrees(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng);
+      const remainingPath = buildRemainingRoutePath(currentUserPos.lat, currentUserPos.lng, activeNavTarget);
+      const nextPoint = remainingPath[1] || activeNavTarget;
+      const bearing = calcBearingDegrees(currentUserPos.lat, currentUserPos.lng, nextPoint.lat, nextPoint.lng);
       if (!hasGrantedLocation) {
         currentHeadingDeg = bearing;
         applyHeadingRotation();
@@ -1255,32 +1311,45 @@
       const nameEl = document.getElementById('navTargetName');
       const distEl = document.getElementById('navRemainDist');
       if (nameEl) nameEl.textContent = activeNavTarget.name;
-      if (distEl) distEl.textContent = `남은 거리 ${formatDistanceText(dist)}`;
+      if (distEl) {
+        distEl.textContent = dist <= 15
+          ? '🎉 목적지 화장실에 거의 도착했습니다!'
+          : `남은 거리 ${formatDistanceText(dist)}`;
+      }
+
+      // 기존 선을 완전히 지운 뒤, 지나간 자리는 제외하고 현재 위치부터 목적지까지만 다시 그림
+      if (navPolyline) {
+        if (mapEngine === 'kakao') navPolyline.setMap(null);
+        else if (leafletMap) leafletMap.removeLayer(navPolyline);
+        navPolyline = null;
+      }
+
+      if (dist <= 10) {
+        navRouteCoords = [];
+        return;
+      }
 
       if (mapEngine === 'kakao' && kakaoMap) {
-        if (navPolyline) navPolyline.setMap(null);
         navPolyline = new kakao.maps.Polyline({
-          path: [
-            new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng),
-            new kakao.maps.LatLng(activeNavTarget.lat, activeNavTarget.lng)
-          ],
+          path: remainingPath.map((pt) => new kakao.maps.LatLng(pt.lat, pt.lng)),
           strokeWeight: 6,
           strokeColor: '#2563eb',
-          strokeOpacity: 0.9,
+          strokeOpacity: 0.92,
           strokeStyle: 'solid'
         });
         navPolyline.setMap(kakaoMap);
       } else if (leafletMap) {
-        if (navPolyline) leafletMap.removeLayer(navPolyline);
         navPolyline = L.polyline(
-          [[currentUserPos.lat, currentUserPos.lng], [activeNavTarget.lat, activeNavTarget.lng]],
-          { color: '#2563eb', weight: 6, opacity: 0.9 }
+          remainingPath.map((pt) => [pt.lat, pt.lng]),
+          { color: '#2563eb', weight: 6, opacity: 0.92 }
         ).addTo(leafletMap);
       }
     }
 
     function stopWalkingNavigation() {
       activeNavTarget = null;
+      navRouteCoords = [];
+      navRouteTargetId = null;
       const banner = document.getElementById('walkingNavBanner');
       if (banner) banner.classList.add('hidden');
       if (navPolyline) {
