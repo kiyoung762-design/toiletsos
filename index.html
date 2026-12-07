@@ -2,8 +2,18 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>급똥 SOS - 전국 공중·개방화장실 긴급 안내</title>
+
+  <!-- 모바일 네이티브 앱(PWA) 설정 메타 태그 -->
+  <meta name="application-name" content="급똥 SOS" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="급똥 SOS" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#dc2626" />
+  <link id="dynamicAppManifest" rel="manifest" />
+  <link id="appleTouchIconLink" rel="apple-touch-icon" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -26,6 +36,9 @@
       overflow: hidden;
       background-color: #f8fafc;
       -webkit-tap-highlight-color: transparent;
+      overscroll-behavior-y: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -43,15 +56,59 @@
       z-index: 1;
       background-color: #e2e8f0;
     }
+    @keyframes splashPop {
+      0% { transform: scale(0.82) translateY(12px); opacity: 0; }
+      60% { transform: scale(1.04) translateY(-2px); opacity: 1; }
+      100% { transform: scale(1) translateY(0); opacity: 1; }
+    }
+    @keyframes sirenPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+      50% { transform: scale(1.08); box-shadow: 0 0 0 18px rgba(239, 68, 68, 0); }
+    }
+    .animate-splash-pop {
+      animation: splashPop 0.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .animate-siren-pulse {
+      animation: sirenPulse 1.3s infinite;
+    }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 1. 초심플 한 줄 슬림 상단 헤더 -->
+  <!-- 0. 인트로 스플래시 화면 (최상위권 럭셔리 펜트하우스 화장실 배경 + 3초 연출) -->
+  <!-- ===================================================================== -->
+  <div id="introSplashOverlay" onclick="dismissIntroSplash()" class="fixed inset-0 z-[100] bg-stone-950 text-white flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500 overflow-hidden">
+    <!-- 전체 배경: 최상위권 펜트하우스 골드 스마트 변기 이미지 -->
+    <img
+      id="introSplashImg"
+      src="watermarked_img_831431913747003643.png"
+      onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=1400&q=85';"
+      alt="급똥 SOS 최상위권 펜트하우스 화장실"
+      class="absolute inset-0 w-full h-full object-cover object-center scale-105 animate-splash-pop"
+    />
+    <!-- 가장자리만 살짝 눌러주는 시네마틱 비네팅 -->
+    <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-black/35 pointer-events-none"></div>
+
+    <!-- 중앙 고급 골드 '급 똥' 타이틀 -->
+    <div class="relative z-10 flex-1 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
+      <h1 class="text-6xl sm:text-8xl font-black tracking-[0.2em] pl-[0.2em] bg-gradient-to-b from-amber-100 via-amber-300 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_6px_24px_rgba(0,0,0,0.85)] animate-splash-pop">
+        급 똥
+      </h1>
+    </div>
+
+    <!-- 하단 슬림 안내 바 -->
+    <div class="relative z-10 mb-8 flex items-center gap-2 bg-stone-950/80 backdrop-blur-md border border-amber-400/40 px-4 py-2 rounded-full text-xs font-bold text-amber-100 shadow-xl">
+      <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+      <span>주변 개방화장실 탐색 중 · 화면 터치 시 즉시 입장</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 1. 상단 1줄 슬림 헤더 -->
   <!-- ===================================================================== -->
   <header id="appHeader" class="h-14 bg-white border-b border-slate-200 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 shrink-0 shadow-2xs">
-    <!-- 좌측: 로고 (5회 연속 터치 시 관리자 모드) + 현재 위치 (터치 시 GPS 갱신) -->
+    <!-- 좌측: 로고 (1회 터치 시 인트로 재감상 / 5회 연속 터치 시 관리자 모드) + 현재 위치 (터치 시 GPS 갱신) -->
     <div class="flex items-center gap-2 min-w-0">
       <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0 active:scale-95 transition" title="급똥 SOS">
         <span class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-base shadow-xs">🆘</span>
@@ -87,6 +144,11 @@
 
     <!-- 우측: 관리자 버튼(인증 시) & 긴급 쉴드(가짜전화) & 긴급 탐색 번개 아이콘 버튼 -->
     <div class="flex items-center gap-1.5 shrink-0">
+      <button id="installAppBtn" onclick="triggerPwaInstall()" title="스마트폰 홈 화면에 앱으로 설치" class="flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-2.5 py-1.5 rounded-xl shadow-xs active:scale-95 transition">
+        <i class="fa-solid fa-mobile-screen-button"></i>
+        <span>앱설치</span>
+      </button>
+
       <button id="devConfigOpenBtn" onclick="openDevSettingsModal()" class="hidden items-center gap-1 bg-slate-800 text-white text-xs font-bold px-2.5 py-1.5 rounded-xl active:scale-95">
         <i class="fa-solid fa-gear"></i>
         <span>관리자</span>
@@ -320,36 +382,29 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 5-1. 긴급 자리 회피용 페이크 콜(가짜 전화) 오버레이 -->
+  <!-- 5-0-1. 스마트폰 홈 화면 앱 설치 안내 모달 (아이폰 / 안드로이드 공용) -->
   <!-- ===================================================================== -->
-  <div id="fakeCallOverlay" class="hidden fixed inset-0 z-[70] bg-gradient-to-b from-slate-900 via-slate-800 to-black text-white flex flex-col justify-between p-8 select-none">
-    <div class="text-center mt-12">
-      <p id="fakeCallStatus" class="text-xs font-semibold text-emerald-400 tracking-widest uppercase">수신 전화</p>
-      <h2 class="text-3xl font-black mt-3 tracking-tight">팀장님 (긴급)</h2>
-      <p id="fakeCallTimer" class="text-sm text-slate-400 mt-2">휴대전화 · 대한민국</p>
-    </div>
-
-    <div class="flex flex-col items-center gap-8 mb-10">
-      <div id="fakeCallIncomingBtns" class="flex items-center justify-around w-full max-w-xs">
-        <button onclick="closeFakeCallShield()" class="flex flex-col items-center gap-2">
-          <span class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-2xl shadow-lg active:scale-90 transition">
-            <i class="fa-solid fa-phone-slash"></i>
-          </span>
-          <span class="text-xs text-slate-300">거절</span>
-        </button>
-        <button onclick="acceptFakeCallShield()" class="flex flex-col items-center gap-2">
-          <span class="w-16 h-16 rounded-full bg-emerald-500 flex items-center justify-center text-2xl shadow-lg animate-bounce active:scale-90 transition">
-            <i class="fa-solid fa-phone"></i>
-          </span>
-          <span class="text-xs text-slate-300">통화 받기</span>
+  <div id="pwaInstallGuideModal" class="hidden fixed inset-0 z-[65] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-10 h-10 rounded-2xl bg-red-600 text-white flex items-center justify-center text-xl shadow">🆘</span>
+          <div>
+            <h3 class="text-sm font-black text-slate-900">급똥 SOS 앱으로 설치하기</h3>
+            <p class="text-[11px] text-slate-500">바탕화면 아이콘으로 주소창 없이 1초 실행</p>
+          </div>
+        </div>
+        <button onclick="closePwaInstallModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
         </button>
       </div>
 
-      <button id="fakeCallEndBtn" onclick="closeFakeCallShield()" class="hidden flex-col items-center gap-2">
-        <span class="w-16 h-16 rounded-full bg-red-600 flex items-center justify-center text-2xl shadow-lg active:scale-90 transition">
-          <i class="fa-solid fa-phone-slash"></i>
-        </span>
-        <span class="text-xs text-slate-300">통화 종료</span>
+      <div id="pwaGuideBody" class="bg-slate-50 rounded-2xl p-3.5 text-xs text-slate-700 space-y-2.5 leading-relaxed">
+        <!-- 기기(아이폰/안드로이드)별 맞춤 설치 방법 자동 표시 -->
+      </div>
+
+      <button onclick="closePwaInstallModal()" class="w-full bg-slate-900 text-white text-xs font-black py-3 rounded-2xl">
+        확인
       </button>
     </div>
   </div>
@@ -389,6 +444,132 @@
     let logoTapTimer = null;
     let isGeocodingRunning = false;
     let lastOverpassCenterKey = '';
+    let deferredInstallPrompt = null;
+
+    // =========================================================================
+    // 6-0. PWA (스마트폰 홈 화면 앱 설치 & 전체화면 독립 실행 & 오프라인 캐시)
+    // =========================================================================
+    function setupNativeAppPwa() {
+      // 1. 고해상도 🆘 앱 아이콘 SVG -> PNG/DataURL 생성
+      const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+        <defs>
+          <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0%" stop-color="#ef4444"/>
+            <stop offset="100%" stop-color="#991b1b"/>
+          </linearGradient>
+        </defs>
+        <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+        <text x="256" y="255" font-family="sans-serif" font-weight="900" font-size="150" fill="#ffffff" text-anchor="middle">SOS</text>
+        <text x="256" y="385" font-family="sans-serif" font-weight="900" font-size="96" fill="#fef08a" text-anchor="middle">급똥</text>
+      </svg>`;
+      const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+
+      const appleIcon = document.getElementById('appleTouchIconLink');
+      if (appleIcon) appleIcon.href = iconDataUrl;
+
+      // 2. Web App Manifest 동적 연결 (standalone 전체화면 앱 모드)
+      const manifest = {
+        name: '급똥 SOS - 전국 공중·개방화장실 긴급 안내',
+        short_name: '급똥 SOS',
+        description: '내 주변 가장 가까운 공중·개방화장실 1초 긴급 도보 안내',
+        start_url: window.location.href,
+        display: 'standalone',
+        orientation: 'portrait',
+        background_color: '#0c0a09',
+        theme_color: '#dc2626',
+        icons: [
+          { src: iconDataUrl, sizes: '192x192', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: iconDataUrl, sizes: '512x512', type: 'image/svg+xml', purpose: 'any maskable' }
+        ]
+      };
+      const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+      const manifestLink = document.getElementById('dynamicAppManifest');
+      if (manifestLink) manifestLink.href = URL.createObjectURL(manifestBlob);
+
+      // 3. 이미 설치된 독립 앱(standalone)으로 실행 중이면 '앱설치' 버튼 숨김
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const installBtn = document.getElementById('installAppBtn');
+      if (isStandalone && installBtn) {
+        installBtn.classList.add('hidden');
+      }
+
+      // 4. 안드로이드/크롬 네이티브 설치 프롬프트 수신
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        if (installBtn) installBtn.classList.add('hidden');
+        showToast('🎉 홈 화면에 [급똥 SOS] 앱이 설치되었습니다!');
+      });
+
+      // 5. 오프라인 대비 인라인 Service Worker 등록 (HTTPS 환경에서 자동 동작)
+      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+        const swCode = `
+          const CACHE_NAME = 'geupddong-sos-v1';
+          self.addEventListener('install', (e) => {
+            self.skipWaiting();
+          });
+          self.addEventListener('activate', (e) => {
+            e.waitUntil(clients.claim());
+          });
+          self.addEventListener('fetch', (e) => {
+            if (e.request.method !== 'GET') return;
+            e.respondWith(
+              fetch(e.request)
+                .then((res) => {
+                  const copy = res.clone();
+                  caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+                  return res;
+                })
+                .catch(() => caches.match(e.request))
+            );
+          });
+        `;
+        try {
+          const swBlob = new Blob([swCode], { type: 'application/javascript' });
+          navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        } catch (e) {}
+      }
+    }
+
+    async function triggerPwaInstall() {
+      if (deferredInstallPrompt) {
+        deferredInstallPrompt.prompt();
+        const { outcome } = await deferredInstallPrompt.userChoice;
+        if (outcome === 'accepted') {
+          deferredInstallPrompt = null;
+        }
+        return;
+      }
+
+      const isIos = /iphone|ipad|ipod/i.test(navigator.userAgent);
+      const guideBody = document.getElementById('pwaGuideBody');
+      if (guideBody) {
+        if (isIos) {
+          guideBody.innerHTML = `
+            <p class="font-bold text-slate-900">🍎 아이폰(Safari) 홈 화면 추가 방법</p>
+            <p>1. 사파리 화면 하단의 <strong>[공유 버튼 <i class="fa-solid fa-arrow-up-from-bracket text-blue-600"></i>]</strong>을 누르세요.</p>
+            <p>2. 아래로 스크롤하여 <strong>[홈 화면에 추가 +]</strong>를 선택하세요.</p>
+            <p>3. 우측 상단 <strong>[추가]</strong>를 누르면 바탕화면에 <strong>🆘 급똥 SOS</strong> 앱 아이콘이 생성됩니다!</p>
+          `;
+        } else {
+          guideBody.innerHTML = `
+            <p class="font-bold text-slate-900">🤖 안드로이드(Chrome/삼성인터넷) 앱 설치 방법</p>
+            <p>1. 브라우저 우측 상단(또는 하단)의 <strong>[메뉴 ⋮ 또는 ≡]</strong> 버튼을 누르세요.</p>
+            <p>2. <strong>[홈 화면에 추가]</strong> 또는 <strong>[앱 설치]</strong>를 선택하세요.</p>
+            <p>3. 바탕화면에 생성된 <strong>🆘 급똥 SOS</strong> 아이콘을 누르면 인터넷 주소창 없이 전체화면 앱으로 바로 열립니다!</p>
+          `;
+        }
+      }
+      document.getElementById('pwaInstallGuideModal').classList.remove('hidden');
+    }
+
+    function closePwaInstallModal() {
+      document.getElementById('pwaInstallGuideModal').classList.add('hidden');
+    }
 
     // =========================================================================
     // 6-1. 공통 유틸리티, 주소/좌표 검증, 영업시간 판정, IndexedDB 저장소
@@ -417,9 +598,13 @@
       logoTapCount += 1;
       clearTimeout(logoTapTimer);
       logoTapTimer = setTimeout(() => {
+        if (logoTapCount === 1) {
+          showIntroSplash(3000);
+        }
         logoTapCount = 0;
-      }, 1500);
+      }, 320);
       if (logoTapCount >= 5) {
+        clearTimeout(logoTapTimer);
         logoTapCount = 0;
         if (sessionStorage.getItem('SOS_ADMIN_AUTH') === '1') {
           openDevSettingsModal();
@@ -2452,7 +2637,37 @@
     // =========================================================================
     // 15. 앱 부팅 초기화 (기존 잘못된 주소·좌표 자동 정화 포함)
     // =========================================================================
+    let introSplashTimer = null;
+
+    function showIntroSplash(durationMs = 3000) {
+      const splash = document.getElementById('introSplashOverlay');
+      if (!splash) return;
+      clearTimeout(introSplashTimer);
+      splash.dataset.dismissed = '0';
+      splash.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        splash.style.opacity = '1';
+      });
+      introSplashTimer = setTimeout(dismissIntroSplash, durationMs);
+    }
+
+    function dismissIntroSplash() {
+      const splash = document.getElementById('introSplashOverlay');
+      if (!splash || splash.dataset.dismissed === '1') return;
+      clearTimeout(introSplashTimer);
+      splash.dataset.dismissed = '1';
+      splash.style.opacity = '0';
+      setTimeout(() => {
+        splash.classList.add('hidden');
+      }, 450);
+    }
+
     window.addEventListener('DOMContentLoaded', async () => {
+      setupNativeAppPwa();
+
+      // 세련된 중세 황금 왕좌 화장실 인트로를 3초간 노출 후 자동 페이드아웃 (화면 터치 시 즉시 입장)
+      showIntroSplash(3000);
+
       if (sessionStorage.getItem('SOS_ADMIN_AUTH') === '1') {
         const btn = document.getElementById('devConfigOpenBtn');
         btn.classList.remove('hidden');
