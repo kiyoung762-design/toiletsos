@@ -25,7 +25,9 @@
     }
     html, body {
       width: 100%;
-      height: 100dvh;
+      height: 100%;
+      min-height: 100vh;
+      min-height: 100dvh;
       margin: 0;
       padding: 0;
       font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -43,8 +45,16 @@
     /* 지도 레이어 격리 및 타일 깨짐 방지 */
     #mapWrapper {
       position: relative;
+      width: 100%;
+      height: 100%;
+      min-height: 320px;
       z-index: 1;
       isolation: isolate;
+    }
+    #mapContainer {
+      width: 100%;
+      height: 100%;
+      min-height: 320px;
     }
     #mapContainer img {
       max-width: none !important;
@@ -1755,8 +1765,36 @@
     // =========================================================================
     // 10. 앱 초기 구동 (window.onload)
     // =========================================================================
+    // 10. 앱 초기 구동 (window.onload) 및 인앱 브라우저 높이 보정
+    // =========================================================================
+    function syncViewportHeightForInAppBrowser() {
+      const vh = window.innerHeight;
+      if (vh > 0) {
+        document.documentElement.style.height = `${vh}px`;
+        document.body.style.height = `${vh}px`;
+      }
+      const header = document.getElementById('mainAppHeader');
+      const mapWrapper = document.getElementById('mapWrapper');
+      const mapContainer = document.getElementById('mapContainer');
+      if (mapWrapper && mapContainer && vh > 0) {
+        const headerH = (header && !header.classList.contains('hidden')) ? header.offsetHeight : 0;
+        const targetH = Math.max(300, vh - headerH);
+        mapWrapper.style.height = `${targetH}px`;
+        mapContainer.style.height = `${targetH}px`;
+      }
+      if (mapProvider === 'KAKAO' && kakaoMap) {
+        kakaoMap.relayout();
+      } else if (leafletMap) {
+        leafletMap.invalidateSize();
+      }
+    }
+
+    window.addEventListener('resize', syncViewportHeightForInAppBrowser);
+    window.addEventListener('orientationchange', () => setTimeout(syncViewportHeightForInAppBrowser, 250));
+
     window.onload = async function () {
       initAppMode();
+      syncViewportHeightForInAppBrowser();
 
       const savedList = await loadRestroomsFromIndexedDB();
       if (Array.isArray(savedList) && savedList.length > 0) {
@@ -1767,6 +1805,8 @@
 
       updateCsvBadgeCount();
       initMapSystem();
+      setTimeout(syncViewportHeightForInAppBrowser, 300);
+      setTimeout(syncViewportHeightForInAppBrowser, 900);
       requestMyLocation(false);
     };
   </script>
