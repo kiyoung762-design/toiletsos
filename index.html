@@ -105,19 +105,22 @@
 
   <!-- 상단 헤더 & 필터 영역 -->
   <header id="mainAppHeader" class="bg-white border-b border-slate-200 px-3 sm:px-5 pb-2 safe-top shadow-sm z-30 shrink-0">
-    <!-- 1행: 로고 + 권역 드롭다운 + 내위치 GPS + SOS 최단 + 지도·API 설정 -->
+    <!-- 1행: 로고 + 권역 드롭다운 + 내위치 GPS + SOS 최단 (일반 사용자 전용 깔끔한 UI) -->
     <div class="flex items-center justify-between gap-1.5 py-1.5">
-      <div class="flex items-center gap-1.5 min-w-0">
+      <div onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 min-w-0 cursor-pointer" title="급똥 SOS">
         <div class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-sm shadow-sm shrink-0">
           🆘
         </div>
         <div class="min-w-0">
-          <h1 class="text-sm sm:text-base font-black tracking-tight text-slate-900 leading-none truncate">급똥 SOS</h1>
+          <div class="flex items-center gap-1">
+            <h1 class="text-sm sm:text-base font-black tracking-tight text-slate-900 leading-none truncate">급똥 SOS</h1>
+            <span id="devModeIndicator" class="hidden px-1.5 py-0.5 rounded bg-slate-900 text-amber-300 text-[9px] font-black">DEV</span>
+          </div>
           <p id="locationLabel" class="text-[10px] text-slate-500 font-semibold truncate mt-0.5">내 위치 탐색 중...</p>
         </div>
       </div>
 
-      <div class="flex items-center gap-1 shrink-0">
+      <div class="flex items-center gap-1.5 shrink-0">
         <!-- 전국 권역 빠른 이동 -->
         <select id="presetRegionSelect" onchange="jumpToPresetRegion(this.value)" aria-label="지역 선택" class="h-9 px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold focus:outline-none">
           <option value="GPS">📍 내 위치</option>
@@ -145,15 +148,15 @@
         </button>
 
         <!-- 긴급 최단거리 도보안내 바로 시작 -->
-        <button onclick="findNearestEmergency()" class="h-9 px-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-[11px] font-black shadow-sm flex items-center gap-1 shrink-0">
+        <button onclick="findNearestEmergency()" class="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-[11px] font-black shadow-sm flex items-center gap-1 shrink-0">
           <span>⚡</span>
           <span>SOS 최단</span>
         </button>
 
-        <!-- 지도 엔진 & 공공데이터 API 설정 -->
-        <button onclick="openApiModal()" class="h-9 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-white text-[11px] font-bold flex items-center gap-1 shrink-0">
-          <span>⚙️</span>
-          <span class="hidden sm:inline">지도·API</span>
+        <!-- 개발자 모드 활성화 시에만 노출되는 API 설정 버튼 -->
+        <button id="devSettingsBtn" onclick="openApiModal()" class="hidden h-9 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-amber-300 text-[11px] font-bold items-center gap-1 shrink-0">
+          <span>🛠️</span>
+          <span>개발자</span>
         </button>
       </div>
     </div>
@@ -207,11 +210,11 @@
         <div id="mapContainer" class="w-full h-full bg-slate-200"></div>
       </div>
 
-      <!-- 지도 우측 상단 카카오맵 상태 & 설정 바로가기 배지 -->
-      <div class="absolute top-3 right-3 z-20 flex items-center bg-white/95 backdrop-blur-sm p-1 rounded-2xl shadow-lg border border-slate-200 gap-1">
+      <!-- 개발자 모드 전용 카카오맵 상태 배지 (일반 사용자 화면에서는 숨김) -->
+      <div id="devMapBadgeBox" class="hidden absolute top-3 right-3 z-20 items-center bg-slate-900/90 backdrop-blur-sm p-1 rounded-2xl shadow-lg border border-slate-700 gap-1">
         <button onclick="openApiModal()" id="kakaoStatusPill" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-[#FEE500] text-[#191919] flex items-center gap-1 shadow-xs">
-          <span>💬</span>
-          <span id="kakaoStatusText">카카오맵 키 등록</span>
+          <span>🛠️</span>
+          <span id="kakaoStatusText">개발자 API 설정</span>
         </button>
       </div>
 
@@ -394,9 +397,12 @@
   <!-- 카카오맵 & 공공데이터 API 설정 모달 -->
   <div id="apiModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4" onclick="closeApiModal()">
     <div class="bg-white w-full md:max-w-lg rounded-t-3xl md:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] animate-sheet-up" onclick="event.stopPropagation()">
-      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0">
-        <h3 class="text-base font-black text-slate-900">💬 카카오맵 & 공공데이터 API 설정</h3>
-        <button onclick="closeApiModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black flex items-center justify-center">✕</button>
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-900 text-white">
+        <div>
+          <span class="text-[10px] font-black text-amber-300 uppercase tracking-wider">Developer Mode</span>
+          <h3 class="text-base font-black">🛠️ 개발자 모드 · 카카오맵 & 공공데이터 API</h3>
+        </div>
+        <button onclick="closeApiModal()" class="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 text-white font-black flex items-center justify-center">✕</button>
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4 text-xs">
@@ -407,7 +413,7 @@
             <span class="px-2 py-0.5 rounded-full bg-[#FEE500] text-[#191919] text-[10px] font-black">카드등록 없음</span>
           </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">
-            카카오 디벨로퍼스(developers.kakao.com)에서 발급받은 <b>JavaScript 키</b>를 입력하면 한국 카카오맵과 카카오 로드뷰가 즉시 적용됩니다.
+            일반 사용자에게는 이 설정창이 보이지 않습니다. 배포 전 코드 상단의 <b>DEFAULT_KAKAO_KEY</b>에 키를 넣으면 모든 사용자에게 카카오맵이 기본 적용됩니다.
           </p>
           <input id="inputKakaoKey" type="text" placeholder="카카오 디벨로퍼스 JavaScript 키 붙여넣기" class="w-full px-3 py-2.5 rounded-xl border border-amber-300 bg-white text-slate-900 font-semibold focus:outline-none focus:border-slate-900" />
           <div class="flex items-center justify-between gap-2 bg-white px-3 py-2 rounded-xl border border-amber-200">
@@ -425,12 +431,41 @@
           <input id="inputPublicApiKey" type="text" placeholder="공공데이터포털 일반 인증키(Decoding) 입력" class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 font-medium" />
           <input id="inputRegionKeyword" type="text" placeholder="조회할 시군구명 (예: 광산구, 강남구, 해운대구)" class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 font-medium" />
         </div>
+
+        <!-- 3. 개발자 모드 종료 버튼 -->
+        <div class="pt-1">
+          <button type="button" onclick="exitDeveloperMode()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">
+            일반 사용자 모드로 돌아가기 (개발자 버튼 숨기기)
+          </button>
+        </div>
       </div>
 
       <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex gap-2 safe-bottom shrink-0">
         <button type="button" onclick="saveAndApplySettings()" class="flex-1 py-3 rounded-2xl bg-[#FEE500] hover:brightness-95 text-[#191919] text-xs font-black shadow">
-          카카오맵 설정 저장 및 적용
+          설정 저장 및 지도·데이터 적용
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 개발자 모드 비밀번호 인증 모달 -->
+  <div id="devAuthModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/75 backdrop-blur-xs flex items-center justify-center p-4" onclick="closeDevAuthModal()">
+    <div class="bg-white w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden flex flex-col animate-sheet-up" onclick="event.stopPropagation()">
+      <div class="px-5 py-4 bg-slate-900 text-white flex items-center justify-between">
+        <div>
+          <span class="text-[10px] font-black text-amber-300 uppercase tracking-wider">Developer Auth</span>
+          <h3 class="text-sm font-black">🔐 개발자 인증 비밀번호 입력</h3>
+        </div>
+        <button type="button" onclick="closeDevAuthModal()" class="w-8 h-8 rounded-full bg-slate-800 hover:bg-slate-700 text-white text-xs font-black flex items-center justify-center">✕</button>
+      </div>
+      <div class="p-5 space-y-3">
+        <p class="text-xs text-slate-600 font-medium">관리자 전용 설정에 접근하려면 비밀번호를 입력하세요.</p>
+        <input id="inputDevPassword" type="password" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') verifyDevPassword()" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-slate-50 text-slate-900 text-sm font-bold focus:outline-none focus:border-slate-900" />
+        <p id="devAuthErrorText" class="hidden text-[11px] font-extrabold text-rose-600">비밀번호가 일치하지 않습니다.</p>
+        <div class="flex gap-2 pt-1">
+          <button type="button" onclick="closeDevAuthModal()" class="flex-1 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-extrabold">취소</button>
+          <button type="button" onclick="verifyDevPassword()" class="flex-1 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-extrabold shadow">확인</button>
+        </div>
       </div>
     </div>
   </div>
@@ -444,75 +479,365 @@
 
   <script>
     // =========================================================================
-    // 1. 전국 주요 공중·개방화장실 샘플 데이터
+    // [개발자 설정 상수] 발급받은 카카오맵 JavaScript 키를 아래 따옴표 안에 넣으면
+    // 일반 사용자도 별도 설정 없이 접속 즉시 카카오맵이 기본으로 실행됩니다.
     // =========================================================================
-    const SAMPLE_RESTROOMS = [
-      // 광주 광산·송정 권역
-      { id: 'gj-1', name: '쌍암공원 중앙 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '광주광역시 광산구 첨단중앙로 182번길 39', lat: 35.2226, lng: 126.8469, hours: '24시간 상시 개방', accessNote: '비밀번호 없음 · 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
-      { id: 'gj-2', name: '롯데마트 첨단점 1층 개방화장실', type: '대형마트·쇼핑몰', category: 'MALL', address: '광주광역시 광산구 첨단강변로 99', lat: 35.2179, lng: 126.8512, hours: '10:00 ~ 23:00', accessNote: '매장 영업시간 내 무료 자유 이용', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
-      { id: 'gj-3', name: '광주송정역 대합실(개찰구 밖) 화장실', type: '기차·지하철 역사', category: 'TRANSIT', address: '광주광역시 광산구 상무대로 201', lat: 35.1375, lng: 126.7912, hours: '04:30 ~ 01:00', accessNote: '승차권 없이 개찰구 외부 무료 이용', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
-      { id: 'gj-4', name: '광주보훈병원 본관 1층 로비 화장실', type: '종합병원·도서관', category: 'HOSPITAL_LIB', address: '광주광역시 광산구 첨단월봉로 99', lat: 35.2155, lng: 126.8421, hours: '24시간 응급실·로비 개방', accessNote: '방문객·일반인 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
-      { id: 'gj-5', name: '수완호수공원 야외 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '광주광역시 광산구 장덕동 1678', lat: 35.1912, lng: 126.8245, hours: '24시간 상시 개방', accessNote: '비밀번호 없음 · 상시 열림', is24h: true, disabled: true, diaper: false, bell: true, status: 'OPEN', hasTissue: true, rating: 4.3 },
+    const DEFAULT_KAKAO_KEY = '';
+    const DEFAULT_PUBLIC_DATA_KEY = '';
+    const DEV_ACCESS_PASSWORD = 'kis1980011!!';
 
-      // 서울 강남·코엑스
-      { id: 'seoul-1', name: '강남역 지하상가 11번출구 방면 화장실', type: '지하철·역사', category: 'TRANSIT', address: '서울특별시 강남구 강남대로 396', lat: 37.4981, lng: 127.0276, hours: '05:30 ~ 24:00', accessNote: '개찰구 외부 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.4 },
-      { id: 'seoul-2', name: '스타필드 코엑스몰 별마당 인근 화장실', type: '대형마트·쇼핑몰', category: 'MALL', address: '서울특별시 강남구 영동대로 513', lat: 37.5116, lng: 127.0595, hours: '10:30 ~ 22:00', accessNote: '비밀번호 없음 · 쾌적 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 },
-
-      // 서울 홍대·여의도
-      { id: 'seoul-3', name: '홍대입구역 8번출구 공항철도 연결 화장실', type: '지하철·역사', category: 'TRANSIT', address: '서울특별시 마포구 양화로 188', lat: 37.5575, lng: 126.9245, hours: '05:20 ~ 24:00', accessNote: '개찰구 밖 자유 출입', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
-      { id: 'seoul-4', name: '여의도 한강공원 물빛광장 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '서울특별시 영등포구 여의동로 330', lat: 37.5284, lng: 126.9328, hours: '24시간 상시 개방', accessNote: '24시간 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.4 },
-
-      // 서울역·광화문
-      { id: 'seoul-5', name: '서울역 KTX 대합실 2층 공중화장실', type: '기차·지하철 역사', category: 'TRANSIT', address: '서울특별시 용산구 한강대로 405', lat: 37.5547, lng: 126.9707, hours: '24시간 상시 개방', accessNote: '누구나 무료 이용 가능', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
-      { id: 'seoul-6', name: '광화문광장 세종대왕상 지하 해치마당 화장실', type: '공중화장실', category: 'PUBLIC', address: '서울특별시 종로구 세종대로 172', lat: 37.5724, lng: 126.9769, hours: '06:00 ~ 23:00', accessNote: '무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
-
-      // 인천
-      { id: 'ic-1', name: '송도 센트럴파크 한옥마을 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '인천광역시 연수구 테크노파크로 196', lat: 37.3925, lng: 126.6398, hours: '24시간 상시 개방', accessNote: '무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
-      { id: 'ic-2', name: '인천국제공항 제1여객터미널 1층 입국장 화장실', type: '공항·역사', category: 'TRANSIT', address: '인천광역시 중구 공항로 272', lat: 37.4492, lng: 126.4512, hours: '24시간 상시 개방', accessNote: '24시간 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 },
-
-      // 경기 수원·판교
-      { id: 'gg-1', name: '수원역 AK플라자 연결 대합실 화장실', type: '기차·지하철 역사', category: 'TRANSIT', address: '경기도 수원시 팔달구 덕영대로 924', lat: 37.2659, lng: 127.0001, hours: '05:00 ~ 24:00', accessNote: '개찰구 외부 자유 이용', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
-      { id: 'gg-2', name: '판교역 현대백화점 1층 개방화장실', type: '대형마트·쇼핑몰', category: 'MALL', address: '경기도 성남시 분당구 판교역로 146번길 20', lat: 37.3927, lng: 127.1120, hours: '10:30 ~ 20:30', accessNote: '영업시간 내 무료 이용', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 },
-
-      // 대전·세종
-      { id: 'dj-1', name: '대전역 서광장 공중화장실', type: '기차·지하철 역사', category: 'TRANSIT', address: '대전광역시 동구 중앙로 215', lat: 36.3325, lng: 127.4342, hours: '24시간 상시 개방', accessNote: '24시간 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.4 },
-
-      // 대구
-      { id: 'dg-1', name: '반월당역 지하쇼핑센터 중앙 화장실', type: '지하철·역사', category: 'TRANSIT', address: '대구광역시 중구 달구벌대로 2100', lat: 35.8581, lng: 128.5944, hours: '05:30 ~ 24:00', accessNote: '개찰구 외부 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
-
-      // 부산
-      { id: 'bs-1', name: '서면역 지하상가 대현프리몰 화장실', type: '지하철·역사', category: 'TRANSIT', address: '부산광역시 부산진구 중앙대로 692', lat: 35.1578, lng: 129.0600, hours: '05:30 ~ 24:00', accessNote: '개찰구 밖 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
-      { id: 'bs-2', name: '해운대해수욕장 이벤트광장 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '부산광역시 해운대구 해운대해변로 264', lat: 35.1587, lng: 129.1604, hours: '24시간 상시 개방', accessNote: '24시간 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
-
-      // 울산·전주·강릉·제주
-      { id: 'us-1', name: '태화강국가정원 만남의광장 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '울산광역시 중구 태화강국가정원길 154', lat: 35.5472, lng: 129.2981, hours: '24시간 상시 개방', accessNote: '무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
-      { id: 'jj-1', name: '전주한옥마을 경기전 정문 앞 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '전북특별자치도 전주시 완산구 태조로 44', lat: 35.8147, lng: 127.1496, hours: '24시간 상시 개방', accessNote: '무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
-      { id: 'gn-1', name: '경포해변 중앙광장 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '강원특별자치도 강릉시 창해로 514', lat: 37.8058, lng: 128.9073, hours: '24시간 상시 개방', accessNote: '무료 개방', is24h: true, disabled: true, diaper: false, bell: true, status: 'OPEN', hasTissue: true, rating: 4.4 },
-      { id: 'jeju-1', name: '제주국제공항 1층 도착장 동측 화장실', type: '공항·역사', category: 'TRANSIT', address: '제주특별자치도 제주시 공항로 2', lat: 33.5070, lng: 126.4934, hours: '05:00 ~ 23:30', accessNote: '무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 }
-    ];
-
+    // =========================================================================
+    // 1. 전국 주요 공중·개방화장실 샘플 데이터 & 권역 좌표
+    // =========================================================================
     const PRESET_COORDS = {
-      GWANGJU: { lat: 35.2215, lng: 126.8475, label: '광주 광산구 첨단' },
-      SEOUL_GANGNAM: { lat: 37.5015, lng: 127.0395, label: '서울 강남·코엑스' },
-      SEOUL_HONGDAE: { lat: 37.5565, lng: 126.9245, label: '서울 홍대·여의도' },
-      SEOUL_STATION: { lat: 37.5560, lng: 126.9723, label: '서울역·광화문' },
-      INCHEON: { lat: 37.3925, lng: 126.6398, label: '인천 송도·공항' },
-      GYEONGGI: { lat: 37.2659, lng: 127.0001, label: '경기 수원·판교' },
-      DAEJEON: { lat: 36.3325, lng: 127.4342, label: '대전역 일대' },
-      DAEGU: { lat: 35.8581, lng: 128.5944, label: '대구 동성로·반월당' },
-      BUSAN: { lat: 35.1578, lng: 129.0600, label: '부산 서면·해운대' },
-      ULSAN: { lat: 35.5472, lng: 129.2981, label: '울산 태화강' },
-      JEONJU: { lat: 35.8147, lng: 127.1496, label: '전주한옥마을' },
-      GANGNEUNG: { lat: 37.8058, lng: 128.9073, label: '강릉 경포해변' },
-      JEJU: { lat: 33.5070, lng: 126.4934, label: '제주국제공항' }
+      GWANGJU: { lat: 35.1396, lng: 126.7936, label: '광주 광산구 · 광주송정역' },
+      SEOUL_GANGNAM: { lat: 37.4979, lng: 127.0276, label: '서울 강남역 · 코엑스' },
+      SEOUL_HONGDAE: { lat: 37.5572, lng: 126.9247, label: '서울 홍대입구 · 여의도' },
+      SEOUL_STATION: { lat: 37.5547, lng: 126.9707, label: '서울역 · 광화문' },
+      INCHEON: { lat: 37.3865, lng: 126.6435, label: '인천 송도 · 인천공항' },
+      GYEONGGI: { lat: 37.2660, lng: 127.0001, label: '경기 수원역 · 판교' },
+      DAEJEON: { lat: 36.3325, lng: 127.4342, label: '대전역 · 세종호수공원' },
+      DAEGU: { lat: 35.8691, lng: 128.5944, label: '대구 동성로 · 반월당' },
+      BUSAN: { lat: 35.1578, lng: 129.0591, label: '부산 서면 · 해운대' },
+      ULSAN: { lat: 35.5458, lng: 129.3015, label: '울산 태화강 국가정원' },
+      JEONJU: { lat: 35.8152, lng: 127.1526, label: '전북 전주 한옥마을' },
+      GANGNEUNG: { lat: 37.8056, lng: 128.9078, label: '강원 강릉 경포해변' },
+      JEJU: { lat: 33.5066, lng: 126.4929, label: '제주 국제공항 · 동문시장' }
     };
 
+    const SAMPLE_RESTROOMS = [
+      {
+        id: 'gj-1',
+        name: '광주송정역 1층 맞이방 공중화장실',
+        type: '역사화장실',
+        category: 'TRANSIT',
+        address: '광주광역시 광산구 상무대로 201',
+        lat: 35.1376,
+        lng: 126.7911,
+        hours: '04:30 ~ 01:30',
+        accessNote: '개찰구 밖 위치 · 비밀번호 없음',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.8
+      },
+      {
+        id: 'gj-2',
+        name: '1913송정역시장 공영 개방화장실',
+        type: '공중화장실',
+        category: 'PUBLIC',
+        address: '광주광역시 광산구 송정로8번길 13',
+        lat: 35.1391,
+        lng: 126.7931,
+        hours: '24시간 상시 개방',
+        accessNote: '시장 중앙 쉼터 옆 · 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.6
+      },
+      {
+        id: 'gj-3',
+        name: '광산구청 민원실 개방화장실',
+        type: '공공기관 개방',
+        category: 'PUBLIC',
+        address: '광주광역시 광산구 광산로29번길 15',
+        lat: 35.1397,
+        lng: 126.7939,
+        hours: '평일 09:00 ~ 18:00 (1층 일부 24시)',
+        accessNote: '1층 로비 우측 · 비밀번호 없음',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.9
+      },
+      {
+        id: 'gj-4',
+        name: '수완호수공원 야외 공중화장실',
+        type: '공원화장실',
+        category: 'PUBLIC',
+        address: '광주광역시 광산구 장덕동 1672',
+        lat: 35.1904,
+        lng: 126.8245,
+        hours: '24시간 상시 개방',
+        accessNote: '산책로 데크 입구 · 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: false,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.5
+      },
+      {
+        id: 'gj-5',
+        name: '첨단쌍암공원 중앙 공중화장실',
+        type: '공원화장실',
+        category: 'PUBLIC',
+        address: '광주광역시 광산구 첨단중앙로 182',
+        lat: 35.2225,
+        lng: 126.8471,
+        hours: '24시간 상시 개방',
+        accessNote: '공원 관리사무소 옆 · 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.7
+      },
+      {
+        id: 'seoul-gn-1',
+        name: '강남역 지하상가 중앙 공중화장실',
+        type: '지하철역사',
+        category: 'TRANSIT',
+        address: '서울특별시 강남구 강남대로 지하 396',
+        lat: 37.4981,
+        lng: 127.0278,
+        hours: '05:00 ~ 01:00',
+        accessNote: '2호선·신분당선 환승통로 인근',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.6
+      },
+      {
+        id: 'seoul-gn-2',
+        name: '스타필드 코엑스몰 B1 라이브플라자 화장실',
+        type: '쇼핑몰 개방',
+        category: 'MALL',
+        address: '서울특별시 강남구 영동대로 513',
+        lat: 37.5116,
+        lng: 127.0592,
+        hours: '10:30 ~ 22:00',
+        accessNote: '매장 이용 무관 무료 개방',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.9
+      },
+      {
+        id: 'seoul-hd-1',
+        name: '홍대입구역 경의선숲길 입구 공중화장실',
+        type: '공원화장실',
+        category: 'PUBLIC',
+        address: '서울특별시 마포구 양화로 188',
+        lat: 37.5575,
+        lng: 126.9254,
+        hours: '24시간 상시 개방',
+        accessNote: '3번 출구 공원 초입 위치',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.5
+      },
+      {
+        id: 'seoul-st-1',
+        name: '서울역 KTX 대합실 2층 공중화장실',
+        type: '역사화장실',
+        category: 'TRANSIT',
+        address: '서울특별시 용산구 한강대로 405',
+        lat: 37.5549,
+        lng: 126.9709,
+        hours: '24시간 상시 개방',
+        accessNote: '대합실 내 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.7
+      },
+      {
+        id: 'incheon-1',
+        name: '송도 센트럴파크 한옥마을 공중화장실',
+        type: '공원화장실',
+        category: 'PUBLIC',
+        address: '인천광역시 연수구 컨벤시아대로 160',
+        lat: 37.3924,
+        lng: 126.6388,
+        hours: '24시간 상시 개방',
+        accessNote: '산책로 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.8
+      },
+      {
+        id: 'gyeonggi-1',
+        name: '수원역 AK플라자 1층 연결통로 화장실',
+        type: '역사·쇼핑몰',
+        category: 'MALL',
+        address: '경기도 수원시 팔달구 덕영대로 924',
+        lat: 37.2662,
+        lng: 127.0005,
+        hours: '05:00 ~ 01:00',
+        accessNote: '환승센터 연결부 무료 개방',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.6
+      },
+      {
+        id: 'daejeon-1',
+        name: '대전역 1층 서광장 공중화장실',
+        type: '역사화장실',
+        category: 'TRANSIT',
+        address: '대전광역시 동구 중앙로 215',
+        lat: 36.3324,
+        lng: 127.4345,
+        hours: '24시간 상시 개방',
+        accessNote: '서광장 출구 우측',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.7
+      },
+      {
+        id: 'daegu-1',
+        name: '반월당역 지하쇼핑센터 중앙 공중화장실',
+        type: '지하철역사',
+        category: 'TRANSIT',
+        address: '대구광역시 중구 달구벌대로 지하 2100',
+        lat: 35.8651,
+        lng: 128.5934,
+        hours: '05:30 ~ 24:00',
+        accessNote: '1·2호선 환승구역 외 무료 개방',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.5
+      },
+      {
+        id: 'busan-1',
+        name: '해운대해수욕장 이벤트광장 공중화장실',
+        type: '공원·해변화장실',
+        category: 'PUBLIC',
+        address: '부산광역시 해운대구 해운대해변로 264',
+        lat: 35.1587,
+        lng: 129.1604,
+        hours: '24시간 상시 개방',
+        accessNote: '백사장 진입로 중앙 · 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.7
+      },
+      {
+        id: 'ulsan-1',
+        name: '태화강 국가정원 안내센터 공중화장실',
+        type: '공원화장실',
+        category: 'PUBLIC',
+        address: '울산광역시 중구 태화강국가정원길 154',
+        lat: 35.5461,
+        lng: 129.3018,
+        hours: '24시간 상시 개방',
+        accessNote: '십리대숲 입구 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.8
+      },
+      {
+        id: 'jeonju-1',
+        name: '전주 한옥마을 경기전 앞 공중화장실',
+        type: '관광지 공중화장실',
+        category: 'PUBLIC',
+        address: '전북특별자치도 전주시 완산구 태조로 44',
+        lat: 35.8148,
+        lng: 127.1499,
+        hours: '24시간 상시 개방',
+        accessNote: '한옥형 공중화장실 · 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.8
+      },
+      {
+        id: 'gangneung-1',
+        name: '경포해변 중앙광장 공중화장실',
+        type: '해변화장실',
+        category: 'PUBLIC',
+        address: '강원특별자치도 강릉시 창해로 514',
+        lat: 37.8058,
+        lng: 128.9082,
+        hours: '24시간 상시 개방',
+        accessNote: '중앙광장 시계탑 인근 무료 개방',
+        is24h: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.6
+      },
+      {
+        id: 'jeju-1',
+        name: '제주국제공항 1층 도착장 개방화장실',
+        type: '공항·터미널',
+        category: 'TRANSIT',
+        address: '제주특별자치도 제주시 공항로 2',
+        lat: 33.5068,
+        lng: 126.4931,
+        hours: '05:00 ~ 23:30',
+        accessNote: '1층 게이트 인근 무료 개방',
+        is24h: false,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        status: 'OPEN',
+        hasTissue: true,
+        rating: 4.9
+      }
+    ];
+
     // =========================================================================
-    // 2. 전역 상태 변수
+    // 2. 앱 전역 상태 변수 & 개발자 모드 인증 로직
     // =========================================================================
     let restroomsData = [...SAMPLE_RESTROOMS];
-    let currentCenter = { lat: 35.2215, lng: 126.8475, label: '광주 광산구 (기본 위치)' };
-    let searchRadius = 1000;
+    let currentCenter = { lat: 35.1396, lng: 126.7936, label: '광주 광산구 · 광주송정역' };
+    let searchRadius = 3000;
     let selectedCategory = 'ALL';
     let activeFilters = { is24h: false, disabled: false, diaper: false, bell: false };
     let selectedId = null;
@@ -525,19 +850,28 @@
     let kakaoMap = null;
     let kakaoOverlays = [];
     let kakaoUserOverlay = null;
-
     let mapResizeObserver = null;
 
-    // 실시간 도보 내비게이션 상태 객체
+    let isDeveloperMode = false;
+    let logoTapCount = 0;
+    let logoTapTimer = null;
+
+    let reportFormState = {
+      id: null,
+      status: 'OPEN',
+      hasTissue: true,
+      rating: 5
+    };
+
     let navState = {
       active: false,
       target: null,
       waypoints: [],
       steps: [],
-      initialDistance: 0,
-      watchId: null,
+      initialDistance: 100,
       autoCenter: true,
       heading: 0,
+      watchId: null,
       lastRerouteTime: 0,
       routeLayers: {
         leafletBg: null,
@@ -552,12 +886,83 @@
       }
     };
 
-    let reportFormState = {
-      id: null,
-      status: 'OPEN',
-      hasTissue: true,
-      rating: 5
-    };
+    function initAppMode() {
+      const savedDev = localStorage.getItem('sos_dev_mode') === 'true';
+      setDeveloperMode(savedDev, false);
+    }
+
+    function handleLogoSecretTap() {
+      logoTapCount += 1;
+      if (logoTapTimer) clearTimeout(logoTapTimer);
+      logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1800);
+
+      if (logoTapCount >= 5) {
+        logoTapCount = 0;
+        if (isDeveloperMode) {
+          openApiModal();
+        } else {
+          openDevAuthModal();
+        }
+      }
+    }
+
+    function openDevAuthModal() {
+      const inputEl = document.getElementById('inputDevPassword');
+      const errEl = document.getElementById('devAuthErrorText');
+      if (inputEl) inputEl.value = '';
+      if (errEl) errEl.classList.add('hidden');
+      document.body.classList.add('modal-open');
+      document.getElementById('devAuthModal').classList.remove('hidden');
+      setTimeout(() => { if (inputEl) inputEl.focus(); }, 100);
+    }
+
+    function closeDevAuthModal() {
+      document.getElementById('devAuthModal').classList.add('hidden');
+      document.body.classList.remove('modal-open');
+    }
+
+    function verifyDevPassword() {
+      const inputVal = (document.getElementById('inputDevPassword').value || '').trim();
+      const errEl = document.getElementById('devAuthErrorText');
+      if (inputVal === DEV_ACCESS_PASSWORD) {
+        closeDevAuthModal();
+        setDeveloperMode(true, true);
+        openApiModal();
+      } else {
+        if (errEl) errEl.classList.remove('hidden');
+        const inputEl = document.getElementById('inputDevPassword');
+        if (inputEl) {
+          inputEl.value = '';
+          inputEl.focus();
+        }
+      }
+    }
+
+    function setDeveloperMode(enabled, notify = true) {
+      isDeveloperMode = enabled;
+      localStorage.setItem('sos_dev_mode', enabled ? 'true' : 'false');
+
+      const devBtn = document.getElementById('devSettingsBtn');
+      const devBadge = document.getElementById('devMapBadgeBox');
+      const devIndicator = document.getElementById('devModeIndicator');
+
+      if (enabled) {
+        if (devBtn) { devBtn.classList.remove('hidden'); devBtn.classList.add('flex'); }
+        if (devBadge) { devBadge.classList.remove('hidden'); devBadge.classList.add('flex'); }
+        if (devIndicator) devIndicator.classList.remove('hidden');
+        if (notify) showToast('🛠️ 개발자 모드가 활성화되었습니다.');
+      } else {
+        if (devBtn) { devBtn.classList.add('hidden'); devBtn.classList.remove('flex'); }
+        if (devBadge) { devBadge.classList.add('hidden'); devBadge.classList.remove('flex'); }
+        if (devIndicator) devIndicator.classList.add('hidden');
+        if (notify) showToast('👤 일반 사용자 모드로 전환되었습니다.');
+      }
+    }
+
+    function exitDeveloperMode() {
+      closeApiModal();
+      setDeveloperMode(false, true);
+    }
 
     // =========================================================================
     // 3. 거리 계산 · 필터링 · 토스트 알림 유틸리티
@@ -895,7 +1300,7 @@
     }
 
     function initMapSystem() {
-      const apiKey = (localStorage.getItem('sos_kakao_key') || '').trim();
+      const apiKey = (localStorage.getItem('sos_kakao_key') || DEFAULT_KAKAO_KEY || '').trim();
       if (!apiKey) {
         updateKakaoBadgeStatus(false);
         initFallbackLeafletMap();
@@ -1633,8 +2038,8 @@
     }
 
     function openApiModal() {
-      document.getElementById('inputKakaoKey').value = localStorage.getItem('sos_kakao_key') || '';
-      document.getElementById('inputPublicApiKey').value = localStorage.getItem('sos_public_key') || '';
+      document.getElementById('inputKakaoKey').value = localStorage.getItem('sos_kakao_key') || DEFAULT_KAKAO_KEY || '';
+      document.getElementById('inputPublicApiKey').value = localStorage.getItem('sos_public_key') || DEFAULT_PUBLIC_DATA_KEY || '';
       document.getElementById('currentOriginDisplay').textContent = window.location.origin;
 
       document.body.classList.add('modal-open');
@@ -1773,6 +2178,7 @@
     }
 
     window.onload = function () {
+      initAppMode();
       setupPwaSupport();
       initMapSystem();
       requestMyLocation(false);
