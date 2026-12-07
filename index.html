@@ -78,9 +78,9 @@
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 0. 인트로 스플래시 화면 (최상위권 럭셔리 펜트하우스 화장실 배경 + 3초 연출) -->
+  <!-- 0. 인트로 스플래시 화면 (최초 접속 1회만 노출, 폰 회전 시 재출현 완전 차단) -->
   <!-- ===================================================================== -->
-  <div id="introSplashOverlay" onclick="dismissIntroSplash()" class="fixed inset-0 z-[100] bg-stone-950 text-white flex flex-col items-center justify-center cursor-pointer transition-opacity duration-500 overflow-hidden">
+  <div id="introSplashOverlay" onclick="dismissIntroSplash()" class="hidden fixed inset-0 z-[100] bg-stone-950 text-white flex-col items-center justify-center cursor-pointer transition-opacity duration-500 overflow-hidden">
     <!-- 전체 배경: 최상위권 펜트하우스 골드 스마트 변기 이미지 -->
     <img
       id="introSplashImg"
@@ -450,16 +450,36 @@
   <!-- ===================================================================== -->
   <script>
     let introSplashTimer = null;
-    let hasShownInitialIntro = false;
+    const INTRO_SESSION_KEY = 'geupddong_intro_shown_v1';
+
+    function hasAlreadyShownIntro() {
+      try {
+        return sessionStorage.getItem(INTRO_SESSION_KEY) === '1' || window.__introShown === true;
+      } catch (e) {
+        return window.__introShown === true;
+      }
+    }
+
+    function markIntroAsShown() {
+      window.__introShown = true;
+      try {
+        sessionStorage.setItem(INTRO_SESSION_KEY, '1');
+      } catch (e) {}
+    }
 
     function showIntroSplash(durationMs = 3000, isManualTrigger = false) {
       const splash = document.getElementById('introSplashOverlay');
       if (!splash) return;
-      if (!isManualTrigger && hasShownInitialIntro) return;
-      hasShownInitialIntro = true;
+      if (!isManualTrigger && hasAlreadyShownIntro()) {
+        splash.classList.add('hidden');
+        splash.classList.remove('flex');
+        return;
+      }
+      markIntroAsShown();
       clearTimeout(introSplashTimer);
       splash.dataset.dismissed = '0';
       splash.classList.remove('hidden');
+      splash.classList.add('flex');
       requestAnimationFrame(() => {
         splash.style.opacity = '1';
       });
@@ -468,13 +488,13 @@
 
     function dismissIntroSplash() {
       const splash = document.getElementById('introSplashOverlay');
-      if (!splash || splash.dataset.dismissed === '1') return;
+      if (!splash) return;
+      markIntroAsShown();
       clearTimeout(introSplashTimer);
       splash.dataset.dismissed = '1';
       splash.style.opacity = '0';
-      setTimeout(() => {
-        splash.classList.add('hidden');
-      }, 450);
+      splash.classList.add('hidden');
+      splash.classList.remove('flex');
     }
 
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
@@ -1597,9 +1617,26 @@
     // =========================================================================
     // 15. 앱 부팅 초기화 (기존 잘못된 주소·좌표 자동 정화 포함)
     // =========================================================================
+    window.addEventListener('pageshow', () => {
+      if (hasAlreadyShownIntro()) {
+        dismissIntroSplash();
+      }
+    });
+
     window.addEventListener('DOMContentLoaded', async () => {
-      // 최초 접속 시 1회만 인트로 노출 (폰 화면 회전 시 재표시 방지)
-      showIntroSplash(3000, false);
+      // 브라우저 세션당 최초 접속 시 딱 1회만 인트로 노출 (폰 회전·재로드 시 재표시 완전 차단)
+      if (!hasAlreadyShownIntro()) {
+        showIntroSplash(3000, false);
+      } else {
+        dismissIntroSplash();
+      }
+
+      // 지원하는 모바일 기기에서 불필요한 가로 화면 회전 잠금 시도
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          screen.orientation.lock('portrait').catch(() => {});
+        }
+      } catch (e) {}
 
       try {
         syncViewportHeightForInAppBrowser();
