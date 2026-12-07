@@ -57,10 +57,10 @@
         <span class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-base shadow-xs">🆘</span>
         <span class="font-black text-slate-900 text-sm tracking-tight hidden sm:inline">급똥 SOS</span>
       </button>
-
-      <button onclick="moveToMyCurrentLocation(true)" title="누르면 현재 내 위치로 이동" class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold min-w-0 max-w-[155px] sm:max-w-[240px] transition">
-        <i class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
+      <button onclick="moveToMyCurrentLocation(true)" title="누르면 현재 내 위치로 이동 (주행 자동추적 켜기)" class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold min-w-0 max-w-[175px] sm:max-w-[270px] transition">
+        <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
         <span id="currentLocationLabel" class="truncate">전남광주특별시 광산구</span>
+        <span id="drivingSpeedBadge" class="hidden shrink-0 text-[10px] font-black bg-blue-600 text-white px-1.5 py-0.5 rounded-md">0km/h</span>
       </button>
     </div>
 
@@ -345,6 +345,9 @@
     let navPolyline = null;
     let isWalkingNavActive = false;
     let gpsWatchId = null;
+    let isAutoFollowGps = true;
+    let lastAutoSearchGps = null;
+    let lastAddressLookupTime = 0;
     let autoNearbyBuildingsActive = true;
     let fakeCallInterval = null;
     let logoTapCount = 0;
@@ -556,6 +559,45 @@
     function formatDistance(meters) {
       if (meters < 1000) return `${meters}m`;
       return `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    function getRestroomOpenStatus(item) {
+      if (!item) return { isClosed: false, label: '운영중' };
+      if (item.open24) return { isClosed: false, label: '24시 운영' };
+
+      const hoursStr = String(item.hours || '').trim();
+      if (!hoursStr || /정보\s*없음|확인\s*필요/.test(hoursStr)) {
+        return { isClosed: false, label: '시간확인' };
+      }
+      if (/24시간|상시|연중무휴|응급동\s*24시간/.test(hoursStr)) {
+        return { isClosed: false, label: '24시 운영' };
+      }
+
+      // HH:MM ~ HH:MM 패턴 추출 (예: 09:00~18:00, 05:00 ~ 24:00, 10:00~02:00)
+      const match = hoursStr.match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–]\s*(\d{1,2})\s*:\s*(\d{2})/);
+      if (!match) {
+        return { isClosed: false, label: '운영중' };
+      }
+
+      const startMin = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      let endMin = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+
+      let isOpen = false;
+      if (endMin > startMin) {
+        isOpen = nowMin >= startMin && nowMin < endMin;
+      } else if (endMin < startMin) {
+        // 자정을 넘어 새벽까지 운영하는 경우 (예: 10:00 ~ 02:00)
+        isOpen = nowMin >= startMin || nowMin < endMin;
+      } else {
+        isOpen = true;
+      }
+
+      return isOpen
+        ? { isClosed: false, label: '운영중' }
+        : { isClosed: true, label: '문닫음' };
     }
 
     function getActiveKakaoKey() {
@@ -1061,11 +1103,16 @@
 
         const dist = calcDistanceMeters(currentCenter.lat, currentCenter.lng, r.lat, r.lng);
         if (dist <= searchRadius) {
-          results.push({ ...r, distance: dist });
+          const openStatus = getRestroomOpenStatus(r);
+          results.push({ ...r, distance: dist, isClosed: openStatus.isClosed, openStatusLabel: openStatus.label });
         }
       }
 
-      results.sort((a, b) => a.distance - b.distance);
+      // 현재 열려 있는 화장실을 우선 정렬하고, 같은 상태 내에서는 거리순 정렬
+      results.sort((a, b) => {
+        if (a.isClosed !== b.isClosed) return a.isClosed ? 1 : -1;
+        return a.distance - b.distance;
+      });
       filteredRestrooms = results;
 
       document.getElementById('pcListCount').textContent = filteredRestrooms.length;
@@ -1103,18 +1150,23 @@
         .slice(0, 120)
         .map((r) => {
           const isSelected = selectedRestroom && selectedRestroom.id === r.id;
+          const closedClass = r.isClosed ? 'opacity-60 bg-slate-100/70' : '';
+          const statusBadge = r.isClosed
+            ? '<span class="text-[10px] font-black bg-slate-300 text-slate-700 px-1.5 py-0.5 rounded-md">문닫음</span>'
+            : `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded-md">${r.openStatusLabel || '운영중'}</span>`;
           return `
-            <div onclick="selectRestroomById('${r.id}')" class="p-3.5 cursor-pointer transition ${isSelected ? 'bg-blue-50/80' : 'hover:bg-slate-50'}">
+            <div onclick="selectRestroomById('${r.id}')" class="p-3.5 cursor-pointer transition ${closedClass} ${isSelected ? 'bg-blue-50/80' : 'hover:bg-slate-50'}">
               <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0 flex-1">
                   <div class="flex items-center gap-1.5">
-                    <span class="text-[11px] font-black text-blue-600">${formatDistance(r.distance)}</span>
+                    <span class="text-[11px] font-black ${r.isClosed ? 'text-slate-500' : 'text-blue-600'}">${formatDistance(r.distance)}</span>
+                    ${statusBadge}
                     <span class="text-[10px] font-bold text-slate-500 truncate">${normalizeRegionName(r.category)}</span>
                   </div>
-                  <h4 class="text-sm font-black text-slate-900 truncate mt-0.5">${normalizeRegionName(r.name)}</h4>
+                  <h4 class="text-sm font-black ${r.isClosed ? 'text-slate-500' : 'text-slate-900'} truncate mt-0.5">${normalizeRegionName(r.name)}</h4>
                   <p class="text-[11px] text-slate-500 truncate mt-0.5">${normalizeRegionName(r.address)}</p>
                 </div>
-                <button onclick="event.stopPropagation(); selectRestroomById('${r.id}'); startSelectedWalkingNav();" class="shrink-0 bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl">
+                <button onclick="event.stopPropagation(); selectRestroomById('${r.id}'); startSelectedWalkingNav();" class="shrink-0 ${r.isClosed ? 'bg-slate-400 hover:bg-slate-500' : 'bg-blue-600 hover:bg-blue-700'} text-white text-[11px] font-bold px-2.5 py-1.5 rounded-xl">
                   안내
                 </button>
               </div>
@@ -1142,8 +1194,14 @@
       }
 
       distEl.textContent = formatDistance(selectedRestroom.distance);
-      catEl.textContent = normalizeRegionName(selectedRestroom.category);
+      distEl.className = selectedRestroom.isClosed
+        ? 'text-[11px] font-black text-slate-600 bg-slate-200 px-2 py-0.5 rounded-md'
+        : 'text-[11px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md';
+      catEl.textContent = `${selectedRestroom.isClosed ? '[문닫음] ' : ''}${normalizeRegionName(selectedRestroom.category)}`;
       nameEl.textContent = normalizeRegionName(selectedRestroom.name);
+      nameEl.className = selectedRestroom.isClosed
+        ? 'text-sm font-black text-slate-500 truncate mt-1'
+        : 'text-sm font-black text-slate-900 truncate mt-1';
       addrEl.textContent = normalizeRegionName(selectedRestroom.address);
     }
 
@@ -1370,14 +1428,87 @@
       }
     }
 
+    function loadKakaoSdkAndMount(appKey) {
+      if (!appKey) return;
+      if (window.kakao && window.kakao.maps && window.kakao.maps.LatLng) {
+        mountKakaoMap();
+        return;
+      }
+      const existingScript = document.getElementById('kakaoMapSdkScript');
+      if (existingScript) {
+        existingScript.remove();
+      }
+      const script = document.createElement('script');
+      script.id = 'kakaoMapSdkScript';
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`;
+      script.async = true;
+      script.onload = () => {
+        if (window.kakao && window.kakao.maps) {
+          window.kakao.maps.load(() => {
+            mountKakaoMap();
+          });
+        }
+      };
+      script.onerror = () => {
+        console.warn('카카오맵 SDK 로드 실패 - 기본 지도 유지');
+      };
+      document.head.appendChild(script);
+    }
+
+    function mountKakaoMap() {
+      const container = document.getElementById('mapContainer');
+      if (!container || !window.kakao || !window.kakao.maps) return;
+
+      // 기존 Leaflet 인스턴스 및 마커 배열 안전 초기화
+      if (leafletMap) {
+        try {
+          leafletMap.remove();
+        } catch (e) {}
+        leafletMap = null;
+      }
+      markersLayer = [];
+      userLocationMarker = null;
+      navPolyline = null;
+      container.innerHTML = '';
+
+      mapProvider = 'KAKAO';
+      kakaoMap = new kakao.maps.Map(container, {
+        center: new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng),
+        level: 4
+      });
+
+      kakao.maps.event.addListener(kakaoMap, 'dragstart', () => {
+        isAutoFollowGps = false;
+      });
+
+      kakao.maps.event.addListener(kakaoMap, 'idle', () => {
+        if (mapProvider !== 'KAKAO' || !kakaoMap) return;
+        const c = kakaoMap.getCenter();
+        currentCenter = { lat: c.getLat(), lng: c.getLng() };
+        applyFiltersAndRender();
+      });
+
+      updateUserMarkerOnMap();
+      updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
+      applyFiltersAndRender();
+      scheduleNearbyAddressGeocoding();
+      if (autoNearbyBuildingsActive) {
+        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
+      }
+    }
+
     function initLeafletMap() {
       if (leafletMap) return;
       mapProvider = 'LEAFLET';
       leafletMap = L.map('mapContainer', { zoomControl: false }).setView([currentCenter.lat, currentCenter.lng], 15);
       L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-        attribution: '&copy; OpenStreetMap &copy; CARTO',
-        maxZoom: 19
+        maxZoom: 19,
+        attribution: '&copy; OpenStreetMap &copy; CARTO'
       }).addTo(leafletMap);
+
+      leafletMap.on('dragstart', () => {
+        isAutoFollowGps = false;
+      });
 
       leafletMap.on('moveend', () => {
         if (mapProvider !== 'LEAFLET') return;
@@ -1390,58 +1521,20 @@
       applyFiltersAndRender();
     }
 
-    function loadKakaoSdkAndMount(appKey) {
-      if (window.kakao && window.kakao.maps) {
-        window.kakao.maps.load(() => mountKakaoMap());
-        return;
+    function searchAtCurrentMapCenter() {
+      if (mapProvider === 'KAKAO' && kakaoMap) {
+        const c = kakaoMap.getCenter();
+        currentCenter = { lat: c.getLat(), lng: c.getLng() };
+      } else if (leafletMap) {
+        const c = leafletMap.getCenter();
+        currentCenter = { lat: c.lat, lng: c.lng };
       }
-      const script = document.createElement('script');
-      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`;
-      script.onload = () => {
-        if (window.kakao && window.kakao.maps) {
-          window.kakao.maps.load(() => mountKakaoMap());
-        }
-      };
-      script.onerror = () => {
-        console.warn('카카오맵 SDK 로드 실패 - 기본 지도 유지');
-      };
-      document.head.appendChild(script);
-    }
-
-    function mountKakaoMap() {
-      try {
-        if (leafletMap) {
-          leafletMap.remove();
-          leafletMap = null;
-        }
-        markersLayer = [];
-        userLocationMarker = null;
-        navPolyline = null;
-
-        const container = document.getElementById('mapContainer');
-        container.innerHTML = '';
-        mapProvider = 'KAKAO';
-
-        kakaoMap = new kakao.maps.Map(container, {
-          center: new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng),
-          level: 4
-        });
-
-        kakao.maps.event.addListener(kakaoMap, 'idle', () => {
-          const c = kakaoMap.getCenter();
-          currentCenter = { lat: c.getLat(), lng: c.getLng() };
-          applyFiltersAndRender();
-        });
-
-        updateUserMarkerOnMap();
-        applyFiltersAndRender();
-        scheduleNearbyAddressGeocoding();
-        if (autoNearbyBuildingsActive) {
-          searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
-        }
-      } catch (e) {
-        console.error('카카오맵 마운트 오류:', e);
-        initLeafletMap();
+      updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
+      applyFiltersAndRender();
+      if (autoNearbyBuildingsActive) {
+        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
+      } else {
+        showToast('현재 지도 중심 기준으로 재검색했습니다.');
       }
     }
 
@@ -1490,12 +1583,18 @@
       if (mapProvider === 'KAKAO' && kakaoMap) {
         visibleList.forEach((r) => {
           const isSelected = selectedRestroom && selectedRestroom.id === r.id;
-          const bgColor = isSelected ? '#DC2626' : r.isEmergencyBuilding ? '#D97706' : '#2563EB';
-          const labelIcon = r.isEmergencyBuilding ? (r.name.split(' ')[0] || '🏢') : '🚻';
+          const bgColor = isSelected
+            ? '#DC2626'
+            : r.isClosed
+              ? '#94A3B8'
+              : r.isEmergencyBuilding
+                ? '#D97706'
+                : '#2563EB';
+          const labelIcon = r.isClosed ? '🔒' : r.isEmergencyBuilding ? (r.name.split(' ')[0] || '🏢') : '🚻';
 
           const el = document.createElement('div');
-          el.style.cssText = `background:${bgColor};color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;`;
-          el.textContent = `${labelIcon} ${formatDistance(r.distance)}`;
+          el.style.cssText = `background:${bgColor};color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;${r.isClosed && !isSelected ? 'opacity:0.85;' : ''}`;
+          el.textContent = `${labelIcon} ${r.isClosed ? '문닫음' : formatDistance(r.distance)}`;
           el.onclick = () => {
             selectedRestroom = r;
             renderRestroomLists();
@@ -1507,7 +1606,7 @@
             position: new kakao.maps.LatLng(r.lat, r.lng),
             content: el,
             yAnchor: 1.2,
-            zIndex: isSelected ? 9 : 3
+            zIndex: isSelected ? 9 : r.isClosed ? 1 : 3
           });
           overlay.setMap(kakaoMap);
           markersLayer.push(overlay);
@@ -1515,13 +1614,19 @@
       } else if (leafletMap) {
         visibleList.forEach((r) => {
           const isSelected = selectedRestroom && selectedRestroom.id === r.id;
-          const color = isSelected ? '#DC2626' : r.isEmergencyBuilding ? '#D97706' : '#2563EB';
+          const color = isSelected
+            ? '#DC2626'
+            : r.isClosed
+              ? '#94A3B8'
+              : r.isEmergencyBuilding
+                ? '#D97706'
+                : '#2563EB';
           const marker = L.circleMarker([r.lat, r.lng], {
             radius: isSelected ? 11 : 8,
             fillColor: color,
             color: '#FFFFFF',
             weight: 2.5,
-            fillOpacity: 0.95
+            fillOpacity: r.isClosed && !isSelected ? 0.65 : 0.95
           }).addTo(leafletMap);
           marker.on('click', () => {
             selectedRestroom = r;
@@ -1556,20 +1661,12 @@
         if (notify) showToast('이 브라우저에서는 위치 기능을 지원하지 않습니다.');
         return;
       }
-      if (notify) showToast('현재 내 위치를 확인하는 중...');
+      isAutoFollowGps = true;
+      if (notify) showToast('실시간 주행 GPS 추적을 시작합니다...');
+
+      // 1) 즉시 1회 빠르게 캐시/위성 위치 확보
       navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          myGpsPos = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-          currentCenter = { ...myGpsPos };
-          panMapTo(myGpsPos.lat, myGpsPos.lng);
-          updateUserMarkerOnMap();
-          updateLocationAddressLabel(myGpsPos.lat, myGpsPos.lng);
-          applyFiltersAndRender();
-          if (autoNearbyBuildingsActive) {
-            searchNearbyEmergencyBuildings(myGpsPos.lat, myGpsPos.lng, false);
-          }
-          if (notify) showToast('현재 내 위치로 이동했습니다.');
-        },
+        (pos) => handleLiveGpsUpdate(pos, notify),
         () => {
           updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
           if (autoNearbyBuildingsActive) {
@@ -1577,24 +1674,87 @@
           }
           if (notify) showToast('위치 권한을 허용해 주세요. 기본 위치로 표시합니다.');
         },
-        { enableHighAccuracy: true, timeout: 6000 }
+        { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
+      );
+
+      // 2) 자동차 주행 속도에 맞춰 끊김 없이 실시간 위치 스트리밍 (watchPosition)
+      startContinuousGpsTracking();
+    }
+
+    function startContinuousGpsTracking() {
+      if (!navigator.geolocation) return;
+      if (gpsWatchId !== null) {
+        navigator.geolocation.clearWatch(gpsWatchId);
+      }
+      gpsWatchId = navigator.geolocation.watchPosition(
+        (pos) => handleLiveGpsUpdate(pos, false),
+        () => {},
+        {
+          enableHighAccuracy: true,
+          maximumAge: 0,
+          timeout: 8000
+        }
       );
     }
 
-    function searchAtCurrentMapCenter() {
-      if (mapProvider === 'KAKAO' && kakaoMap) {
-        const c = kakaoMap.getCenter();
-        currentCenter = { lat: c.getLat(), lng: c.getLng() };
-      } else if (leafletMap) {
-        const c = leafletMap.getCenter();
-        currentCenter = { lat: c.lat, lng: c.lng };
+    function handleLiveGpsUpdate(pos, notify = false) {
+      const newLat = pos.coords.latitude;
+      const newLng = pos.coords.longitude;
+      const speedMps = pos.coords.speed; // m/s (차량 주행 시 스마트폰 GPS가 제공)
+      myGpsPos = { lat: newLat, lng: newLng };
+
+      // 주행 속도 배지 표시 (시속 12km 이상일 때 차량 주행 모드로 표시)
+      const speedBadge = document.getElementById('drivingSpeedBadge');
+      if (speedBadge) {
+        if (typeof speedMps === 'number' && speedMps >= 3.3) {
+          const kmh = Math.round(speedMps * 3.6);
+          speedBadge.textContent = `🚗 ${kmh}km/h`;
+          speedBadge.classList.remove('hidden');
+        } else {
+          speedBadge.classList.add('hidden');
+        }
       }
-      updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
-      applyFiltersAndRender();
+
+      updateUserMarkerOnMap();
+
+      // 사용자가 지도를 손으로 드래그하지 않은 상태면 내 차를 지도가 부드럽게 따라감
+      if (isAutoFollowGps) {
+        currentCenter = { lat: newLat, lng: newLng };
+        panMapTo(newLat, newLng);
+        applyFiltersAndRender();
+      }
+
+      // 주소 라벨은 API 과부하 방지를 위해 4초 간격으로 최신 동네명 갱신
+      const now = Date.now();
+      if (now - lastAddressLookupTime > 4000) {
+        lastAddressLookupTime = now;
+        updateLocationAddressLabel(newLat, newLng);
+      }
+
+      // 차량으로 200m 이상 이동할 때마다 전방 주변 눈치ZERO 개방건물(주유소·마트·병원) 자동 선행 검색
       if (autoNearbyBuildingsActive) {
-        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
-      } else {
-        showToast('현재 지도 위치 기준으로 재검색했습니다.');
+        const movedDist = lastAutoSearchGps
+          ? calcDistanceMeters(lastAutoSearchGps.lat, lastAutoSearchGps.lng, newLat, newLng)
+          : 9999;
+        if (movedDist >= 200) {
+          lastAutoSearchGps = { lat: newLat, lng: newLng };
+          searchNearbyEmergencyBuildings(newLat, newLng, false);
+        }
+      }
+
+      // 도보/주행 길안내 중일 때 남은 거리 실시간 차감
+      if (isWalkingNavActive && selectedRestroom) {
+        const remain = calcDistanceMeters(newLat, newLng, selectedRestroom.lat, selectedRestroom.lng);
+        const mins = Math.max(1, Math.round(remain / 65));
+        document.getElementById('navRemainDist').textContent = `남은 거리 약 ${formatDistance(remain)} (도보 약 ${mins}분)`;
+        if (remain <= 30) {
+          showToast('🎉 목적지 화장실 30m 이내에 도착했습니다!');
+          stopWalkingNavigation();
+        }
+      }
+
+      if (notify) {
+        showToast('현재 위치로 이동 및 실시간 추적 중입니다.');
       }
     }
 
@@ -1691,4 +1851,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
