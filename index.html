@@ -78,6 +78,8 @@
       <button onclick="toggleOptionFilter('diaper')" id="filter_diaper" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">기저귀</button>
       <button onclick="toggleOptionFilter('bell')" id="filter_bell" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">비상벨</button>
 
+      <span class="text-slate-300 mx-0.5 shrink-0">|</span>
+
       <button onclick="toggleNearbyEmergencyBuildings()" id="nearbyPlacesBtn" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 border border-amber-500 text-white shadow-xs transition">
         🏥 민간 눈치ZERO ON
       </button>
@@ -297,6 +299,27 @@
   </div>
 
   <!-- ===================================================================== -->
+  <!-- 5-0. 관리자 비밀번호 인증 모달 (급똥 로고 5회 연속 터치 시 표시) -->
+  <!-- ===================================================================== -->
+  <div id="adminAuthModal" class="hidden fixed inset-0 z-[60] bg-black/60 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-3.5">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-black text-slate-900">🔐 관리자 인증</h3>
+        <button onclick="closeAdminAuthModal()" class="w-7 h-7 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-xs"></i>
+        </button>
+      </div>
+      <p class="text-[11px] text-slate-500">관리자 설정 및 데이터 업로드를 위해 비밀번호를 입력해 주세요.</p>
+      <form onsubmit="submitAdminPassword(event)" class="space-y-2.5">
+        <input id="adminPasswordInput" type="password" placeholder="비밀번호 입력" autocomplete="off" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-mono focus:outline-none focus:border-blue-600" />
+        <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white text-xs font-black py-2.5 rounded-xl active:scale-95 transition">
+          확인
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- 5-1. 긴급 자리 회피용 페이크 콜(가짜 전화) 오버레이 -->
   <!-- ===================================================================== -->
   <div id="fakeCallOverlay" class="hidden fixed inset-0 z-[70] bg-gradient-to-b from-slate-900 via-slate-800 to-black text-white flex flex-col justify-between p-8 select-none">
@@ -398,13 +421,48 @@
       }, 1500);
       if (logoTapCount >= 5) {
         logoTapCount = 0;
+        if (sessionStorage.getItem('SOS_ADMIN_AUTH') === '1') {
+          openDevSettingsModal();
+        } else {
+          openAdminAuthModal();
+        }
+      }
+    }
+
+    function openAdminAuthModal() {
+      const modal = document.getElementById('adminAuthModal');
+      const input = document.getElementById('adminPasswordInput');
+      if (!modal || !input) return;
+      input.value = '';
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closeAdminAuthModal() {
+      const modal = document.getElementById('adminAuthModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    function submitAdminPassword(event) {
+      if (event) event.preventDefault();
+      const input = document.getElementById('adminPasswordInput');
+      const entered = (input && input.value) || '';
+      if (entered === ADMIN_PASSWORD) {
         sessionStorage.setItem('SOS_ADMIN_AUTH', '1');
+        closeAdminAuthModal();
         const btn = document.getElementById('devConfigOpenBtn');
         if (btn) {
           btn.classList.remove('hidden');
           btn.classList.add('flex');
         }
+        showToast('관리자 인증이 완료되었습니다.');
         openDevSettingsModal();
+      } else {
+        showToast('비밀번호가 일치하지 않습니다.');
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
       }
     }
 
