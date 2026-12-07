@@ -79,7 +79,7 @@
       <button onclick="toggleOptionFilter('bell')" id="filter_bell" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">비상벨</button>
 
       <button onclick="toggleNearbyEmergencyBuildings()" id="nearbyPlacesBtn" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 border border-amber-500 text-white shadow-xs transition">
-        🌳 공원·눈치ZERO ON
+        🏥 민간 눈치ZERO ON
       </button>
     </div>
 
@@ -366,6 +366,171 @@
     let logoTapTimer = null;
     let isGeocodingRunning = false;
     let lastOverpassCenterKey = '';
+
+    // =========================================================================
+    // 6-1. 공통 유틸리티, 주소/좌표 검증, 영업시간 판정, IndexedDB 저장소
+    // =========================================================================
+    function getActiveKakaoKey() {
+      return (localStorage.getItem('CUSTOM_KAKAO_JS_KEY') || DEFAULT_KAKAO_KEY || '').trim();
+    }
+
+    function normalizeRegionName(str) {
+      if (!str) return '';
+      return String(str).replace(/광주광역시/g, '전남광주특별시').trim();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toastMessage');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+
+    function handleLogoSecretTap() {
+      logoTapCount += 1;
+      clearTimeout(logoTapTimer);
+      logoTapTimer = setTimeout(() => {
+        logoTapCount = 0;
+      }, 1500);
+      if (logoTapCount >= 5) {
+        logoTapCount = 0;
+        sessionStorage.setItem('SOS_ADMIN_AUTH', '1');
+        const btn = document.getElementById('devConfigOpenBtn');
+        if (btn) {
+          btn.classList.remove('hidden');
+          btn.classList.add('flex');
+        }
+        openDevSettingsModal();
+      }
+    }
+
+    function isValidKoreanAddress(addr) {
+      if (!addr) return false;
+      const cleaned = String(addr).trim();
+      if (cleaned.length < 4) return false;
+      if (/없음|미상|unknown|null|undefined|nan/i.test(cleaned)) return false;
+      return /[가-힣]/.test(cleaned);
+    }
+
+    function isCoordMatchingAddress(addr, lat, lng) {
+      if (!isFinite(lat) || !isFinite(lng)) return false;
+      if (lat < 33.0 || lat > 38.7 || lng < 124.5 || lng > 132.0) return false;
+      // 가짜 기본 좌표(광주송정역 인근)로 뭉친 타 지역 주소 걸러내기
+      const isDefaultGwangju = Math.abs(lat - 35.1379) < 0.002 && Math.abs(lng - 126.7931) < 0.002;
+      if (isDefaultGwangju && !/광주|광산구|송정/.test(addr)) return false;
+
+      const s = String(addr);
+      if (/서울/.test(s) && (lat < 37.3 || lat > 37.8 || lng < 126.7 || lng > 127.3)) return false;
+      if (/부산/.test(s) && (lat < 34.9 || lat > 35.4 || lng < 128.7 || lng > 129.4)) return false;
+      if (/대구/.test(s) && (lat < 35.6 || lat > 36.1 || lng < 128.3 || lng > 128.8)) return false;
+      if (/인천/.test(s) && (lat < 37.1 || lat > 37.8 || lng < 126.2 || lng > 126.9)) return false;
+      if (/광주|전남/.test(s) && (lat < 34.0 || lat > 35.6 || lng < 125.8 || lng > 127.9)) return false;
+      if (/대전|세종/.test(s) && (lat < 36.1 || lat > 36.8 || lng < 127.1 || lng > 127.6)) return false;
+      if (/울산/.test(s) && (lat < 35.3 || lat > 35.8 || lng < 128.9 || lng > 129.5)) return false;
+      if (/제주/.test(s) && (lat < 33.1 || lat > 33.7 || lng < 126.1 || lng > 127.0)) return false;
+      return true;
+    }
+
+    function getRestroomOpenStatus(r) {
+      const hoursStr = String(r.hours || '');
+      if (r.open24 || /24시간|상시|응급동/.test(hoursStr)) {
+        return { isClosed: false, label: '24시 운영' };
+      }
+      const match = hoursStr.match(/(\d{1,2}):(\d{2})\s*[~\-]\s*(\d{1,2}):(\d{2})/);
+      if (!match) {
+        return { isClosed: false, label: '운영중' };
+      }
+      const startMin = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+      let endMin = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
+      if (endMin === 0) endMin = 24 * 60;
+
+      const now = new Date();
+      const curMin = now.getHours() * 60 + now.getMinutes();
+      const isOpen = endMin >= startMin
+        ? curMin >= startMin && curMin <= endMin
+        : curMin >= startMin || curMin <= endMin;
+
+      return isOpen
+        ? { isClosed: false, label: '운영중' }
+        : { isClosed: true, label: '문닫음' };
+    }
+
+    function calcDistanceMeters(lat1, lng1, lat2, lng2) {
+      const R = 6371000;
+      const toRad = (deg) => (deg * Math.PI) / 180;
+      const dLat = toRad(lat2 - lat1);
+      const dLng = toRad(lng2 - lng1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) * Math.sin(dLng / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return Math.round(R * c);
+    }
+
+    function formatDistance(meters) {
+      if (!isFinite(meters)) return '-';
+      if (meters < 1000) return `${Math.round(meters)}m`;
+      return `${(meters / 1000).toFixed(1)}km`;
+    }
+
+    function openRestroomDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) {
+          resolve(null);
+          return;
+        }
+        const req = indexedDB.open(DB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(STORE_NAME)) {
+            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveRestroomsToDB(list) {
+      try {
+        const db = await openRestroomDB();
+        if (!db) return;
+        const tx = db.transaction(STORE_NAME, 'readwrite');
+        const store = tx.objectStore(STORE_NAME);
+        store.clear();
+        for (const item of list) {
+          if (!item.isEmergencyBuilding) {
+            store.put(item);
+          }
+        }
+        await new Promise((resolve) => {
+          tx.oncomplete = resolve;
+          tx.onerror = resolve;
+        });
+      } catch (e) {
+        console.warn('IndexedDB 저장 생략:', e);
+      }
+    }
+
+    async function loadRestroomsFromDB() {
+      try {
+        const db = await openRestroomDB();
+        if (!db) return [];
+        const tx = db.transaction(STORE_NAME, 'readonly');
+        const store = tx.objectStore(STORE_NAME);
+        return await new Promise((resolve) => {
+          const req = store.getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
 
     const INITIAL_SAMPLE_RESTROOMS = [
       {
@@ -908,214 +1073,22 @@
     ];
 
     // =========================================================================
-    // 6-1. 주소 검증 및 좌표-주소 정합성 판별기
-    // =========================================================================
-    function normalizeRegionName(text) {
-      if (!text) return '';
-      return String(text)
-        .replace(/광주광역시/g, '전남광주특별시')
-        .replace(/광주직할시/g, '전남광주특별시');
-    }
-
-    function isValidKoreanAddress(addr) {
-      if (!addr) return false;
-      const cleaned = String(addr).trim();
-      if (cleaned.length < 5) return false;
-      if (/없음|미상|미입력|null|undefined|nan|-/i.test(cleaned) && cleaned.length < 10) return false;
-      return /[가-힣]{2,}/.test(cleaned);
-    }
-
-    const REGION_BBOX = [
-      { keys: ['서울'], minLat: 37.41, maxLat: 37.71, minLng: 126.76, maxLng: 127.19 },
-      { keys: ['부산'], minLat: 34.98, maxLat: 35.39, minLng: 128.78, maxLng: 129.31 },
-      { keys: ['대구'], minLat: 35.60, maxLat: 36.02, minLng: 128.34, maxLng: 128.77 },
-      { keys: ['인천'], minLat: 37.25, maxLat: 37.80, minLng: 126.35, maxLng: 126.80 },
-      { keys: ['전남광주', '광주광역시', '광주 동구', '광주 서구', '광주 남구', '광주 북구', '광주 광산구'], minLat: 35.05, maxLat: 35.26, minLng: 126.64, maxLng: 127.02 },
-      { keys: ['대전'], minLat: 36.18, maxLat: 36.50, minLng: 127.24, maxLng: 127.56 },
-      { keys: ['울산'], minLat: 35.32, maxLat: 35.73, minLng: 128.97, maxLng: 129.47 },
-      { keys: ['세종'], minLat: 36.41, maxLat: 36.73, minLng: 127.12, maxLng: 127.41 },
-      { keys: ['경기'], minLat: 36.89, maxLat: 38.30, minLng: 126.37, maxLng: 127.86 },
-      { keys: ['강원'], minLat: 37.02, maxLat: 38.62, minLng: 127.09, maxLng: 129.37 },
-      { keys: ['충북', '충청북도'], minLat: 36.00, maxLat: 37.26, minLng: 127.27, maxLng: 128.65 },
-      { keys: ['충남', '충청남도'], minLat: 35.98, maxLat: 37.06, minLng: 126.10, maxLng: 127.39 },
-      { keys: ['전북', '전라북도'], minLat: 35.29, maxLat: 36.16, minLng: 126.35, maxLng: 127.91 },
-      { keys: ['전남', '전라남도'], minLat: 33.89, maxLat: 35.50, minLng: 125.06, maxLng: 127.89 },
-      { keys: ['경북', '경상북도'], minLat: 35.56, maxLat: 37.55, minLng: 127.79, maxLng: 130.94 },
-      { keys: ['경남', '경상남도'], minLat: 34.48, maxLat: 35.91, minLng: 127.56, maxLng: 129.24 },
-      { keys: ['제주'], minLat: 33.11, maxLat: 33.58, minLng: 126.14, maxLng: 126.98 }
-    ];
-
-    function isCoordMatchingAddress(addr, lat, lng) {
-      if (!isFinite(lat) || !isFinite(lng)) return false;
-      if (lat < 33.0 || lat > 38.7 || lng < 124.5 || lng > 131.9) return false;
-      if (Math.abs(lat - 35.1379) < 0.0001 && Math.abs(lng - 126.7931) < 0.0001 && !addr.includes('송정')) {
-        return false;
-      }
-      for (const box of REGION_BBOX) {
-        if (box.keys.some((k) => addr.includes(k))) {
-          return lat >= box.minLat && lat <= box.maxLat && lng >= box.minLng && lng <= box.maxLng;
-        }
-      }
-      return true;
-    }
-
-    // =========================================================================
-    // 6-2. IndexedDB 영구 저장소
-    // =========================================================================
-    function openRestroomDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, 1);
-        req.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = () => resolve(req.result);
-        req.onerror = () => reject(req.error);
-      });
-    }
-
-    async function saveRestroomsToDB(records) {
-      try {
-        const db = await openRestroomDB();
-        return await new Promise((resolve, reject) => {
-          const tx = db.transaction(STORE_NAME, 'readwrite');
-          const store = tx.objectStore(STORE_NAME);
-          store.clear();
-          records.forEach((item) => {
-            if (item && item.id) store.put(item);
-          });
-          tx.oncomplete = () => resolve();
-          tx.onerror = () => reject(tx.error);
-        });
-      } catch (e) {
-        console.warn('IndexedDB 저장 실패:', e);
-      }
-    }
-
-    async function loadRestroomsFromDB() {
-      try {
-        const db = await openRestroomDB();
-        return await new Promise((resolve) => {
-          const tx = db.transaction(STORE_NAME, 'readonly');
-          const store = tx.objectStore(STORE_NAME);
-          const req = store.getAll();
-          req.onsuccess = () => resolve(req.result || []);
-          req.onerror = () => resolve([]);
-        });
-      } catch (e) {
-        return [];
-      }
-    }
-
-    // =========================================================================
-    // 6-3. 유틸리티 & UI 보조
-    // =========================================================================
-    function showToast(msg) {
-      const el = document.getElementById('toastMessage');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.remove('hidden');
-      clearTimeout(el._timer);
-      el._timer = setTimeout(() => el.classList.add('hidden'), 2800);
-    }
-
-    function calcDistanceMeters(lat1, lng1, lat2, lng2) {
-      const R = 6371000;
-      const dLat = ((lat2 - lat1) * Math.PI) / 180;
-      const dLng = ((lng2 - lng1) * Math.PI) / 180;
-      const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos((lat1 * Math.PI) / 180) *
-          Math.cos((lat2 * Math.PI) / 180) *
-          Math.sin(dLng / 2) *
-          Math.sin(dLng / 2);
-      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
-    }
-
-    function formatDistance(meters) {
-      if (meters < 1000) return `${meters}m`;
-      return `${(meters / 1000).toFixed(1)}km`;
-    }
-
-    function getRestroomOpenStatus(item) {
-      if (!item) return { isClosed: false, label: '운영중' };
-      if (item.open24) return { isClosed: false, label: '24시 운영' };
-
-      const hoursStr = String(item.hours || '').trim();
-      if (!hoursStr || /정보\s*없음|확인\s*필요/.test(hoursStr)) {
-        return { isClosed: false, label: '시간확인' };
-      }
-      if (/24시간|상시|연중무휴|응급동\s*24시간/.test(hoursStr)) {
-        return { isClosed: false, label: '24시 운영' };
-      }
-
-      const match = hoursStr.match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–]\s*(\d{1,2})\s*:\s*(\d{2})/);
-      if (!match) {
-        return { isClosed: false, label: '운영중' };
-      }
-
-      const startMin = parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
-      let endMin = parseInt(match[3], 10) * 60 + parseInt(match[4], 10);
-
-      const now = new Date();
-      const nowMin = now.getHours() * 60 + now.getMinutes();
-
-      let isOpen = false;
-      if (endMin > startMin) {
-        isOpen = nowMin >= startMin && nowMin < endMin;
-      } else if (endMin < startMin) {
-        isOpen = nowMin >= startMin || nowMin < endMin;
-      } else {
-        isOpen = true;
-      }
-
-      return isOpen
-        ? { isClosed: false, label: '운영중' }
-        : { isClosed: true, label: '문닫음' };
-    }
-
-    function getActiveKakaoKey() {
-      return localStorage.getItem('CUSTOM_KAKAO_JS_KEY') || DEFAULT_KAKAO_KEY;
-    }
-
-    function handleLogoSecretTap() {
-      logoTapCount += 1;
-      clearTimeout(logoTapTimer);
-      logoTapTimer = setTimeout(() => {
-        logoTapCount = 0;
-      }, 2000);
-      if (logoTapCount >= 5) {
-        logoTapCount = 0;
-        const input = window.prompt('관리자 비밀번호를 입력하세요:');
-        if (input === ADMIN_PASSWORD) {
-          sessionStorage.setItem('SOS_ADMIN_AUTH', '1');
-          document.getElementById('devConfigOpenBtn').classList.remove('hidden');
-          document.getElementById('devConfigOpenBtn').classList.add('flex');
-          openDevSettingsModal();
-        } else if (input !== null) {
-          showToast('비밀번호가 일치하지 않습니다.');
-        }
-      }
-    }
-
-    // =========================================================================
-    // 7. 전국 공원 화장실 & 눈치 ZERO 개방건물 자동 탐색
+    // 7. 전국 공원·관공서(기본 상시) & 민간 눈치 ZERO 개방건물(토글) 자동 탐색
     // =========================================================================
     function toggleNearbyEmergencyBuildings() {
       autoNearbyBuildingsActive = !autoNearbyBuildingsActive;
       const btn = document.getElementById('nearbyPlacesBtn');
       if (autoNearbyBuildingsActive) {
         btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 border border-amber-500 text-white shadow-xs transition';
-        btn.textContent = '🌳 공원·눈치ZERO ON';
+        btn.textContent = '🏥 민간 눈치ZERO ON';
         searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
       } else {
         btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 transition';
-        btn.textContent = '🌳 공원·눈치ZERO OFF';
-        allRestrooms = allRestrooms.filter((r) => !r.isEmergencyBuilding);
+        btn.textContent = '🏥 민간 눈치ZERO OFF';
+        // 민간시설만 제거하고 관공서·공원·공중화장실은 기본 유지
+        allRestrooms = allRestrooms.filter((r) => !r.isPrivateFacility);
         applyFiltersAndRender();
-        showToast('공원·눈치ZERO 개방건물 표시를 껐습니다.');
+        showToast('민간시설 표시를 껐습니다. (공원·관공서는 기본 유지)');
       }
     }
 
@@ -1230,6 +1203,8 @@
       const existingIds = new Set(allRestrooms.map((r) => r.id));
       let added = 0;
       for (const item of newItems) {
+        // 민간시설 버튼이 OFF일 때는 관공서·공원·공중화장실만 기본 추가
+        if (item.isPrivateFacility && !autoNearbyBuildingsActive) continue;
         if (!existingIds.has(item.id) && isValidKoreanAddress(item.address)) {
           existingIds.add(item.id);
           allRestrooms.push(item);
@@ -1242,8 +1217,6 @@
     }
 
     async function searchNearbyEmergencyBuildings(lat, lng, notifyUser = false) {
-      if (!autoNearbyBuildingsActive) return;
-
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const ps = new kakao.maps.services.Places();
         const centerObj = new kakao.maps.LatLng(lat, lng);
@@ -1290,7 +1263,7 @@
           mergeEmergencyBuildingRecords(mapped);
         };
 
-        // 1) 전국 공원 및 공중화장실 최우선 키워드 검색
+        // 1) [기본 상시] 전국 공원 및 공중화장실 키워드 검색
         const parkKeywords = ['근린공원', '공원 공중화장실', '공원 화장실', '수변공원', '체육공원', '어린이공원', '중앙공원', '도시공원', '공중화장실'];
         parkKeywords.forEach((kw, idx) => {
           setTimeout(() => {
@@ -1306,9 +1279,9 @@
           }, idx * 95);
         });
 
-        // 2) 눈치 ZERO 개방건물 카테고리 검색 (병원·공공기관·지하철역·대형마트·주유소)
-        const categories = ['HP8', 'PO3', 'SW8', 'MT1', 'OL7'];
-        categories.forEach((code, idx) => {
+        // 2) [기본 상시] 관공서·공공기관(PO3), 지하철역·터미널(SW8), 도서관
+        const publicCategories = ['PO3', 'SW8'];
+        publicCategories.forEach((code, idx) => {
           setTimeout(() => {
             ps.categorySearch(code, (data, status) => handleKakaoPlaces(data, status, code), {
               location: centerObj,
@@ -1318,27 +1291,59 @@
           }, (parkKeywords.length + idx) * 110);
         });
 
-        // 3) 대형 프랜차이즈·도서관 키워드 검색
-        const keywords = ['스타벅스', '맥도날드', '버거킹', '롯데리아', '투썸플레이스', '도서관'];
-        keywords.forEach((kw, idx) => {
-          setTimeout(() => {
-            ps.keywordSearch(
-              kw,
-              (data, status) => handleKakaoPlaces(data, status, 'CE7'),
-              {
-                location: centerObj,
-                radius: Math.min(radius, 3000),
-                sort: kakao.maps.services.SortBy.DISTANCE
-              }
-            );
-          }, (parkKeywords.length + categories.length + idx) * 120);
-        });
+        setTimeout(() => {
+          ps.keywordSearch(
+            '도서관',
+            (data, status) => handleKakaoPlaces(data, status, 'PO3'),
+            {
+              location: centerObj,
+              radius,
+              sort: kakao.maps.services.SortBy.DISTANCE
+            }
+          );
+        }, (parkKeywords.length + publicCategories.length) * 110);
 
-        if (notifyUser) showToast('주변 전국 공원 화장실·중형병원·공공기관·마트를 불러왔습니다.');
+        // 3) [민간 눈치ZERO ON일 때만] 중형·종합병원(HP8), 대형마트(MT1), 주유소(OL7), 대형프랜차이즈
+        if (autoNearbyBuildingsActive) {
+          const privateCategories = ['HP8', 'MT1', 'OL7'];
+          const baseOffset = parkKeywords.length + publicCategories.length + 1;
+          privateCategories.forEach((code, idx) => {
+            setTimeout(() => {
+              ps.categorySearch(code, (data, status) => handleKakaoPlaces(data, status, code), {
+                location: centerObj,
+                radius,
+                sort: kakao.maps.services.SortBy.DISTANCE
+              });
+            }, (baseOffset + idx) * 110);
+          });
+
+          const privateKeywords = ['스타벅스', '맥도날드', '버거킹', '롯데리아', '투썸플레이스'];
+          privateKeywords.forEach((kw, idx) => {
+            setTimeout(() => {
+              ps.keywordSearch(
+                kw,
+                (data, status) => handleKakaoPlaces(data, status, 'CE7'),
+                {
+                  location: centerObj,
+                  radius: Math.min(radius, 3000),
+                  sort: kakao.maps.services.SortBy.DISTANCE
+                }
+              );
+            }, (baseOffset + privateCategories.length + idx) * 120);
+          });
+        }
+
+        if (notifyUser) {
+          showToast(
+            autoNearbyBuildingsActive
+              ? '주변 민간 눈치ZERO 건물(병원·마트·카페·주유소)을 불러왔습니다.'
+              : '주변 공원·관공서·역사 화장실을 불러왔습니다.'
+          );
+        }
         return;
       }
 
-      const gridKey = `${lat.toFixed(2)}_${lng.toFixed(2)}_${searchRadius}`;
+      const gridKey = `${lat.toFixed(2)}_${lng.toFixed(2)}_${searchRadius}_${autoNearbyBuildingsActive ? 1 : 0}`;
       if (lastOverpassCenterKey === gridKey) return;
       lastOverpassCenterKey = gridKey;
 
@@ -1402,7 +1407,7 @@
           .filter((item) => isFinite(item.lat) && isFinite(item.lng));
 
         mergeEmergencyBuildingRecords(mapped);
-        if (notifyUser) showToast(`주변 공원 화장실·개방건물 ${mapped.length}곳을 추가했습니다.`);
+        if (notifyUser) showToast(`주변 개방 화장실 ${mapped.length}곳을 추가했습니다.`);
       } catch (e) {
         console.warn('Overpass 공원·개방건물 조회 생략:', e);
       }
@@ -1617,9 +1622,7 @@
         activeBtn.className = 'rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white';
       }
       applyFiltersAndRender();
-      if (autoNearbyBuildingsActive) {
-        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
-      }
+      searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
     }
 
     function toggleOptionFilter(key) {
@@ -2080,9 +2083,7 @@
       updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
       applyFiltersAndRender();
       scheduleNearbyAddressGeocoding();
-      if (autoNearbyBuildingsActive) {
-        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
-      }
+      searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
     }
 
     function initLeafletMap() {
@@ -2119,11 +2120,7 @@
       }
       updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
       applyFiltersAndRender();
-      if (autoNearbyBuildingsActive) {
-        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
-      } else {
-        showToast('현재 지도 중심 기준으로 재검색했습니다.');
-      }
+      searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
     }
 
     function panMapTo(lat, lng) {
@@ -2259,9 +2256,7 @@
         (pos) => handleLiveGpsUpdate(pos, notify),
         () => {
           updateLocationAddressLabel(currentCenter.lat, currentCenter.lng);
-          if (autoNearbyBuildingsActive) {
-            searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
-          }
+          searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
           if (notify) showToast('위치 권한을 허용해 주세요. 기본 위치로 표시합니다.');
         },
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
@@ -2317,14 +2312,12 @@
         updateLocationAddressLabel(newLat, newLng);
       }
 
-      if (autoNearbyBuildingsActive) {
-        const movedDist = lastAutoSearchGps
-          ? calcDistanceMeters(lastAutoSearchGps.lat, lastAutoSearchGps.lng, newLat, newLng)
-          : 9999;
-        if (movedDist >= 200) {
-          lastAutoSearchGps = { lat: newLat, lng: newLng };
-          searchNearbyEmergencyBuildings(newLat, newLng, false);
-        }
+      const movedDist = lastAutoSearchGps
+        ? calcDistanceMeters(lastAutoSearchGps.lat, lastAutoSearchGps.lng, newLat, newLng)
+        : 9999;
+      if (movedDist >= 200) {
+        lastAutoSearchGps = { lat: newLat, lng: newLng };
+        searchNearbyEmergencyBuildings(newLat, newLng, false);
       }
 
       if (isWalkingNavActive && selectedRestroom) {
@@ -2387,9 +2380,7 @@
       allRestrooms = [...INITIAL_SAMPLE_RESTROOMS];
       await saveRestroomsToDB(allRestrooms);
       applyFiltersAndRender();
-      if (autoNearbyBuildingsActive) {
-        searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
-      }
+      searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, false);
       showToast('저장 데이터를 초기화했습니다.');
     }
 
