@@ -64,7 +64,7 @@
       </button>
     </div>
 
-    <!-- 중앙: 가로 스크롤 슬림 필터 칩 (반경 + 옵션 + 눈치ZERO 개방건물) -->
+    <!-- 중앙: 가로 스크롤 슬림 필터 칩 (반경 + 옵션 + 공원·개방건물) -->
     <div class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1 flex-1 min-w-0">
       <button onclick="setSearchRadius(1000)" id="rad_1000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">1km</button>
       <button onclick="setSearchRadius(3000)" id="rad_3000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white">3km</button>
@@ -79,7 +79,7 @@
       <button onclick="toggleOptionFilter('bell')" id="filter_bell" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">비상벨</button>
 
       <button onclick="toggleNearbyEmergencyBuildings()" id="nearbyPlacesBtn" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 border border-amber-500 text-white shadow-xs transition">
-        🏢 눈치ZERO 개방건물 ON
+        🌳 공원·눈치ZERO ON
       </button>
     </div>
 
@@ -114,6 +114,9 @@
       </div>
       <div id="pcRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100">
         <!-- JS로 렌더링 -->
+      </div>
+      <div class="p-2.5 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 leading-relaxed">
+        ※ 본 서비스는 공공데이터 및 지도 API 기반 참고용 안내입니다. 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수하고 정중히 양해를 구한 뒤 이용해 주세요.
       </div>
     </aside>
 
@@ -190,6 +193,9 @@
       <div id="mobileRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100">
         <!-- JS로 렌더링 -->
       </div>
+      <div class="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 text-center leading-relaxed">
+        ※ 본 서비스는 참고용 위치 안내이며, 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수하고 정중히 양해를 구한 뒤 이용해 주세요.
+      </div>
     </div>
   </div>
 
@@ -219,7 +225,13 @@
         <!-- 편의시설 배지 -->
       </div>
 
-      <div class="grid grid-cols-3 gap-2 mt-5">
+      <!-- 민간시설 이용 에티켓 및 법적 면책 안내 -->
+      <div id="detailDisclaimer" class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
+        <p class="font-bold text-amber-800">⚠️ 민간·상업시설 이용 안내 및 면책 고지</p>
+        <p>병원·카페·마트·주유소 등 민간시설은 법적 의무 개방 화장실이 아니며, 매장 사정 및 운영 정책에 따라 이용이 제한될 수 있습니다. 방문 시 1층 로비·공용구역을 이용하시고, 관계자의 안내나 제지가 있을 경우 즉시 따라 주시기 바랍니다.</p>
+      </div>
+
+      <div class="grid grid-cols-3 gap-2 mt-4">
         <button onclick="startNavFromDetail()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1">
           <i class="fa-solid fa-person-walking"></i>
           <span>도보안내</span>
@@ -372,8 +384,8 @@
       },
       {
         id: 'init_2',
-        name: '송정공원 개방화장실',
-        category: '공원 공중화장실',
+        name: '🌳 송정공원 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
         address: '전남광주특별시 광산구 소촌로85번길 14',
         lat: 35.1422,
         lng: 126.7955,
@@ -382,7 +394,8 @@
         open24: true,
         disabled: true,
         diaper: false,
-        bell: true
+        bell: true,
+        isParkRestroom: true
       },
       {
         id: 'init_3',
@@ -414,8 +427,8 @@
       },
       {
         id: 'init_5',
-        name: '수완호수공원 중앙 공중화장실',
-        category: '공원 공중화장실',
+        name: '🌳 수완호수공원 중앙 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
         address: '전남광주특별시 광산구 장덕로 155',
         lat: 35.1905,
         lng: 126.8242,
@@ -424,7 +437,473 @@
         open24: true,
         disabled: true,
         diaper: true,
-        bell: true
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gj_1',
+        name: '🌳 쌍암공원 호수변 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전남광주특별시 광산구 첨단중앙로182번길 53',
+        lat: 35.2219,
+        lng: 126.8469,
+        hours: '24시간 상시 개방',
+        phone: '062-960-8114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gj_2',
+        name: '🌳 상무시민공원 중앙 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전남광주특별시 서구 시청로 27',
+        lat: 35.1558,
+        lng: 126.8482,
+        hours: '24시간 상시 개방',
+        phone: '062-360-7114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gj_3',
+        name: '🌳 풍암호수공원 산책로 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전남광주특별시 서구 풍암순환로 176',
+        lat: 35.1286,
+        lng: 126.8794,
+        hours: '24시간 상시 개방',
+        phone: '062-360-7114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gj_4',
+        name: '🌳 사직공원 전망타워 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전남광주특별시 남구 사직길 49',
+        lat: 35.1458,
+        lng: 126.9114,
+        hours: '24시간 상시 개방',
+        phone: '062-607-2114',
+        open24: true,
+        disabled: true,
+        diaper: false,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gj_5',
+        name: '🌳 광주호 호수생태원 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전남광주특별시 북구 충효동 443',
+        lat: 35.1889,
+        lng: 126.9992,
+        hours: '24시간 상시 개방',
+        phone: '062-410-6114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_seoul_1',
+        name: '🌳 여의도한강공원 물빛광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '서울특별시 영등포구 여의동로 330',
+        lat: 37.5284,
+        lng: 126.9328,
+        hours: '24시간 상시 개방',
+        phone: '02-3780-0561',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_seoul_2',
+        name: '🌳 반포한강공원 달빛광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '서울특별시 서초구 신반포로11길 40',
+        lat: 37.5105,
+        lng: 126.9961,
+        hours: '24시간 상시 개방',
+        phone: '02-3780-0541',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_seoul_3',
+        name: '🌳 서울숲 가족마당 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '서울특별시 성동구 뚝섬로 273',
+        lat: 37.5444,
+        lng: 127.0374,
+        hours: '24시간 상시 개방',
+        phone: '02-460-2905',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_seoul_4',
+        name: '🌳 올림픽공원 평화의광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '서울특별시 송파구 올림픽로 424',
+        lat: 37.5186,
+        lng: 127.1157,
+        hours: '24시간 상시 개방',
+        phone: '02-410-1114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_seoul_5',
+        name: '🌳 보라매공원 중앙잔디광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '서울특별시 동작구 여의대방로20길 33',
+        lat: 37.4937,
+        lng: 126.9194,
+        hours: '24시간 상시 개방',
+        phone: '02-2181-1190',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gg_1',
+        name: '🌳 일산호수공원 노래하는분수대 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '경기도 고양시 일산동구 호수로 595',
+        lat: 37.6562,
+        lng: 126.7662,
+        hours: '24시간 상시 개방',
+        phone: '031-8075-4347',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gg_2',
+        name: '🌳 광교호수공원 마당극장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '경기도 수원시 영통구 광교호수로 165',
+        lat: 37.2825,
+        lng: 127.0658,
+        hours: '24시간 상시 개방',
+        phone: '031-228-4196',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gg_3',
+        name: '🌳 분당중앙공원 야외공연장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '경기도 성남시 분당구 성남대로 550',
+        lat: 37.3765,
+        lng: 127.1257,
+        hours: '24시간 상시 개방',
+        phone: '031-729-4905',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_ic_1',
+        name: '🌳 송도센트럴파크 수상택시선착장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '인천광역시 연수구 컨벤시아대로 160',
+        lat: 37.3924,
+        lng: 126.6388,
+        hours: '24시간 상시 개방',
+        phone: '032-721-4414',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_ic_2',
+        name: '🌳 인천대공원 중앙호수 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '인천광역시 남동구 무네미로 236',
+        lat: 37.4561,
+        lng: 126.7621,
+        hours: '24시간 상시 개방',
+        phone: '032-440-5821',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_bs_1',
+        name: '🌳 부산시민공원 하야리아잔디광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '부산광역시 부산진구 시민공원로 73',
+        lat: 35.1682,
+        lng: 129.0574,
+        hours: '24시간 상시 개방',
+        phone: '051-850-6000',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_bs_2',
+        name: '🌳 해운대송림공원 해변 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '부산광역시 해운대구 해운대해변로 264',
+        lat: 35.1585,
+        lng: 129.1563,
+        hours: '24시간 상시 개방',
+        phone: '051-749-7611',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_dg_1',
+        name: '🌳 두류공원 야외음악당 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '대구광역시 달서구 공원순환로 36',
+        lat: 35.8475,
+        lng: 128.5582,
+        hours: '24시간 상시 개방',
+        phone: '053-625-1947',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_dg_2',
+        name: '🌳 수성못유원지 동편 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '대구광역시 수성구 용학로 35-5',
+        lat: 35.8284,
+        lng: 128.6177,
+        hours: '24시간 상시 개방',
+        phone: '053-666-2863',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_dj_1',
+        name: '🌳 한밭수목원 원형잔디광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '대전광역시 서구 둔산대로 169',
+        lat: 36.3688,
+        lng: 127.3881,
+        hours: '24시간 상시 개방',
+        phone: '042-270-8452',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_us_1',
+        name: '🌳 태화강국가정원 만남의광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '울산광역시 중구 태화강국가정원길 154',
+        lat: 35.5471,
+        lng: 129.2974,
+        hours: '24시간 상시 개방',
+        phone: '052-229-3147',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_sj_1',
+        name: '🌳 세종호수공원 중앙광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '세종특별자치시 다솜로 216',
+        lat: 36.4988,
+        lng: 127.2718,
+        hours: '24시간 상시 개방',
+        phone: '044-301-3611',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_gw_1',
+        name: '🌳 경포호수공원 광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '강원특별자치도 강릉시 경포로 365',
+        lat: 37.7955,
+        lng: 128.9082,
+        hours: '24시간 상시 개방',
+        phone: '033-640-5420',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_cb_1',
+        name: '🌳 청주무심천체육공원 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '충청북도 청주시 서원구 사직대로 229',
+        lat: 36.6345,
+        lng: 127.4812,
+        hours: '24시간 상시 개방',
+        phone: '043-201-2761',
+        open24: true,
+        disabled: true,
+        diaper: false,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_cn_1',
+        name: '🌳 천안신부문화공원 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '충청남도 천안시 동남구 만남로 43',
+        lat: 36.8195,
+        lng: 127.1565,
+        hours: '24시간 상시 개방',
+        phone: '041-521-2461',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_jb_1',
+        name: '🌳 전주덕진공원 연화정 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전북특별자치도 전주시 덕진구 권삼득로 390-1',
+        lat: 35.8479,
+        lng: 127.1219,
+        hours: '24시간 상시 개방',
+        phone: '063-281-2461',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_jn_1',
+        name: '🌳 순천만국가정원 동문광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전라남도 순천시 국가정원1호길 47',
+        lat: 34.9285,
+        lng: 127.5094,
+        hours: '24시간 상시 개방',
+        phone: '061-749-2727',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_jn_2',
+        name: '🌳 여수이순신광장 해변공원 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '전라남도 여수시 선어시장길 6',
+        lat: 34.7398,
+        lng: 127.7356,
+        hours: '24시간 상시 개방',
+        phone: '061-659-3114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_kb_1',
+        name: '🌳 경주보문호반길 물너울교 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '경상북도 경주시 보문로 424-33',
+        lat: 35.8415,
+        lng: 129.2862,
+        hours: '24시간 상시 개방',
+        phone: '054-779-8585',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_kn_1',
+        name: '🌳 창원용지호수공원 음악분수 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '경상남도 창원시 성산구 용지로 169번길 26',
+        lat: 35.2299,
+        lng: 128.6815,
+        hours: '24시간 상시 개방',
+        phone: '055-225-3114',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
+      },
+      {
+        id: 'park_jj_1',
+        name: '🌳 제주신산공원 북측광장 공중화장실',
+        category: '🌳 공원 공중화장실 (24시 개방)',
+        address: '제주특별자치도 제주시 일도이동 830',
+        lat: 33.5042,
+        lng: 126.5338,
+        hours: '24시간 상시 개방',
+        phone: '064-728-2761',
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        isParkRestroom: true
       }
     ];
 
@@ -469,7 +948,6 @@
     function isCoordMatchingAddress(addr, lat, lng) {
       if (!isFinite(lat) || !isFinite(lng)) return false;
       if (lat < 33.0 || lat > 38.7 || lng < 124.5 || lng > 131.9) return false;
-      // 기존에 잘못 기본좌표로 쏠렸던 값 차단
       if (Math.abs(lat - 35.1379) < 0.0001 && Math.abs(lng - 126.7931) < 0.0001 && !addr.includes('송정')) {
         return false;
       }
@@ -573,7 +1051,6 @@
         return { isClosed: false, label: '24시 운영' };
       }
 
-      // HH:MM ~ HH:MM 패턴 추출 (예: 09:00~18:00, 05:00 ~ 24:00, 10:00~02:00)
       const match = hoursStr.match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-–]\s*(\d{1,2})\s*:\s*(\d{2})/);
       if (!match) {
         return { isClosed: false, label: '운영중' };
@@ -589,7 +1066,6 @@
       if (endMin > startMin) {
         isOpen = nowMin >= startMin && nowMin < endMin;
       } else if (endMin < startMin) {
-        // 자정을 넘어 새벽까지 운영하는 경우 (예: 10:00 ~ 02:00)
         isOpen = nowMin >= startMin || nowMin < endMin;
       } else {
         isOpen = true;
@@ -625,26 +1101,52 @@
     }
 
     // =========================================================================
-    // 7. 눈치 ZERO 개방건물 (중형·종합병원, 공공기관, 지하철역, 대형마트, 카페, 주유소)
+    // 7. 전국 공원 화장실 & 눈치 ZERO 개방건물 자동 탐색
     // =========================================================================
     function toggleNearbyEmergencyBuildings() {
       autoNearbyBuildingsActive = !autoNearbyBuildingsActive;
       const btn = document.getElementById('nearbyPlacesBtn');
       if (autoNearbyBuildingsActive) {
         btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-500 border border-amber-500 text-white shadow-xs transition';
-        btn.textContent = '🏢 눈치ZERO 개방건물 ON';
+        btn.textContent = '🌳 공원·눈치ZERO ON';
         searchNearbyEmergencyBuildings(currentCenter.lat, currentCenter.lng, true);
       } else {
         btn.className = 'shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 transition';
-        btn.textContent = '🏢 눈치ZERO 개방건물 OFF';
+        btn.textContent = '🌳 공원·눈치ZERO OFF';
         allRestrooms = allRestrooms.filter((r) => !r.isEmergencyBuilding);
         applyFiltersAndRender();
-        showToast('눈치ZERO 개방건물 표시를 껐습니다.');
+        showToast('공원·눈치ZERO 개방건물 표시를 껐습니다.');
       }
     }
 
     function classifyBuildingMeta(name, categoryGroup) {
       const n = String(name || '');
+      if (/공원|유원지|생태숲|수변|체육공원|근린공원|어린이공원|호수공원/.test(n) && !/공원묘원|주차장|부동산|약국|마트/.test(n)) {
+        return {
+          icon: '🌳',
+          badge: '🌳 공원 공중화장실 (24시 개방)',
+          hours: '24시간 상시 개방 (공원 내 공중화장실)',
+          open24: true,
+          disabled: true,
+          diaper: true,
+          bell: true,
+          isPark: true,
+          isPrivateFacility: false
+        };
+      }
+      if (/공중화장실|개방화장실|화장실/.test(n)) {
+        return {
+          icon: '🚻',
+          badge: '🚻 공중·개방화장실',
+          hours: '24시간 상시 개방',
+          open24: true,
+          disabled: true,
+          diaper: false,
+          bell: true,
+          isPark: false,
+          isPrivateFacility: false
+        };
+      }
       if (categoryGroup === 'HP8' || /병원|의료원|보건소|한방병원|요양병원/.test(n)) {
         return {
           icon: '🏥',
@@ -653,7 +1155,9 @@
           open24: /종합병원|대학병원|의료원|응급/.test(n),
           disabled: true,
           diaper: true,
-          bell: true
+          bell: true,
+          isPark: false,
+          isPrivateFacility: true
         };
       }
       if (categoryGroup === 'SW8' || /역$|터미널/.test(n)) {
@@ -664,7 +1168,9 @@
           open24: false,
           disabled: true,
           diaper: true,
-          bell: true
+          bell: true,
+          isPark: false,
+          isPrivateFacility: false
         };
       }
       if (categoryGroup === 'PO3' || /구청|시청|주민센터|행정복지센터|도서관|법원|우체국/.test(n)) {
@@ -675,39 +1181,47 @@
           open24: false,
           disabled: true,
           diaper: true,
-          bell: true
+          bell: true,
+          isPark: false,
+          isPrivateFacility: false
         };
       }
       if (categoryGroup === 'MT1' || /이마트|롯데마트|홈플러스|백화점|코스트코|다이소|아울렛/.test(n)) {
         return {
           icon: '🏬',
-          badge: '🏬 대형마트·백화점 (눈치 ZERO)',
-          hours: '10:00~22:00 (전 층 쾌적 개방)',
+          badge: '🏬 대형마트·백화점 (민간시설)',
+          hours: '10:00~22:00 (매장 운영시간 내)',
           open24: false,
           disabled: true,
           diaper: true,
-          bell: true
+          bell: true,
+          isPark: false,
+          isPrivateFacility: true
         };
       }
       if (categoryGroup === 'OL7' || /주유소|충전소/.test(n)) {
         return {
           icon: '⛽',
-          badge: '⛽ 개방형 주유소 화장실',
+          badge: '⛽ 개방형 주유소 화장실 (민간시설)',
           hours: '06:00~24:00 (일부 24시간)',
           open24: false,
           disabled: false,
           diaper: false,
-          bell: false
+          bell: false,
+          isPark: false,
+          isPrivateFacility: true
         };
       }
       return {
         icon: '☕',
-        badge: '☕ 대형카페·패스트푸드 (눈치 ZERO)',
-        hours: '07:00~23:00 (매장 내 공용)',
+        badge: '☕ 대형카페·패스트푸드 (민간시설)',
+        hours: '07:00~23:00 (매장 정책에 따라 상이)',
         open24: /24시/.test(n),
         disabled: true,
         diaper: false,
-        bell: false
+        bell: false,
+        isPark: false,
+        isPrivateFacility: true
       };
     }
 
@@ -730,7 +1244,6 @@
     async function searchNearbyEmergencyBuildings(lat, lng, notifyUser = false) {
       if (!autoNearbyBuildingsActive) return;
 
-      // 1) 카카오 장소 검색 (카테고리 + 주요 눈치ZERO 키워드)
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const ps = new kakao.maps.services.Places();
         const centerObj = new kakao.maps.LatLng(lat, lng);
@@ -740,18 +1253,25 @@
           if (status !== kakao.maps.services.Status.OK || !Array.isArray(data)) return;
           const mapped = data
             .filter((p) => {
-              // 동네 작은 의원/치과/약국 제외하고 중형·종합병원 및 대형 시설 위주 필터링
               if (groupCode === 'HP8') {
                 return /병원|의료원|보건소|한방병원|요양병원/.test(p.place_name) && !/치과|한의원|의원|동물/.test(p.place_name);
+              }
+              if (groupCode === 'PARK') {
+                return !/주차장|공인중개사|부동산|약국|마트|식당|카페|펜션|모텔/.test(p.place_name);
               }
               return true;
             })
             .map((p) => {
               const addr = normalizeRegionName(p.road_address_name || p.address_name || '');
               const meta = classifyBuildingMeta(p.place_name, groupCode);
+              const displayName = /화장실/.test(p.place_name)
+                ? `${meta.icon} ${p.place_name}`
+                : meta.isPark
+                  ? `${meta.icon} ${p.place_name} 공중화장실`
+                  : `${meta.icon} ${p.place_name}`;
               return {
                 id: `kakao_bldg_${p.id}`,
-                name: `${meta.icon} ${p.place_name}`,
+                name: displayName,
                 category: meta.badge,
                 address: addr,
                 lat: parseFloat(p.y),
@@ -762,13 +1282,31 @@
                 disabled: meta.disabled,
                 diaper: meta.diaper,
                 bell: meta.bell,
-                isEmergencyBuilding: true
+                isEmergencyBuilding: true,
+                isParkRestroom: meta.isPark,
+                isPrivateFacility: meta.isPrivateFacility
               };
             });
           mergeEmergencyBuildingRecords(mapped);
         };
 
-        // 카테고리 코드: HP8(병원), PO3(공공기관), SW8(지하철역), MT1(대형마트), OL7(주유소)
+        // 1) 전국 공원 및 공중화장실 최우선 키워드 검색
+        const parkKeywords = ['근린공원', '공원 공중화장실', '공원 화장실', '수변공원', '체육공원', '어린이공원', '중앙공원', '도시공원', '공중화장실'];
+        parkKeywords.forEach((kw, idx) => {
+          setTimeout(() => {
+            ps.keywordSearch(
+              kw,
+              (data, status) => handleKakaoPlaces(data, status, 'PARK'),
+              {
+                location: centerObj,
+                radius: Math.min(Math.max(searchRadius, 5000), 10000),
+                sort: kakao.maps.services.SortBy.DISTANCE
+              }
+            );
+          }, idx * 95);
+        });
+
+        // 2) 눈치 ZERO 개방건물 카테고리 검색 (병원·공공기관·지하철역·대형마트·주유소)
         const categories = ['HP8', 'PO3', 'SW8', 'MT1', 'OL7'];
         categories.forEach((code, idx) => {
           setTimeout(() => {
@@ -777,10 +1315,10 @@
               radius,
               sort: kakao.maps.services.SortBy.DISTANCE
             });
-          }, idx * 120);
+          }, (parkKeywords.length + idx) * 110);
         });
 
-        // 대형 프랜차이즈 카페·패스트푸드 키워드
+        // 3) 대형 프랜차이즈·도서관 키워드 검색
         const keywords = ['스타벅스', '맥도날드', '버거킹', '롯데리아', '투썸플레이스', '도서관'];
         keywords.forEach((kw, idx) => {
           setTimeout(() => {
@@ -793,27 +1331,30 @@
                 sort: kakao.maps.services.SortBy.DISTANCE
               }
             );
-          }, (categories.length + idx) * 130);
+          }, (parkKeywords.length + categories.length + idx) * 120);
         });
 
-        if (notifyUser) showToast('주변 중형병원·공공기관·역사·마트·카페를 불러왔습니다.');
+        if (notifyUser) showToast('주변 전국 공원 화장실·중형병원·공공기관·마트를 불러왔습니다.');
         return;
       }
 
-      // 2) 카카오 SDK 미사용/차단 환경 폴백: OpenStreetMap Overpass API 실제 한국 병원·관공서·역사·마트·카페 조회
       const gridKey = `${lat.toFixed(2)}_${lng.toFixed(2)}_${searchRadius}`;
       if (lastOverpassCenterKey === gridKey) return;
       lastOverpassCenterKey = gridKey;
 
       try {
-        const r = Math.min(searchRadius, 3500);
+        const r = Math.min(searchRadius, 4000);
         const query = `[out:json][timeout:12];(
+          node["amenity"="toilets"](around:${r},${lat},${lng});
+          way["amenity"="toilets"](around:${r},${lat},${lng});
+          node["leisure"="park"]["name"](around:${r},${lat},${lng});
+          way["leisure"="park"]["name"](around:${r},${lat},${lng});
           node["amenity"~"hospital|townhall|library|public_building|bus_station|fuel"](around:${r},${lat},${lng});
           way["amenity"~"hospital|townhall|library|public_building"](around:${r},${lat},${lng});
           node["railway"="station"](around:${r},${lat},${lng});
           node["shop"~"supermarket|department_store"](around:${r},${lat},${lng});
           node["name"~"스타벅스|맥도날드|버거킹|롯데리아|투썸|이마트|롯데마트|홈플러스"](around:${r},${lat},${lng});
-        );out center 40;`;
+        );out center 60;`;
 
         const res = await fetch('https://overpass-api.de/api/interpreter', {
           method: 'POST',
@@ -823,40 +1364,47 @@
         const json = await res.json();
         const elements = json.elements || [];
         const mapped = elements
-          .filter((el) => el.tags && el.tags.name)
+          .filter((el) => el.tags && (el.tags.name || el.tags.amenity === 'toilets'))
           .map((el) => {
             const pLat = el.lat || (el.center && el.center.lat);
             const pLng = el.lon || (el.center && el.center.lon);
-            const rawName = el.tags.name;
+            const isToiletNode = el.tags.amenity === 'toilets';
+            const isParkNode = el.tags.leisure === 'park';
+            const rawName = el.tags.name || (isToiletNode ? '공중화장실' : '공원');
             const addr =
               normalizeRegionName(
                 [el.tags['addr:province'], el.tags['addr:city'], el.tags['addr:district'], el.tags['addr:street'], el.tags['addr:housenumber']]
                   .filter(Boolean)
                   .join(' ')
-              ) || '주변 개방 건물 (지도 위치 확인)';
-            const meta = classifyBuildingMeta(rawName, '');
+              ) || (isParkNode ? '주변 공원 공중화장실 (지도 위치 확인)' : '주변 공중화장실 (지도 위치 확인)');
+            const meta = classifyBuildingMeta(isParkNode ? `${rawName} 공원` : rawName, '');
+            const finalName = isParkNode && !/화장실/.test(rawName)
+              ? `🌳 ${rawName} 공중화장실`
+              : `${meta.icon} ${rawName}`;
             return {
               id: `osm_bldg_${el.id}`,
-              name: `${meta.icon} ${rawName}`,
+              name: finalName,
               category: meta.badge,
               address: addr,
               lat: pLat,
               lng: pLng,
               hours: meta.hours,
-              phone: el.tags.phone || '안내데스크 문의',
+              phone: el.tags.phone || '지자체 공원관리과',
               open24: meta.open24,
               disabled: meta.disabled,
               diaper: meta.diaper,
               bell: meta.bell,
-              isEmergencyBuilding: true
+              isEmergencyBuilding: true,
+              isParkRestroom: isParkNode || meta.isPark,
+              isPrivateFacility: meta.isPrivateFacility
             };
           })
           .filter((item) => isFinite(item.lat) && isFinite(item.lng));
 
         mergeEmergencyBuildingRecords(mapped);
-        if (notifyUser) showToast(`주변 눈치ZERO 개방건물 ${mapped.length}곳을 추가했습니다.`);
+        if (notifyUser) showToast(`주변 공원 화장실·개방건물 ${mapped.length}곳을 추가했습니다.`);
       } catch (e) {
-        console.warn('Overpass 개방건물 조회 생략:', e);
+        console.warn('Overpass 공원·개방건물 조회 생략:', e);
       }
     }
 
@@ -922,7 +1470,6 @@
           return;
         }
 
-        // CSV 인코딩 자동 감지 (UTF-8 vs EUC-KR)
         const buffer = await file.arrayBuffer();
         let text = new TextDecoder('utf-8').decode(buffer);
         if (text.includes('\uFFFD')) {
@@ -959,7 +1506,6 @@
           const rawJibun = jibunAddrIdx >= 0 ? cols[jibunAddrIdx] : '';
           const address = normalizeRegionName(isValidKoreanAddress(rawRoad) ? rawRoad : rawJibun);
 
-          // 주소가 없는 행은 완전히 제외
           if (!isValidKoreanAddress(address)) {
             droppedNoAddress += 1;
             continue;
@@ -969,7 +1515,6 @@
           let lat = latIdx >= 0 ? parseFloat(cols[latIdx]) : NaN;
           let lng = lngIdx >= 0 ? parseFloat(cols[lngIdx]) : NaN;
 
-          // 위도·경도가 서로 뒤바뀌어 입력된 경우 자동 교정
           if (lat > 120 && lng < 45) {
             const tmp = lat;
             lat = lng;
@@ -1015,7 +1560,6 @@
       }
     }
 
-    // 현재 보고 있는 지역 키워드와 일치하면서 좌표 보정이 필요한 항목을 카카오 지오코더로 정밀 교정
     async function scheduleNearbyAddressGeocoding() {
       if (isGeocodingRunning) return;
       if (!window.kakao || !window.kakao.maps || !window.kakao.maps.services) return;
@@ -1092,7 +1636,6 @@
     function applyFiltersAndRender() {
       const results = [];
       for (const r of allRestrooms) {
-        // 주소가 없거나 좌표가 아직 확정되지 않은 항목은 지도에 무분별하게 띄우지 않음
         if (!isValidKoreanAddress(r.address)) continue;
         if (r.needsGeocode || !isFinite(r.lat) || !isFinite(r.lng)) continue;
 
@@ -1108,7 +1651,6 @@
         }
       }
 
-      // 현재 열려 있는 화장실을 우선 정렬하고, 같은 상태 내에서는 거리순 정렬
       results.sort((a, b) => {
         if (a.isClosed !== b.isClosed) return a.isClosed ? 1 : -1;
         return a.distance - b.distance;
@@ -1229,12 +1771,10 @@
     }
 
     function findNearestEmergency() {
-      // 1) 기준점을 항상 내 실제 현재 GPS 위치(myGpsPos)로 강제 동기화
       isAutoFollowGps = true;
       currentCenter = { lat: myGpsPos.lat, lng: myGpsPos.lng };
       panMapTo(myGpsPos.lat, myGpsPos.lng);
 
-      // 2) 전체 데이터에서 내 실제 GPS 기준 물리적 거리를 다시 계산
       const candidates = [];
       for (const r of allRestrooms) {
         if (!isValidKoreanAddress(r.address)) continue;
@@ -1255,17 +1795,14 @@
         return;
       }
 
-      // 3) 현재 문이 열려 있는 곳 중 내 위치에서 진짜 가장 가까운 곳 우선 선택
       const openCandidates = candidates
         .filter((c) => !c.isClosed)
         .sort((a, b) => a.distance - b.distance);
 
-      // 모든 곳이 문 닫은 심야 시간대라면 전체 중 가장 가까운 곳을 선택
       const nearest = openCandidates.length > 0
         ? openCandidates[0]
         : candidates.sort((a, b) => a.distance - b.distance)[0];
 
-      // 선택된 화장실이 현재 반경보다 멀다면 반경 자동 확장
       if (nearest.distance > searchRadius) {
         const nextRad = nearest.distance <= 5000 ? 5000 : 15000;
         setSearchRadius(nextRad);
@@ -1297,7 +1834,21 @@
       if (selectedRestroom.disabled) badges.push('<span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 text-[11px] font-bold">장애인 화장실</span>');
       if (selectedRestroom.diaper) badges.push('<span class="px-2.5 py-1 rounded-lg bg-amber-50 text-amber-700 text-[11px] font-bold">기저귀 교환대</span>');
       if (selectedRestroom.bell) badges.push('<span class="px-2.5 py-1 rounded-lg bg-red-50 text-red-700 text-[11px] font-bold">안심 비상벨</span>');
+      if (selectedRestroom.isPrivateFacility) badges.push('<span class="px-2.5 py-1 rounded-lg bg-slate-200 text-slate-700 text-[11px] font-bold">민간시설 · 에티켓 준수</span>');
       document.getElementById('detailFacilities').innerHTML = badges.join('');
+
+      const disclaimerEl = document.getElementById('detailDisclaimer');
+      if (selectedRestroom.isPrivateFacility) {
+        disclaimerEl.innerHTML = `
+          <p class="font-bold text-amber-800">⚠️ 민간·상업시설 이용 주의 및 법적 면책 안내</p>
+          <p>해당 장소는 법적 의무 개방 공중화장실이 아닌 <strong>민간 사유시설</strong>입니다. 매장 운영 정책이나 상황에 따라 이용이 제한될 수 있으므로 가급적 1층 로비·공용구역을 예의 있게 이용해 주시고, 시설 관리자의 안내·제지가 있을 경우 즉시 협조해 주시기 바랍니다.</p>
+        `;
+      } else {
+        disclaimerEl.innerHTML = `
+          <p class="font-bold text-slate-700">ℹ️ 공중화장실 이용 및 면책 안내</p>
+          <p>본 정보는 공공데이터 및 지도 API 기반 참고용 안내이며, 지자체 점검·보수 등 현장 사정에 따라 실제 개방 여부와 운영시간이 다를 수 있습니다.</p>
+        `;
+      }
 
       document.getElementById('kakaoExternalLink').href = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       document.getElementById('detailModal').classList.remove('hidden');
@@ -1497,7 +2048,6 @@
       const container = document.getElementById('mapContainer');
       if (!container || !window.kakao || !window.kakao.maps) return;
 
-      // 기존 Leaflet 인스턴스 및 마커 배열 안전 초기화
       if (leafletMap) {
         try {
           leafletMap.remove();
@@ -1608,7 +2158,6 @@
     }
 
     function renderMapMarkers() {
-      // 기존 마커 정리
       if (mapProvider === 'KAKAO') {
         markersLayer.forEach((m) => m && m.setMap && m.setMap(null));
       } else if (leafletMap) {
@@ -1625,10 +2174,12 @@
             ? '#DC2626'
             : r.isClosed
               ? '#94A3B8'
-              : r.isEmergencyBuilding
-                ? '#D97706'
-                : '#2563EB';
-          const labelIcon = r.isClosed ? '🔒' : r.isEmergencyBuilding ? (r.name.split(' ')[0] || '🏢') : '🚻';
+              : r.isParkRestroom
+                ? '#059669'
+                : r.isEmergencyBuilding
+                  ? '#D97706'
+                  : '#2563EB';
+          const labelIcon = r.isClosed ? '🔒' : r.isParkRestroom ? '🌳' : r.isEmergencyBuilding ? (r.name.split(' ')[0] || '🏢') : '🚻';
 
           const el = document.createElement('div');
           el.style.cssText = `background:${bgColor};color:#fff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.28);cursor:pointer;white-space:nowrap;${r.isClosed && !isSelected ? 'opacity:0.85;' : ''}`;
@@ -1656,9 +2207,11 @@
             ? '#DC2626'
             : r.isClosed
               ? '#94A3B8'
-              : r.isEmergencyBuilding
-                ? '#D97706'
-                : '#2563EB';
+              : r.isParkRestroom
+                ? '#059669'
+                : r.isEmergencyBuilding
+                  ? '#D97706'
+                  : '#2563EB';
           const marker = L.circleMarker([r.lat, r.lng], {
             radius: isSelected ? 11 : 8,
             fillColor: color,
@@ -1702,7 +2255,6 @@
       isAutoFollowGps = true;
       if (notify) showToast('실시간 주행 GPS 추적을 시작합니다...');
 
-      // 1) 즉시 1회 빠르게 캐시/위성 위치 확보
       navigator.geolocation.getCurrentPosition(
         (pos) => handleLiveGpsUpdate(pos, notify),
         () => {
@@ -1715,7 +2267,6 @@
         { enableHighAccuracy: true, maximumAge: 1000, timeout: 5000 }
       );
 
-      // 2) 자동차 주행 속도에 맞춰 끊김 없이 실시간 위치 스트리밍 (watchPosition)
       startContinuousGpsTracking();
     }
 
@@ -1738,10 +2289,9 @@
     function handleLiveGpsUpdate(pos, notify = false) {
       const newLat = pos.coords.latitude;
       const newLng = pos.coords.longitude;
-      const speedMps = pos.coords.speed; // m/s (차량 주행 시 스마트폰 GPS가 제공)
+      const speedMps = pos.coords.speed;
       myGpsPos = { lat: newLat, lng: newLng };
 
-      // 주행 속도 배지 표시 (시속 12km 이상일 때 차량 주행 모드로 표시)
       const speedBadge = document.getElementById('drivingSpeedBadge');
       if (speedBadge) {
         if (typeof speedMps === 'number' && speedMps >= 3.3) {
@@ -1755,21 +2305,18 @@
 
       updateUserMarkerOnMap();
 
-      // 사용자가 지도를 손으로 드래그하지 않은 상태면 내 차를 지도가 부드럽게 따라감
       if (isAutoFollowGps) {
         currentCenter = { lat: newLat, lng: newLng };
         panMapTo(newLat, newLng);
         applyFiltersAndRender();
       }
 
-      // 주소 라벨은 API 과부하 방지를 위해 4초 간격으로 최신 동네명 갱신
       const now = Date.now();
       if (now - lastAddressLookupTime > 4000) {
         lastAddressLookupTime = now;
         updateLocationAddressLabel(newLat, newLng);
       }
 
-      // 차량으로 200m 이상 이동할 때마다 전방 주변 눈치ZERO 개방건물(주유소·마트·병원) 자동 선행 검색
       if (autoNearbyBuildingsActive) {
         const movedDist = lastAutoSearchGps
           ? calcDistanceMeters(lastAutoSearchGps.lat, lastAutoSearchGps.lng, newLat, newLng)
@@ -1780,7 +2327,6 @@
         }
       }
 
-      // 도보/주행 길안내 중일 때 남은 거리 실시간 차감
       if (isWalkingNavActive && selectedRestroom) {
         const remain = calcDistanceMeters(newLat, newLng, selectedRestroom.lat, selectedRestroom.lng);
         const mins = Math.max(1, Math.round(remain / 65));
@@ -1866,8 +2412,7 @@
 
       const stored = await loadRestroomsFromDB();
       if (stored && stored.length > 0) {
-        // 기존 DB에서 주소가 없거나 좌표가 불일치하는 항목 자동 정화
-        allRestrooms = stored
+        const cleanedStored = stored
           .map((r) => ({
             ...r,
             name: normalizeRegionName(r.name),
@@ -1878,6 +2423,10 @@
             ...r,
             needsGeocode: r.needsGeocode || !isCoordMatchingAddress(r.address, Number(r.lat), Number(r.lng))
           }));
+
+        const existingIds = new Set(cleanedStored.map((r) => r.id));
+        const missingParks = INITIAL_SAMPLE_RESTROOMS.filter((p) => !existingIds.has(p.id));
+        allRestrooms = [...cleanedStored, ...missingParks];
         await saveRestroomsToDB(allRestrooms);
       } else {
         allRestrooms = [...INITIAL_SAMPLE_RESTROOMS];
