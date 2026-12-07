@@ -347,8 +347,8 @@
 
       <!-- 1. 카카오맵 키 설정 -->
       <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200">
-        <label class="block text-xs font-black text-slate-800">1. 카카오맵 JavaScript 키 (선택사항)</label>
-        <p class="text-[11px] text-slate-500 mt-0.5">입력 시 카카오맵 및 정밀 도로명 주소 변환이 활성화됩니다. 미입력 시에도 기본 지도는 100% 작동합니다.</p>
+        <label class="block text-xs font-black text-slate-800">1. 카카오맵 JavaScript 키 (내장 완료)</label>
+        <p class="text-[11px] text-slate-500 mt-0.5">카카오맵 키가 기본 내장되어 모든 접속자 기기에서 자동으로 카카오맵이 활성화됩니다.</p>
         <input id="kakaoKeyInput" type="text" placeholder="카카오 JavaScript 앱 키 입력" class="mt-2 w-full px-3 py-2 rounded-xl border border-slate-300 text-xs bg-white" />
       </div>
 
@@ -401,9 +401,9 @@
   <!-- ===================================================================== -->
   <script>
     // =========================================================================
-    // 1. 전역 상수 및 초기 상태 변수
+    // 1. 전역 상수 및 초기 상태 변수 (카카오 JavaScript 키 영구 내장)
     // =========================================================================
-    const DEFAULT_KAKAO_KEY = '';
+    const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
     const DEV_PASSCODE = 'kis1980011!!';
 
     const SAMPLE_RESTROOMS = [
@@ -854,6 +854,9 @@
           leafletMap.remove();
           leafletMap = null;
         }
+        markersLayer = [];
+        userLocationMarker = null;
+        navPolyline = null;
         container.innerHTML = '';
         syncViewportHeightForInAppBrowser();
 
@@ -958,10 +961,12 @@
 
     function renderMapMarkers() {
       if (mapProvider === 'KAKAO' && kakaoMap) {
-        markersLayer.forEach(m => m.setMap(null));
+        markersLayer.forEach(m => {
+          if (m && typeof m.setMap === 'function') m.setMap(null);
+        });
         markersLayer = [];
         if (userLocationMarker) {
-          userLocationMarker.setMap(null);
+          if (typeof userLocationMarker.setMap === 'function') userLocationMarker.setMap(null);
           userLocationMarker = null;
         }
 
@@ -1216,7 +1221,7 @@
 
       const buffer = await file.arrayBuffer();
       let text = new TextDecoder('utf-8').decode(buffer);
-      if (text.includes('')) {
+      if (text.includes('\uFFFD')) {
         text = new TextDecoder('euc-kr').decode(buffer);
       }
 
