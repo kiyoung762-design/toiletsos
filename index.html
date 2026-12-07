@@ -1986,17 +1986,56 @@
       return 'PUBLIC';
     }
 
+    async function geocodeAddressFallback(address, name) {
+      const query = (address && address !== '주소 정보 없음') ? address : name;
+      if (!query) return null;
+
+      // 1순위: 카카오맵 Places/Geocoder가 활성화된 경우 초고속 한국 주소 변환
+      if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+        const kakaoCoord = await new Promise((resolve) => {
+          const geocoder = new kakao.maps.services.Geocoder();
+          geocoder.addressSearch(query, (result, status) => {
+            if (status === kakao.maps.services.Status.OK && result[0]) {
+              resolve({ lat: parseFloat(result[0].y), lng: parseFloat(result[0].x) });
+            } else {
+              const ps = new kakao.maps.services.Places();
+              ps.keywordSearch(query, (pRes, pStatus) => {
+                if (pStatus === kakao.maps.services.Status.OK && pRes[0]) {
+                  resolve({ lat: parseFloat(pRes[0].y), lng: parseFloat(pRes[0].x) });
+                } else {
+                  resolve(null);
+                }
+              });
+            }
+          });
+        });
+        if (kakaoCoord) return kakaoCoord;
+      }
+
+      // 2순위: 무료 OpenStreetMap Nominatim 지오코딩
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=${encodeURIComponent(query)}`);
+        const data = await res.json();
+        if (Array.isArray(data) && data[0]) {
+          return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+        }
+      } catch (e) {
+        // 무시
+      }
+      return null;
+    }
+
     function handleCsvFileUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
       showToast('📂 CSV 파일을 분석하는 중입니다...');
       const reader = new FileReader();
-      reader.onload = function (e) {
+      reader.onload = async function (e) {
         try {
           const buffer = e.target.result;
           let text = new TextDecoder('utf-8').decode(buffer);
-          if (text.includes('\uFFFD') || (!text.includes('화장실') && !text.includes('위도'))) {
+          if (text.includes('\uFFFD') || (!text.includes('화장실') && !text.includes('주소') && !text.includes('위도'))) {
             text = new TextDecoder('euc-kr').decode(buffer);
           }
 
@@ -2007,35 +2046,32 @@
           }
 
           const headers = parseCsvLine(lines[0]).map(h => h.replace(/^\uFEFF/, '').trim());
-          const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.includes(k)));
+          const findCol = (keywords) => headers.findIndex(h => keywords.some(k => h.toLowerCase().includes(k.toLowerCase())));
 
-          const idxName = findCol(['화장실명', '시설명', '명칭']);
-          const idxType = findCol(['구분', '유형']);
-          const idxRoadAddr = findCol(['소재지도로명주소', '도로명주소']);
-          const idxLotAddr = findCol(['소재지지번주소', '지번주소', '주소']);
-          const idxLat = findCol(['WGS84위도', '위도', 'latitude', 'lat']);
-          const idxLng = findCol(['WGS84경도', '경도', 'longitude', 'lng']);
-          const idxHours = findCol(['개방시간상세', '개방시간']);
+          const idxName = findCol(['화장실명', '시설명', '명칭', '이름', '상호']);
+          const idxType = findCol(['구분', '유형', '종류']);
+          const idxRoadAddr = findCol(['소재지도로명주소', '도로명주소', '도로명']);
+          const idxLotAddr = findCol(['소재지지번주소', '지번주소', '소재지', '주소']);
+          const idxLat = findCol(['WGS84위도', '위도', 'latitude', 'lat', 'y좌표']);
+          const idxLng = findCol(['WGS84경도', '경도', 'longitude', 'lng', 'lon', 'x좌표']);
+          const idxHours = findCol(['개방시간상세', '개방시간', '운영시간']);
           const idxDisabledM = findCol(['남성용-장애인용대변기수', '장애인']);
           const idxDisabledF = findCol(['여성용-장애인용대변기수']);
           const idxBell = findCol(['비상벨설치여부', '비상벨']);
           const idxDiaper = findCol(['기저귀교환대장소', '기저귀']);
 
-          if (idxLat === -1 || idxLng === -1) {
-            showToast('CSV 파일에서 위도/경도 컬럼을 찾지 못했습니다.');
-            return;
-          }
-
           const parsedItems = [];
+          const needGeocodeRows = [];
+
           for (let i = 1; i < lines.length; i++) {
             const cols = parseCsvLine(lines[i]);
-            const lat = parseFloat(cols[idxLat]);
-            const lng = parseFloat(cols[idxLng]);
-            if (isNaN(lat) || isNaN(lng) || lat < 32 || lat > 39 || lng < 124 || lng > 132) continue;
+            if (cols.length < 2) continue;
 
-            const name = (idxName !== -1 && cols[idxName]) ? cols[idxName] : '공중화장실';
+            const name = (idxName !== -1 && cols[idxName]) ? cols[idxName] : (cols[0] || '공중화장실');
             const type = (idxType !== -1 && cols[idxType]) ? cols[idxType] : '공중화장실';
-            const addr = (idxRoadAddr !== -1 && cols[idxRoadAddr]) ? cols[idxRoadAddr] : ((idxLotAddr !== -1 && cols[idxLotAddr]) ? cols[idxLotAddr] : '주소 정보 없음');
+            const addr = (idxRoadAddr !== -1 && cols[idxRoadAddr])
+              ? cols[idxRoadAddr]
+              : ((idxLotAddr !== -1 && cols[idxLotAddr]) ? cols[idxLotAddr] : (cols[1] || '주소 정보 없음'));
             const hours = (idxHours !== -1 && cols[idxHours]) ? cols[idxHours] : '상시 개방';
 
             const disabledCount = (idxDisabledM !== -1 ? Number(cols[idxDisabledM] || 0) : 0) + (idxDisabledF !== -1 ? Number(cols[idxDisabledF] || 0) : 0);
@@ -2043,7 +2079,17 @@
             const hasBell = idxBell !== -1 && String(cols[idxBell]).toUpperCase().includes('Y');
             const hasDiaper = idxDiaper !== -1 && cols[idxDiaper] && !cols[idxDiaper].includes('없음') && cols[idxDiaper] !== 'N';
 
-            parsedItems.push({
+            let lat = idxLat !== -1 ? parseFloat(cols[idxLat]) : NaN;
+            let lng = idxLng !== -1 ? parseFloat(cols[idxLng]) : NaN;
+
+            // 위도·경도가 뒤바뀌어 입력된 경우 자동 보정
+            if (!isNaN(lat) && !isNaN(lng) && lat > 100 && lng < 50) {
+              const tmp = lat;
+              lat = lng;
+              lng = tmp;
+            }
+
+            const baseItem = {
               id: `csv-${i}`,
               name,
               type,
@@ -2052,7 +2098,7 @@
               lat,
               lng,
               hours,
-              accessNote: '행정안전부 공중화장실 표준데이터',
+              accessNote: '공중화장실 등록 데이터',
               is24h: hours.includes('24') || hours.includes('상시'),
               disabled: hasDisabled,
               diaper: hasDiaper,
@@ -2060,11 +2106,31 @@
               status: 'OPEN',
               hasTissue: true,
               rating: 4.5
-            });
+            };
+
+            if (!isNaN(lat) && !isNaN(lng) && lat >= 32 && lat <= 39 && lng >= 124 && lng <= 132) {
+              parsedItems.push(baseItem);
+            } else if (addr !== '주소 정보 없음' || name !== '공중화장실') {
+              needGeocodeRows.push(baseItem);
+            }
+          }
+
+          // 위도·경도가 없는 행은 주소/명칭으로 자동 좌표 변환 (최대 60건 우선 처리)
+          if (needGeocodeRows.length > 0) {
+            const targetRows = needGeocodeRows.slice(0, 60);
+            showToast(`🧭 위도·경도 없는 ${targetRows.length}건의 주소를 좌표로 자동 변환 중...`);
+            for (const row of targetRows) {
+              const coord = await geocodeAddressFallback(row.address, row.name);
+              if (coord && !isNaN(coord.lat) && !isNaN(coord.lng)) {
+                row.lat = coord.lat;
+                row.lng = coord.lng;
+                parsedItems.push(row);
+              }
+            }
           }
 
           if (parsedItems.length === 0) {
-            showToast('유효한 한국 좌표(위도·경도) 행을 찾지 못했습니다.');
+            showToast('변환 가능한 주소나 위치 정보를 찾지 못했습니다. CSV 내용을 확인해 주세요.');
             return;
           }
 
@@ -2075,9 +2141,18 @@
             // 용량 초과 시 메모리 상태 유지
           }
 
+          currentCenter = {
+            lat: parsedItems[0].lat,
+            lng: parsedItems[0].lng,
+            label: parsedItems[0].address !== '주소 정보 없음' ? parsedItems[0].address : parsedItems[0].name
+          };
+          const labelEl = document.getElementById('locationLabel');
+          if (labelEl) labelEl.textContent = currentCenter.label;
+          moveMapCenter(currentCenter.lat, currentCenter.lng, 14);
+
           updateCsvBadgeCount();
           refreshAllViews();
-          showToast(`🎉 행안부 데이터 ${parsedItems.length.toLocaleString()}건이 지도에 등록되었습니다!`);
+          showToast(`🎉 총 ${parsedItems.length.toLocaleString()}건이 좌표 변환 후 지도에 등록되었습니다!`);
         } catch (err) {
           showToast('CSV 파일 처리 중 오류가 발생했습니다.');
         } finally {
