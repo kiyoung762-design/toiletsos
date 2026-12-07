@@ -16,7 +16,7 @@
   <!-- Leaflet 기본 무료 지도 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <!-- Google Fonts: Pretendard / Inter -->
+  <!-- Google Fonts: Inter -->
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <style>
     * {
@@ -37,7 +37,6 @@
     .safe-bottom {
       padding-bottom: max(12px, env(safe-area-inset-bottom));
     }
-    /* 스크롤바 숨김 처리 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
@@ -47,20 +46,18 @@
       z-index: 1;
       isolation: isolate;
     }
-    #activeMapCanvas img {
+    #mapContainer img {
       max-width: none !important;
       max-height: none !important;
     }
     .leaflet-container, .leaflet-pane, .leaflet-top, .leaflet-bottom {
       z-index: 10 !important;
     }
-    /* 모달 열릴 때 지도 캔버스가 입력창을 가리지 않도록 숨김 */
     body.modal-open #mapWrapper {
       visibility: hidden !important;
       pointer-events: none !important;
     }
 
-    /* 바텀 시트 애니메이션 */
     @keyframes slideUpSheet {
       from { transform: translateY(100%); opacity: 0.6; }
       to { transform: translateY(0); opacity: 1; }
@@ -69,7 +66,6 @@
       animation: slideUpSheet 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
-    /* 실시간 내비게이션 내 위치 펄스 링 */
     @keyframes navPulseRing {
       0% { transform: scale(0.8); opacity: 0.85; }
       100% { transform: scale(2.4); opacity: 0; }
@@ -81,7 +77,7 @@
 </head>
 <body class="bg-slate-100 text-slate-800 flex flex-col h-full overflow-hidden select-none">
 
-  <!-- 티맵 스타일 실시간 도보 내비게이션 상단 HUD (경로 안내 중에만 표시) -->
+  <!-- 티맵 스타일 실시간 도보 내비게이션 상단 HUD -->
   <div id="navHudTop" class="hidden fixed inset-x-0 top-0 z-[500] safe-top px-3 pt-2 pointer-events-none">
     <div class="max-w-lg mx-auto bg-slate-950/95 backdrop-blur-md text-white rounded-2xl shadow-2xl border border-emerald-400/50 p-2.5 pointer-events-auto flex items-center justify-between gap-2.5">
       <div class="flex items-center gap-2.5 min-w-0">
@@ -105,7 +101,6 @@
 
   <!-- 상단 헤더 & 필터 영역 -->
   <header id="mainAppHeader" class="bg-white border-b border-slate-200 px-3 sm:px-5 pb-2 safe-top shadow-sm z-30 shrink-0">
-    <!-- 1행: 로고 + 권역 드롭다운 + 내위치 GPS + SOS 최단 (일반 사용자 전용 깔끔한 UI) -->
     <div class="flex items-center justify-between gap-1.5 py-1.5">
       <div onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 min-w-0 cursor-pointer" title="급똥 SOS">
         <div class="w-8 h-8 rounded-xl bg-rose-600 text-white flex items-center justify-center font-black text-sm shadow-sm shrink-0">
@@ -121,7 +116,6 @@
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <!-- 전국 권역 빠른 이동 -->
         <select id="presetRegionSelect" onchange="jumpToPresetRegion(this.value)" aria-label="지역 선택" class="h-9 px-2 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-bold focus:outline-none">
           <option value="GPS">📍 내 위치</option>
           <option value="GWANGJU">광주 광산·송정</option>
@@ -139,7 +133,6 @@
           <option value="JEJU">제주 공항·동문</option>
         </select>
 
-        <!-- 내 현재 위치 다시 잡기 버튼 -->
         <button onclick="requestMyLocation(true)" title="내 현재 GPS 위치로 이동" class="w-9 h-9 rounded-xl bg-blue-50 hover:bg-blue-100 active:scale-95 text-blue-600 border border-blue-200 flex items-center justify-center shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="3"></circle>
@@ -147,13 +140,11 @@
           </svg>
         </button>
 
-        <!-- 긴급 최단거리 도보안내 바로 시작 -->
         <button onclick="findNearestEmergency()" class="h-9 px-3 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white text-[11px] font-black shadow-sm flex items-center gap-1 shrink-0">
           <span>⚡</span>
           <span>SOS 최단</span>
         </button>
 
-        <!-- 개발자 모드 활성화 시에만 노출되는 API 설정 버튼 -->
         <button id="devSettingsBtn" onclick="openApiModal()" class="hidden h-9 px-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 active:scale-95 text-amber-300 text-[11px] font-bold items-center gap-1 shrink-0">
           <span>🛠️</span>
           <span>개발자</span>
@@ -163,21 +154,18 @@
 
     <!-- 2행: 반경 + 시설 유형 + 편의시설 가로 스크롤 필터 바 -->
     <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pt-1 pb-0.5">
-      <!-- 반경 선택 -->
       <div class="flex items-center bg-slate-100 p-0.5 rounded-xl shrink-0 border border-slate-200">
         <button onclick="setRadius(1000)" data-radius="1000" class="radius-btn px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white text-blue-600 shadow-xs">1km</button>
         <button onclick="setRadius(3000)" data-radius="3000" class="radius-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600">3km</button>
         <button onclick="setRadius(999999)" data-radius="999999" class="radius-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600">전국</button>
       </div>
 
-      <!-- 시설 유형 필터 -->
       <button onclick="setCategoryFilter('ALL')" data-cat="ALL" class="cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-800 text-white shrink-0">전체유형</button>
       <button onclick="setCategoryFilter('PUBLIC')" data-cat="PUBLIC" class="cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">🏛️ 공중·개방</button>
       <button onclick="setCategoryFilter('TRANSIT')" data-cat="TRANSIT" class="cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">🚇 지하철·역사</button>
       <button onclick="setCategoryFilter('MALL')" data-cat="MALL" class="cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">🏬 마트·쇼핑</button>
       <button onclick="setCategoryFilter('HOSPITAL_LIB')" data-cat="HOSPITAL_LIB" class="cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0">🏥 병원·도서관</button>
 
-      <!-- 편의시설 옵션 토글 -->
       <button onclick="toggleOptionFilter('is24h')" id="opt-is24h" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">🌙 24시간</button>
       <button onclick="toggleOptionFilter('disabled')" id="opt-disabled" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">♿ 장애인</button>
       <button onclick="toggleOptionFilter('diaper')" id="opt-diaper" class="px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0">👶 기저귀대</button>
@@ -185,9 +173,9 @@
     </div>
   </header>
 
-  <!-- 메인 콘텐츠 영역 (데스크톱 좌측 목록 + 우측 풀스크린 지도) -->
+  <!-- 메인 콘텐츠 영역 -->
   <main class="flex-1 flex overflow-hidden relative">
-    <!-- 데스크톱 사이드바 & 모바일 슬라이드업 목록 드로어 -->
+    <!-- 데스크톱 사이드바 & 모바일 목록 드로어 -->
     <aside id="listDrawer" class="hidden md:flex md:w-96 bg-white border-r border-slate-200 flex-col z-40 fixed md:static inset-0 top-auto h-[82dvh] md:h-full rounded-t-3xl md:rounded-none shadow-2xl md:shadow-none">
       <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between shrink-0">
         <div>
@@ -198,19 +186,16 @@
           지도 보기 ✕
         </button>
       </div>
-      <div id="restroomList" class="flex-1 overflow-y-auto p-3 space-y-2.5">
-        <!-- 화장실 카드 목록 렌더링 영역 -->
-      </div>
+      <div id="restroomList" class="flex-1 overflow-y-auto p-3 space-y-2.5"></div>
     </aside>
 
     <!-- 우측(모바일 전체) 지도 & 오버레이 영역 -->
     <section class="flex-1 relative flex flex-col overflow-hidden">
-      <!-- 지도 캔버스 컨테이너 -->
       <div id="mapWrapper" class="flex-1 w-full h-full">
         <div id="mapContainer" class="w-full h-full bg-slate-200"></div>
       </div>
 
-      <!-- 개발자 모드 전용 카카오맵 상태 배지 (일반 사용자 화면에서는 숨김) -->
+      <!-- 개발자 모드 전용 상태 배지 -->
       <div id="devMapBadgeBox" class="hidden absolute top-3 right-3 z-20 items-center bg-slate-900/90 backdrop-blur-sm p-1 rounded-2xl shadow-lg border border-slate-700 gap-1">
         <button onclick="openApiModal()" id="kakaoStatusPill" class="px-3 py-1.5 rounded-xl text-[11px] font-extrabold bg-[#FEE500] text-[#191919] flex items-center gap-1 shadow-xs">
           <span>🛠️</span>
@@ -218,7 +203,7 @@
         </button>
       </div>
 
-      <!-- 우측 플로팅 로드뷰(거리뷰) 버튼 -->
+      <!-- 우측 플로팅 로드뷰 버튼 -->
       <button onclick="toggleRoadviewPanel()" title="입구 로드뷰(거리뷰) 보기" class="absolute right-3 bottom-44 md:bottom-8 z-20 w-12 h-12 rounded-2xl bg-amber-400 hover:bg-amber-500 active:scale-95 text-slate-950 shadow-xl border-2 border-white flex flex-col items-center justify-center">
         <span class="text-base leading-none">🧍</span>
         <span class="text-[9px] font-black mt-0.5">로드뷰</span>
@@ -253,14 +238,12 @@
               <h2 id="spotTitle" class="text-base font-black text-slate-900 truncate">주변 화장실 탐색 중...</h2>
               <p id="spotSub" class="text-xs text-slate-600 font-semibold truncate mt-0.5">잠시만 기다려 주세요</p>
             </div>
-            <!-- 이전/다음 가까운 화장실 한 손 전환 -->
             <div class="flex items-center gap-1 shrink-0" onclick="event.stopPropagation()">
               <button onclick="cycleSelectedRestroom(-1)" aria-label="이전 화장실" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-black text-sm flex items-center justify-center">◀</button>
               <button onclick="cycleSelectedRestroom(1)" aria-label="다음 화장실" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 font-black text-sm flex items-center justify-center">▶</button>
             </div>
           </div>
 
-          <!-- 하단 카드 원터치 액션 버튼 3종 -->
           <div class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100" onclick="event.stopPropagation()">
             <button onclick="toggleMobileListDrawer(true)" class="py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-extrabold flex items-center justify-center gap-1">
               <span>목록</span>
@@ -300,7 +283,6 @@
               </button>
             </div>
           </div>
-          <!-- 진행률 게이지 바 -->
           <div class="w-full h-1.5 bg-slate-800 rounded-full overflow-hidden">
             <div id="navProgressBar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-300" style="width: 8%;"></div>
           </div>
@@ -309,10 +291,9 @@
     </section>
   </main>
 
-  <!-- 화장실 상세 정보 & 실시간 제보 바텀 시트 모달 -->
+  <!-- 화장실 상세 정보 & 실시간 제보 모달 -->
   <div id="detailModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/60 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4" onclick="closeDetailModal()">
     <div class="bg-white w-full md:max-w-lg rounded-t-3xl md:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] animate-sheet-up" onclick="event.stopPropagation()">
-      <!-- 헤더 -->
       <div class="px-5 py-4 border-b border-slate-100 flex items-start justify-between gap-3 shrink-0">
         <div class="min-w-0">
           <div class="flex items-center gap-2 mb-1">
@@ -325,9 +306,7 @@
         <button onclick="closeDetailModal()" class="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-black flex items-center justify-center shrink-0">✕</button>
       </div>
 
-      <!-- 본문 스크롤 영역 -->
       <div class="p-5 overflow-y-auto space-y-4">
-        <!-- 출입 및 개방시간 안내 -->
         <div class="bg-slate-50 rounded-2xl p-3.5 border border-slate-200 space-y-1.5 text-xs">
           <div class="flex justify-between">
             <span class="text-slate-500 font-semibold">개방 시간</span>
@@ -343,19 +322,16 @@
           </div>
         </div>
 
-        <!-- 편의시설 배지 목록 -->
         <div>
           <h4 class="text-xs font-extrabold text-slate-700 mb-2">설치된 편의·안전 시설</h4>
           <div id="modalFacilities" class="flex flex-wrap gap-1.5"></div>
         </div>
 
-        <!-- 입구 로드뷰 바로 보기 -->
         <button onclick="openRoadviewFromDetail()" class="w-full py-2.5 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-900 text-xs font-extrabold flex items-center justify-center gap-1.5 border border-amber-300">
           <span>🧍</span>
           <span>지도 위 입구 로드뷰(거리뷰) 함께 보기</span>
         </button>
 
-        <!-- 실시간 이용자 제보 폼 -->
         <div class="bg-blue-50/60 rounded-2xl p-4 border border-blue-100 space-y-3">
           <h4 class="text-xs font-black text-slate-800">📝 실시간 상태 제보 (휴지·잠금·청결도)</h4>
           <div class="grid grid-cols-2 gap-2">
@@ -382,7 +358,6 @@
         </div>
       </div>
 
-      <!-- 하단 길찾기 버튼 영역 -->
       <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col gap-2 safe-bottom shrink-0">
         <button onclick="startNavFromDetail()" class="w-full py-3 rounded-2xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-sm font-black shadow-md flex items-center justify-center gap-1.5">
           <span>🧭 티맵 스타일 실시간 도보 경로 안내 시작</span>
@@ -394,7 +369,7 @@
     </div>
   </div>
 
-  <!-- 카카오맵 & 공공데이터 API 설정 모달 -->
+  <!-- 개발자 모드 API & CSV 설정 모달 -->
   <div id="apiModal" class="hidden fixed inset-0 z-[9999] bg-slate-950/70 backdrop-blur-xs flex items-end md:items-center justify-center p-0 md:p-4" onclick="closeApiModal()">
     <div class="bg-white w-full md:max-w-lg rounded-t-3xl md:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[90dvh] animate-sheet-up" onclick="event.stopPropagation()">
       <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between shrink-0 bg-slate-900 text-white">
@@ -406,7 +381,6 @@
       </div>
 
       <div class="p-5 overflow-y-auto space-y-4 text-xs">
-        <!-- 1. 카카오맵 API 키 입력 -->
         <div class="space-y-2.5 bg-amber-50/70 p-4 rounded-2xl border border-amber-200">
           <div class="flex items-center justify-between">
             <label class="font-black text-slate-900 text-sm">1. 카카오맵 JavaScript 앱 키 (무료)</label>
@@ -425,21 +399,19 @@
           </div>
         </div>
 
-        <!-- 2. 행정안전부 공공데이터포털 Open API -->
         <div class="space-y-2 bg-blue-50/70 p-4 rounded-2xl border border-blue-200">
           <label class="block font-black text-blue-950 text-sm">2. 공공데이터포털 전국공중화장실 API (선택)</label>
           <input id="inputPublicApiKey" type="text" placeholder="공공데이터포털 일반 인증키(Decoding) 입력" class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 font-medium" />
           <input id="inputRegionKeyword" type="text" placeholder="조회할 시군구명 (예: 광산구, 강남구, 해운대구)" class="w-full px-3 py-2 rounded-xl border border-blue-200 bg-white text-slate-900 font-medium" />
         </div>
 
-        <!-- 3. 행안부 표준데이터 CSV 파일 직접 업로드 -->
         <div class="space-y-2.5 bg-emerald-50/70 p-4 rounded-2xl border border-emerald-200">
           <div class="flex items-center justify-between">
             <label class="font-black text-emerald-950 text-sm">3. 행안부 공중화장실 CSV 파일 일괄 등록</label>
             <span id="csvLoadedCountBadge" class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px] font-black">기본 18건</span>
           </div>
           <p class="text-[11px] text-slate-600 leading-relaxed">
-            다운로드받은 <b>공중화장실정보.csv</b> 파일을 선택하면 API 키 없이 전국 데이터를 즉시 지도에 표시합니다. (EUC-KR / UTF-8 자동 인식)
+            다운로드받은 <b>공중화장실정보.csv</b> 파일을 선택하면 위도·경도가 없어도 주소만으로 5만 건 전체를 등록하고 현재 지역부터 좌표를 자동 변환합니다.
           </p>
           <label class="w-full py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white text-xs font-extrabold flex items-center justify-center gap-1.5 cursor-pointer shadow-xs">
             <span>📂 공중화장실정보.csv 파일 선택하기</span>
@@ -450,7 +422,6 @@
           </button>
         </div>
 
-        <!-- 4. 개발자 모드 종료 버튼 -->
         <div class="pt-1">
           <button type="button" onclick="exitDeveloperMode()" class="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-bold">
             일반 사용자 모드로 돌아가기 (개발자 버튼 숨기기)
@@ -497,442 +468,134 @@
 
   <script>
     // =========================================================================
-    // [개발자 설정 상수] 발급받은 카카오맵 JavaScript 키를 아래 따옴표 안에 넣으면
-    // 일반 사용자도 별도 설정 없이 접속 즉시 카카오맵이 기본으로 실행됩니다.
+    // 1. 기본 설정 상수 & 전국 샘플 데이터
     // =========================================================================
     const DEFAULT_KAKAO_KEY = '';
     const DEFAULT_PUBLIC_DATA_KEY = '';
-    const DEV_ACCESS_PASSWORD = 'kis1980011!!';
+    const DEV_PASSCODE = 'kis1980011!!';
 
-    // =========================================================================
-    // 1. 전국 주요 공중·개방화장실 샘플 데이터 & 권역 좌표
-    // =========================================================================
     const PRESET_COORDS = {
-      GWANGJU: { lat: 35.1396, lng: 126.7936, label: '광주 광산구 · 광주송정역' },
-      SEOUL_GANGNAM: { lat: 37.4979, lng: 127.0276, label: '서울 강남역 · 코엑스' },
-      SEOUL_HONGDAE: { lat: 37.5572, lng: 126.9247, label: '서울 홍대입구 · 여의도' },
-      SEOUL_STATION: { lat: 37.5547, lng: 126.9707, label: '서울역 · 광화문' },
-      INCHEON: { lat: 37.3865, lng: 126.6435, label: '인천 송도 · 인천공항' },
-      GYEONGGI: { lat: 37.2660, lng: 127.0001, label: '경기 수원역 · 판교' },
-      DAEJEON: { lat: 36.3325, lng: 127.4342, label: '대전역 · 세종호수공원' },
-      DAEGU: { lat: 35.8691, lng: 128.5944, label: '대구 동성로 · 반월당' },
-      BUSAN: { lat: 35.1578, lng: 129.0591, label: '부산 서면 · 해운대' },
-      ULSAN: { lat: 35.5458, lng: 129.3015, label: '울산 태화강 국가정원' },
-      JEONJU: { lat: 35.8152, lng: 127.1526, label: '전북 전주 한옥마을' },
-      GANGNEUNG: { lat: 37.8056, lng: 128.9078, label: '강원 강릉 경포해변' },
-      JEJU: { lat: 33.5066, lng: 126.4929, label: '제주 국제공항 · 동문시장' }
+      GWANGJU: { lat: 35.1396, lng: 126.7936, label: '광주 광산구 송정역 인근' },
+      SEOUL_GANGNAM: { lat: 37.4981, lng: 127.0276, label: '서울 강남구 강남역 인근' },
+      SEOUL_HONGDAE: { lat: 37.5572, lng: 126.9245, label: '서울 마포구 홍대입구 인근' },
+      SEOUL_STATION: { lat: 37.5547, lng: 126.9707, label: '서울 용산구 서울역 인근' },
+      INCHEON: { lat: 37.3861, lng: 126.6394, label: '인천 연수구 송도 센트럴파크' },
+      GYEONGGI: { lat: 37.2660, lng: 127.0012, label: '경기 수원시 수원역 인근' },
+      DAEJEON: { lat: 36.3325, lng: 127.4342, label: '대전 동구 대전역 인근' },
+      DAEGU: { lat: 35.8691, lng: 128.5955, label: '대구 중구 동성로·반월당' },
+      BUSAN: { lat: 35.1578, lng: 129.0600, label: '부산 부산진구 서면역 인근' },
+      ULSAN: { lat: 35.5438, lng: 129.3302, label: '울산 남구 태화강·삼산' },
+      JEONJU: { lat: 35.8147, lng: 127.1526, label: '전북 전주시 한옥마을 인근' },
+      GANGNEUNG: { lat: 37.7642, lng: 128.8994, label: '강원 강릉시 강릉역 인근' },
+      JEJU: { lat: 33.5066, lng: 126.4932, label: '제주 제주시 제주국제공항 인근' }
     };
 
     const SAMPLE_RESTROOMS = [
-      {
-        id: 'gj-1',
-        name: '광주송정역 1층 맞이방 공중화장실',
-        type: '역사화장실',
-        category: 'TRANSIT',
-        address: '광주광역시 광산구 상무대로 201',
-        lat: 35.1376,
-        lng: 126.7911,
-        hours: '04:30 ~ 01:30',
-        accessNote: '개찰구 밖 위치 · 비밀번호 없음',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.8
-      },
-      {
-        id: 'gj-2',
-        name: '1913송정역시장 공영 개방화장실',
-        type: '공중화장실',
-        category: 'PUBLIC',
-        address: '광주광역시 광산구 송정로8번길 13',
-        lat: 35.1391,
-        lng: 126.7931,
-        hours: '24시간 상시 개방',
-        accessNote: '시장 중앙 쉼터 옆 · 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.6
-      },
-      {
-        id: 'gj-3',
-        name: '광산구청 민원실 개방화장실',
-        type: '공공기관 개방',
-        category: 'PUBLIC',
-        address: '광주광역시 광산구 광산로29번길 15',
-        lat: 35.1397,
-        lng: 126.7939,
-        hours: '평일 09:00 ~ 18:00 (1층 일부 24시)',
-        accessNote: '1층 로비 우측 · 비밀번호 없음',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.9
-      },
-      {
-        id: 'gj-4',
-        name: '수완호수공원 야외 공중화장실',
-        type: '공원화장실',
-        category: 'PUBLIC',
-        address: '광주광역시 광산구 장덕동 1672',
-        lat: 35.1904,
-        lng: 126.8245,
-        hours: '24시간 상시 개방',
-        accessNote: '산책로 데크 입구 · 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: false,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.5
-      },
-      {
-        id: 'gj-5',
-        name: '첨단쌍암공원 중앙 공중화장실',
-        type: '공원화장실',
-        category: 'PUBLIC',
-        address: '광주광역시 광산구 첨단중앙로 182',
-        lat: 35.2225,
-        lng: 126.8471,
-        hours: '24시간 상시 개방',
-        accessNote: '공원 관리사무소 옆 · 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.7
-      },
-      {
-        id: 'seoul-gn-1',
-        name: '강남역 지하상가 중앙 공중화장실',
-        type: '지하철역사',
-        category: 'TRANSIT',
-        address: '서울특별시 강남구 강남대로 지하 396',
-        lat: 37.4981,
-        lng: 127.0278,
-        hours: '05:00 ~ 01:00',
-        accessNote: '2호선·신분당선 환승통로 인근',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.6
-      },
-      {
-        id: 'seoul-gn-2',
-        name: '스타필드 코엑스몰 B1 라이브플라자 화장실',
-        type: '쇼핑몰 개방',
-        category: 'MALL',
-        address: '서울특별시 강남구 영동대로 513',
-        lat: 37.5116,
-        lng: 127.0592,
-        hours: '10:30 ~ 22:00',
-        accessNote: '매장 이용 무관 무료 개방',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.9
-      },
-      {
-        id: 'seoul-hd-1',
-        name: '홍대입구역 경의선숲길 입구 공중화장실',
-        type: '공원화장실',
-        category: 'PUBLIC',
-        address: '서울특별시 마포구 양화로 188',
-        lat: 37.5575,
-        lng: 126.9254,
-        hours: '24시간 상시 개방',
-        accessNote: '3번 출구 공원 초입 위치',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.5
-      },
-      {
-        id: 'seoul-st-1',
-        name: '서울역 KTX 대합실 2층 공중화장실',
-        type: '역사화장실',
-        category: 'TRANSIT',
-        address: '서울특별시 용산구 한강대로 405',
-        lat: 37.5549,
-        lng: 126.9709,
-        hours: '24시간 상시 개방',
-        accessNote: '대합실 내 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.7
-      },
-      {
-        id: 'incheon-1',
-        name: '송도 센트럴파크 한옥마을 공중화장실',
-        type: '공원화장실',
-        category: 'PUBLIC',
-        address: '인천광역시 연수구 컨벤시아대로 160',
-        lat: 37.3924,
-        lng: 126.6388,
-        hours: '24시간 상시 개방',
-        accessNote: '산책로 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.8
-      },
-      {
-        id: 'gyeonggi-1',
-        name: '수원역 AK플라자 1층 연결통로 화장실',
-        type: '역사·쇼핑몰',
-        category: 'MALL',
-        address: '경기도 수원시 팔달구 덕영대로 924',
-        lat: 37.2662,
-        lng: 127.0005,
-        hours: '05:00 ~ 01:00',
-        accessNote: '환승센터 연결부 무료 개방',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.6
-      },
-      {
-        id: 'daejeon-1',
-        name: '대전역 1층 서광장 공중화장실',
-        type: '역사화장실',
-        category: 'TRANSIT',
-        address: '대전광역시 동구 중앙로 215',
-        lat: 36.3324,
-        lng: 127.4345,
-        hours: '24시간 상시 개방',
-        accessNote: '서광장 출구 우측',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.7
-      },
-      {
-        id: 'daegu-1',
-        name: '반월당역 지하쇼핑센터 중앙 공중화장실',
-        type: '지하철역사',
-        category: 'TRANSIT',
-        address: '대구광역시 중구 달구벌대로 지하 2100',
-        lat: 35.8651,
-        lng: 128.5934,
-        hours: '05:30 ~ 24:00',
-        accessNote: '1·2호선 환승구역 외 무료 개방',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.5
-      },
-      {
-        id: 'busan-1',
-        name: '해운대해수욕장 이벤트광장 공중화장실',
-        type: '공원·해변화장실',
-        category: 'PUBLIC',
-        address: '부산광역시 해운대구 해운대해변로 264',
-        lat: 35.1587,
-        lng: 129.1604,
-        hours: '24시간 상시 개방',
-        accessNote: '백사장 진입로 중앙 · 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.7
-      },
-      {
-        id: 'ulsan-1',
-        name: '태화강 국가정원 안내센터 공중화장실',
-        type: '공원화장실',
-        category: 'PUBLIC',
-        address: '울산광역시 중구 태화강국가정원길 154',
-        lat: 35.5461,
-        lng: 129.3018,
-        hours: '24시간 상시 개방',
-        accessNote: '십리대숲 입구 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.8
-      },
-      {
-        id: 'jeonju-1',
-        name: '전주 한옥마을 경기전 앞 공중화장실',
-        type: '관광지 공중화장실',
-        category: 'PUBLIC',
-        address: '전북특별자치도 전주시 완산구 태조로 44',
-        lat: 35.8148,
-        lng: 127.1499,
-        hours: '24시간 상시 개방',
-        accessNote: '한옥형 공중화장실 · 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.8
-      },
-      {
-        id: 'gangneung-1',
-        name: '경포해변 중앙광장 공중화장실',
-        type: '해변화장실',
-        category: 'PUBLIC',
-        address: '강원특별자치도 강릉시 창해로 514',
-        lat: 37.8058,
-        lng: 128.9082,
-        hours: '24시간 상시 개방',
-        accessNote: '중앙광장 시계탑 인근 무료 개방',
-        is24h: true,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.6
-      },
-      {
-        id: 'jeju-1',
-        name: '제주국제공항 1층 도착장 개방화장실',
-        type: '공항·터미널',
-        category: 'TRANSIT',
-        address: '제주특별자치도 제주시 공항로 2',
-        lat: 33.5068,
-        lng: 126.4931,
-        hours: '05:00 ~ 23:30',
-        accessNote: '1층 게이트 인근 무료 개방',
-        is24h: false,
-        disabled: true,
-        diaper: true,
-        bell: true,
-        status: 'OPEN',
-        hasTissue: true,
-        rating: 4.9
-      }
+      { id: 's-1', name: '광주송정역 맞이방 공중화장실', type: '지하철·역사', category: 'TRANSIT', address: '광주 광산구 상무대로 201', lat: 35.1375, lng: 126.7911, hours: '05:00 ~ 24:00', accessNote: '개찰구 밖 위치 · 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
+      { id: 's-2', name: '1913송정역시장 공영 개방화장실', type: '공중화장실', category: 'PUBLIC', address: '광주 광산구 송정로8번길 13', lat: 35.1389, lng: 126.7932, hours: '24시간 상시 개방', accessNote: '비밀번호 없음 · 상시 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
+      { id: 's-3', name: '광산구청 민원실 1층 개방화장실', type: '공중화장실', category: 'PUBLIC', address: '광주 광산구 광산로29번길 15', lat: 35.1397, lng: 126.7937, hours: '08:00 ~ 22:00', accessNote: '1층 로비 우측 · 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 },
+      { id: 's-4', name: '수완호수공원 야외 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '광주 광산구 장덕동 1672', lat: 35.1912, lng: 126.8245, hours: '24시간 상시 개방', accessNote: '공원 산책로 입구 · 무료', is24h: true, disabled: true, diaper: false, bell: true, status: 'OPEN', hasTissue: true, rating: 4.4 },
+      { id: 's-5', name: '첨단쌍암공원 중앙 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '광주 광산구 첨단중앙로 182', lat: 35.2165, lng: 126.8431, hours: '24시간 상시 개방', accessNote: '비밀번호 없음 · 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
+      { id: 's-6', name: '강남역 지하상가 11번출구 화장실', type: '지하철·역사', category: 'TRANSIT', address: '서울 강남구 강남대로 396', lat: 37.4980, lng: 127.0281, hours: '05:30 ~ 24:00', accessNote: '개찰구 외부 · 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
+      { id: 's-7', name: '스타필드 코엑스몰 센트럴플라자 화장실', type: '마트·쇼핑', category: 'MALL', address: '서울 강남구 영동대로 513', lat: 37.5116, lng: 127.0592, hours: '10:00 ~ 22:00', accessNote: '전 층 다수 위치 · 무료', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 },
+      { id: 's-8', name: '홍대입구역 2호선 대합실 공중화장실', type: '지하철·역사', category: 'TRANSIT', address: '서울 마포구 양화로 160', lat: 37.5571, lng: 126.9244, hours: '05:30 ~ 24:00', accessNote: '개찰구 외부 · 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
+      { id: 's-9', name: '서울역 KTX 2층 대합실 화장실', type: '지하철·역사', category: 'TRANSIT', address: '서울 용산구 한강대로 405', lat: 37.5548, lng: 126.9708, hours: '24시간 상시 개방', accessNote: '승차권 없이 이용 가능', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
+      { id: 's-10', name: '송도 센트럴파크 이스트보트하우스 화장실', type: '공중화장실', category: 'PUBLIC', address: '인천 연수구 컨벤시아대로 160', lat: 37.3924, lng: 126.6388, hours: '24시간 상시 개방', accessNote: '공원 내 상시 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
+      { id: 's-11', name: '수원역 AK플라자 1층 개방화장실', type: '마트·쇼핑', category: 'MALL', address: '경기 수원시 팔달구 덕영대로 924', lat: 37.2659, lng: 127.0002, hours: '10:30 ~ 22:00', accessNote: '1층 안내데스크 옆 · 무료', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
+      { id: 's-12', name: '대전역 3층 맞이방 공중화장실', type: '지하철·역사', category: 'TRANSIT', address: '대전 동구 중앙로 215', lat: 36.3323, lng: 127.4345, hours: '24시간 상시 개방', accessNote: '맞이방 내 무료 개방', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
+      { id: 's-13', name: '반월당역 지하쇼핑센터 중앙 화장실', type: '지하철·역사', category: 'TRANSIT', address: '대구 중구 달구벌대로 2100', lat: 35.8648, lng: 128.5933, hours: '05:30 ~ 24:00', accessNote: '지하상가 중앙통로 위치', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.6 },
+      { id: 's-14', name: '서면역 지하상가 대현프리몰 화장실', type: '지하철·역사', category: 'TRANSIT', address: '부산 부산진구 중앙대로 691', lat: 35.1579, lng: 129.0593, hours: '06:00 ~ 23:30', accessNote: '지하상가 연결통로 · 무료', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.5 },
+      { id: 's-15', name: '해운대해수욕장 이벤트광장 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '부산 해운대구 해운대해변로 264', lat: 35.1587, lng: 129.1604, hours: '24시간 상시 개방', accessNote: '해변 산책로 입구 · 무료', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.7 },
+      { id: 's-16', name: '전주한옥마을 경기전 앞 공중화장실', type: '공중화장실', category: 'PUBLIC', address: '전북 전주시 완산구 태조로 44', lat: 35.8148, lng: 127.1499, hours: '24시간 상시 개방', accessNote: '관광안내소 옆 · 무료', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
+      { id: 's-17', name: '강릉역 KTX 대합실 공중화장실', type: '지하철·역사', category: 'TRANSIT', address: '강원 강릉시 용지로 176', lat: 37.7640, lng: 128.8992, hours: '05:00 ~ 24:00', accessNote: '대합실 좌측 · 무료 개방', is24h: false, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.8 },
+      { id: 's-18', name: '제주국제공항 1층 도착장 공중화장실', type: '지하철·역사', category: 'TRANSIT', address: '제주 제주시 공항로 2', lat: 33.5068, lng: 126.4930, hours: '24시간 상시 개방', accessNote: '1층 게이트 인근 · 무료', is24h: true, disabled: true, diaper: true, bell: true, status: 'OPEN', hasTissue: true, rating: 4.9 }
     ];
 
     // =========================================================================
-    // 2. 앱 전역 상태 변수 & 개발자 모드 인증 로직
+    // 2. 전역 상태 변수
     // =========================================================================
     let restroomsData = [...SAMPLE_RESTROOMS];
-    let currentCenter = { lat: 35.1396, lng: 126.7936, label: '광주 광산구 · 광주송정역' };
-    let searchRadius = 3000;
-    let selectedCategory = 'ALL';
-    let activeFilters = { is24h: false, disabled: false, diaper: false, bell: false };
-    let selectedId = null;
+    let filteredRestrooms = [];
+    let selectedRestroom = null;
+
+    let currentCenter = { lat: 35.1396, lng: 126.7936, label: '광주 광산구 송정역 인근' };
+    let currentRadius = 1000;
+    let currentCategory = 'ALL';
+    let optionFilters = { is24h: false, disabled: false, diaper: false, bell: false };
 
     let leafletMap = null;
-    let leafletMarkers = [];
-    let leafletCircle = null;
-    let leafletUserPin = null;
+    let leafletMarkersLayer = null;
+    let leafletNavLayer = null;
+    let userLocationMarker = null;
 
     let kakaoMap = null;
     let kakaoOverlays = [];
-    let kakaoUserOverlay = null;
-    let mapResizeObserver = null;
+    let kakaoPolyline = null;
+    let activeMapEngine = 'LEAFLET';
 
     let isDeveloperMode = false;
     let logoTapCount = 0;
     let logoTapTimer = null;
 
-    let reportFormState = {
-      id: null,
-      status: 'OPEN',
-      hasTissue: true,
-      rating: 5
-    };
+    let reportFormState = { status: 'OPEN', hasTissue: true, rating: 5 };
 
     let navState = {
       active: false,
-      target: null,
-      waypoints: [],
-      steps: [],
-      initialDistance: 100,
+      dest: null,
+      routeCoords: [],
+      totalDist: 0,
       autoCenter: true,
-      heading: 0,
       watchId: null,
-      lastRerouteTime: 0,
-      routeLayers: {
-        leafletBg: null,
-        leafletFg: null,
-        leafletDash: null,
-        leafletUserMarker: null,
-        leafletDestRing: null,
-        kakaoLineBg: null,
-        kakaoLineFg: null,
-        kakaoUserOverlay: null,
-        kakaoDestOverlay: null
-      }
+      simIndex: 0
     };
 
+    // =========================================================================
+    // 3. 일반 모드 / 개발자 모드 인증 제어
+    // =========================================================================
     function initAppMode() {
-      // 홈페이지에 접속하거나 새로고침할 때는 항상 일반 사용자 모드로 시작
-      localStorage.removeItem('sos_dev_mode');
-      setDeveloperMode(false, false);
+      isDeveloperMode = false;
+      applyDeveloperModeUI();
+    }
+
+    function applyDeveloperModeUI() {
+      const devBtn = document.getElementById('devSettingsBtn');
+      const devBadge = document.getElementById('devModeIndicator');
+      const devMapBox = document.getElementById('devMapBadgeBox');
+
+      if (isDeveloperMode) {
+        if (devBtn) { devBtn.classList.remove('hidden'); devBtn.classList.add('flex'); }
+        if (devBadge) devBadge.classList.remove('hidden');
+        if (devMapBox) { devMapBox.classList.remove('hidden'); devMapBox.classList.add('flex'); }
+      } else {
+        if (devBtn) { devBtn.classList.add('hidden'); devBtn.classList.remove('flex'); }
+        if (devBadge) devBadge.classList.add('hidden');
+        if (devMapBox) { devMapBox.classList.add('hidden'); devMapBox.classList.remove('flex'); }
+      }
     }
 
     function handleLogoSecretTap() {
-      logoTapCount += 1;
-      if (logoTapTimer) clearTimeout(logoTapTimer);
+      if (isDeveloperMode) {
+        openApiModal();
+        return;
+      }
+      logoTapCount++;
+      clearTimeout(logoTapTimer);
       logoTapTimer = setTimeout(() => { logoTapCount = 0; }, 1800);
 
       if (logoTapCount >= 5) {
         logoTapCount = 0;
-        if (isDeveloperMode) {
-          openApiModal();
-        } else {
-          openDevAuthModal();
-        }
+        openDevAuthModal();
       }
     }
 
     function openDevAuthModal() {
-      const inputEl = document.getElementById('inputDevPassword');
-      const errEl = document.getElementById('devAuthErrorText');
-      if (inputEl) inputEl.value = '';
-      if (errEl) errEl.classList.add('hidden');
+      const input = document.getElementById('inputDevPassword');
+      const err = document.getElementById('devAuthErrorText');
+      if (input) input.value = '';
+      if (err) err.classList.add('hidden');
       document.body.classList.add('modal-open');
       document.getElementById('devAuthModal').classList.remove('hidden');
-      setTimeout(() => { if (inputEl) inputEl.focus(); }, 100);
+      setTimeout(() => input && input.focus(), 100);
     }
 
     function closeDevAuthModal() {
@@ -941,186 +604,122 @@
     }
 
     function verifyDevPassword() {
-      const inputVal = (document.getElementById('inputDevPassword').value || '').trim();
-      const errEl = document.getElementById('devAuthErrorText');
-      if (inputVal === DEV_ACCESS_PASSWORD) {
+      const val = document.getElementById('inputDevPassword').value;
+      if (val === DEV_PASSCODE) {
+        isDeveloperMode = true;
         closeDevAuthModal();
-        setDeveloperMode(true, true);
+        applyDeveloperModeUI();
+        showToast('🛠️ 개발자 모드가 활성화되었습니다.');
         openApiModal();
       } else {
-        if (errEl) errEl.classList.remove('hidden');
-        const inputEl = document.getElementById('inputDevPassword');
-        if (inputEl) {
-          inputEl.value = '';
-          inputEl.focus();
-        }
-      }
-    }
-
-    function setDeveloperMode(enabled, notify = true) {
-      isDeveloperMode = enabled;
-
-      const devBtn = document.getElementById('devSettingsBtn');
-      const devBadge = document.getElementById('devMapBadgeBox');
-      const devIndicator = document.getElementById('devModeIndicator');
-
-      if (enabled) {
-        if (devBtn) { devBtn.classList.remove('hidden'); devBtn.classList.add('flex'); }
-        if (devBadge) { devBadge.classList.remove('hidden'); devBadge.classList.add('flex'); }
-        if (devIndicator) devIndicator.classList.remove('hidden');
-        if (notify) showToast('🛠️ 개발자 모드가 활성화되었습니다.');
-      } else {
-        if (devBtn) { devBtn.classList.add('hidden'); devBtn.classList.remove('flex'); }
-        if (devBadge) { devBadge.classList.add('hidden'); devBadge.classList.remove('flex'); }
-        if (devIndicator) devIndicator.classList.add('hidden');
-        if (notify) showToast('👤 일반 사용자 모드로 전환되었습니다.');
+        document.getElementById('devAuthErrorText').classList.remove('hidden');
       }
     }
 
     function exitDeveloperMode() {
+      isDeveloperMode = false;
       closeApiModal();
-      setDeveloperMode(false, true);
+      applyDeveloperModeUI();
+      showToast('👤 일반 사용자 모드로 전환되었습니다.');
     }
 
     // =========================================================================
-    // 3. 거리 계산 · 필터링 · 토스트 알림 유틸리티
+    // 4. 유틸리티 & 거리 계산
     // =========================================================================
-    function calculateDistance(lat1, lon1, lat2, lon2) {
+    function showToast(msg) {
+      const box = document.getElementById('toastBox');
+      const text = document.getElementById('toastText');
+      if (!box || !text) return;
+      text.textContent = msg;
+      box.style.opacity = '1';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { box.style.opacity = '0'; }, 2800);
+    }
+
+    function calcDistanceMeters(lat1, lon1, lat2, lon2) {
+      if ([lat1, lon1, lat2, lon2].some(v => typeof v !== 'number' || isNaN(v))) return Infinity;
       const R = 6371000;
-      const toRad = d => d * Math.PI / 180;
+      const toRad = (deg) => deg * Math.PI / 180;
       const dLat = toRad(lat2 - lat1);
       const dLon = toRad(lon2 - lon1);
-      const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-                Math.sin(dLon / 2) * Math.sin(dLon / 2);
-      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-      return Math.round(R * c);
+      const a = Math.sin(dLat / 2) ** 2 +
+                Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+      return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
     }
 
     function formatDistance(meters) {
+      if (!isFinite(meters)) return '거리 계산 중';
       if (meters < 1000) return `${meters}m`;
       return `${(meters / 1000).toFixed(1)}km`;
     }
 
-    function getCategoryIcon(cat) {
+    function estimateWalkMinutes(meters) {
+      if (!isFinite(meters)) return 1;
+      return Math.max(1, Math.round(meters / 67));
+    }
+
+    function getCategoryLabel(cat) {
       const map = {
-        PUBLIC: '🏛️',
-        TRANSIT: '🚇',
-        MALL: '🏬',
-        HOSPITAL_LIB: '🏥'
+        PUBLIC: '🏛️ 공중·개방',
+        TRANSIT: '🚇 지하철·역사',
+        MALL: '🏬 마트·쇼핑',
+        HOSPITAL_LIB: '🏥 병원·도서관'
       };
-      return map[cat] || '🚽';
-    }
-
-    let toastTimer = null;
-    function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      const txt = document.getElementById('toastText');
-      if (!box || !txt) return;
-      txt.textContent = msg;
-      box.classList.remove('opacity-0');
-      box.classList.add('opacity-100');
-      if (toastTimer) clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => {
-        box.classList.remove('opacity-100');
-        box.classList.add('opacity-0');
-      }, 2600);
-    }
-
-    function getFilteredList() {
-      return restroomsData
-        .map(item => ({
-          ...item,
-          distance: calculateDistance(currentCenter.lat, currentCenter.lng, item.lat, item.lng)
-        }))
-        .filter(item => {
-          if (searchRadius < 999999 && item.distance > searchRadius) return false;
-          if (selectedCategory !== 'ALL' && item.category !== selectedCategory) return false;
-          if (activeFilters.is24h && !item.is24h) return false;
-          if (activeFilters.disabled && !item.disabled) return false;
-          if (activeFilters.diaper && !item.diaper) return false;
-          if (activeFilters.bell && !item.bell) return false;
-          return true;
-        })
-        .sort((a, b) => a.distance - b.distance)
-        .slice(0, 120);
+      return map[cat] || '🏛️ 공중화장실';
     }
 
     // =========================================================================
-    // 4. 위치 탐색 · 필터 버튼 · 긴급 최단거리 제어
+    // 5. 위치 탐색 · 지역 이동 · 필터링
     // =========================================================================
-    function requestMyLocation(userInitiated = false) {
-      const labelEl = document.getElementById('locationLabel');
-      const presetSelect = document.getElementById('presetRegionSelect');
-      if (presetSelect) presetSelect.value = 'GPS';
-
+    function requestMyLocation(userTriggered = false) {
       if (!navigator.geolocation) {
-        if (labelEl) labelEl.textContent = currentCenter.label;
+        if (userTriggered) showToast('이 브라우저에서는 GPS 위치 기능을 지원하지 않습니다.');
         refreshAllViews();
-        if (userInitiated) showToast('이 브라우저에서는 GPS 위치 기능을 지원하지 않습니다.');
         return;
       }
-
-      if (userInitiated) showToast('📡 내 현재 GPS 위치를 찾는 중...');
+      if (userTriggered) showToast('📡 현재 GPS 위치를 확인하는 중...');
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           currentCenter = {
             lat: pos.coords.latitude,
             lng: pos.coords.longitude,
-            label: '내 현재 GPS 위치'
+            label: '📍 내 현재 GPS 위치'
           };
-          if (labelEl) labelEl.textContent = currentCenter.label;
+          document.getElementById('locationLabel').textContent = currentCenter.label;
+          document.getElementById('presetRegionSelect').value = 'GPS';
           moveMapCenter(currentCenter.lat, currentCenter.lng, 15);
           refreshAllViews();
-          if (userInitiated) showToast('📍 현재 GPS 위치로 이동했습니다.');
+          processPendingAddressGeocoding(120);
+          if (userTriggered) showToast('✅ 내 현재 위치로 이동했습니다.');
         },
         () => {
-          if (labelEl) labelEl.textContent = currentCenter.label;
-          moveMapCenter(currentCenter.lat, currentCenter.lng, 14);
+          document.getElementById('locationLabel').textContent = currentCenter.label;
           refreshAllViews();
-          if (userInitiated) showToast('위치 권한이 차단되어 기본 권역(광주송정역)을 표시합니다.');
+          if (userTriggered) showToast('위치 권한이 차단되어 기본 위치로 표시합니다.');
         },
-        { enableHighAccuracy: true, timeout: 7000, maximumAge: 10000 }
+        { enableHighAccuracy: true, timeout: 7000 }
       );
     }
 
-    function jumpToPresetRegion(regionKey) {
-      if (regionKey === 'GPS') {
+    function jumpToPresetRegion(key) {
+      if (key === 'GPS') {
         requestMyLocation(true);
         return;
       }
-      const preset = PRESET_COORDS[regionKey];
+      const preset = PRESET_COORDS[key];
       if (!preset) return;
-      currentCenter = { lat: preset.lat, lng: preset.lng, label: preset.label };
-      const labelEl = document.getElementById('locationLabel');
-      if (labelEl) labelEl.textContent = preset.label;
-      moveMapCenter(preset.lat, preset.lng, 14);
+      currentCenter = { ...preset };
+      document.getElementById('locationLabel').textContent = preset.label;
+      moveMapCenter(preset.lat, preset.lng, 15);
       refreshAllViews();
-      showToast(`📍 ${preset.label} 주변을 표시합니다.`);
+      processPendingAddressGeocoding(150);
     }
 
-    function findNearestEmergency() {
-      const candidates = getFilteredList().filter(r => r.status !== 'CLOSED');
-      const pool = candidates.length > 0 ? candidates : restroomsData.map(item => ({
-        ...item,
-        distance: calculateDistance(currentCenter.lat, currentCenter.lng, item.lat, item.lng)
-      })).sort((a, b) => a.distance - b.distance);
-
-      if (pool.length === 0) {
-        showToast('주변에 표시할 화장실 데이터가 없습니다.');
-        return;
-      }
-      const nearest = pool[0];
-      selectRestroom(nearest.id, true);
-      startWalkingNavigation(nearest);
-      showToast(`⚡ 최단거리(${formatDistance(nearest.distance)}) 도보 안내를 시작합니다!`);
-    }
-
-    function setRadius(meters) {
-      searchRadius = meters;
+    function setRadius(rad) {
+      currentRadius = rad;
       document.querySelectorAll('.radius-btn').forEach(btn => {
-        const isTarget = Number(btn.dataset.radius) === meters;
-        btn.className = isTarget
+        const active = Number(btn.dataset.radius) === rad;
+        btn.className = active
           ? 'radius-btn px-2 py-1 rounded-lg text-[11px] font-extrabold bg-white text-blue-600 shadow-xs'
           : 'radius-btn px-2 py-1 rounded-lg text-[11px] font-bold text-slate-600';
       });
@@ -1128,10 +727,10 @@
     }
 
     function setCategoryFilter(cat) {
-      selectedCategory = cat;
+      currentCategory = cat;
       document.querySelectorAll('.cat-btn').forEach(btn => {
-        const isTarget = btn.dataset.cat === cat;
-        btn.className = isTarget
+        const active = btn.dataset.cat === cat;
+        btn.className = active
           ? 'cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-slate-800 text-white shrink-0'
           : 'cat-btn px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 shrink-0';
       });
@@ -1139,14 +738,161 @@
     }
 
     function toggleOptionFilter(key) {
-      activeFilters[key] = !activeFilters[key];
+      optionFilters[key] = !optionFilters[key];
       const btn = document.getElementById(`opt-${key}`);
       if (btn) {
-        btn.className = activeFilters[key]
-          ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-blue-600 text-white border border-blue-600 shrink-0 shadow-xs'
+        btn.className = optionFilters[key]
+          ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-extrabold bg-blue-600 text-white border border-blue-600 shrink-0'
           : 'px-2.5 py-1.5 rounded-xl text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200 shrink-0';
       }
       refreshAllViews();
+    }
+
+    function refreshAllViews() {
+      const keywords = getRegionFilterKeywords();
+      const withDist = restroomsData.map(item => {
+        const hasCoord = !isNaN(item.lat) && !isNaN(item.lng);
+        const dist = hasCoord ? calcDistanceMeters(currentCenter.lat, currentCenter.lng, item.lat, item.lng) : Infinity;
+        return { ...item, hasCoord, distance: dist };
+      });
+
+      filteredRestrooms = withDist.filter(item => {
+        if (currentCategory !== 'ALL' && item.category !== currentCategory) return false;
+        if (optionFilters.is24h && !item.is24h) return false;
+        if (optionFilters.disabled && !item.disabled) return false;
+        if (optionFilters.diaper && !item.diaper) return false;
+        if (optionFilters.bell && !item.bell) return false;
+
+        if (item.hasCoord) {
+          return currentRadius >= 999999 ? true : item.distance <= currentRadius;
+        }
+        // 아직 좌표 변환 대기 중인 주소 전용 데이터는 현재 선택 지역 키워드와 일치할 때 목록에 함께 노출
+        if (keywords.length > 0 && keywords.some(k => item.address.includes(k) || item.name.includes(k))) {
+          return true;
+        }
+        return currentRadius >= 999999;
+      });
+
+      filteredRestrooms.sort((a, b) => a.distance - b.distance);
+
+      // 반경 내 결과가 0건이면 가장 가까운 좌표 화장실 15곳 자동 표시
+      if (filteredRestrooms.length === 0) {
+        filteredRestrooms = withDist
+          .filter(it => it.hasCoord)
+          .sort((a, b) => a.distance - b.distance)
+          .slice(0, 15);
+      }
+
+      if (!selectedRestroom || !filteredRestrooms.some(r => r.id === selectedRestroom.id)) {
+        selectedRestroom = filteredRestrooms[0] || null;
+      } else {
+        selectedRestroom = filteredRestrooms.find(r => r.id === selectedRestroom.id);
+      }
+
+      renderRestroomList();
+      updateMobileSpotlight();
+      renderMapMarkers();
+    }
+
+    function findNearestEmergency() {
+      const candidate = filteredRestrooms.find(r => r.hasCoord && r.status === 'OPEN') || filteredRestrooms.find(r => r.hasCoord);
+      if (!candidate) {
+        showToast('현재 주변 화장실 좌표를 변환 중입니다. 잠시 후 다시 눌러주세요.');
+        processPendingAddressGeocoding(100);
+        return;
+      }
+      selectRestroom(candidate.id, true);
+      startSelectedWalkingNav();
+    }
+
+    // =========================================================================
+    // 6. 목록 및 모바일 하단 카드 UI 렌더링
+    // =========================================================================
+    function renderRestroomList() {
+      const listEl = document.getElementById('restroomList');
+      const countEl = document.getElementById('resultCount');
+      const mobCountEl = document.getElementById('mobileListCount');
+
+      if (countEl) countEl.textContent = `${filteredRestrooms.length.toLocaleString()}곳`;
+      if (mobCountEl) mobCountEl.textContent = filteredRestrooms.length > 999 ? '999+' : filteredRestrooms.length;
+      if (!listEl) return;
+
+      const visibleSlice = filteredRestrooms.slice(0, 80);
+      if (visibleSlice.length === 0) {
+        listEl.innerHTML = `<div class="p-8 text-center text-xs text-slate-500 font-bold">조건에 맞는 화장실이 없습니다.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = visibleSlice.map(item => {
+        const isSelected = selectedRestroom && selectedRestroom.id === item.id;
+        const statusBadge = item.status === 'OPEN'
+          ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700">이용 가능</span>`
+          : `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700">점검·잠김</span>`;
+        const distBadge = item.hasCoord
+          ? `<span class="text-xs font-black text-blue-600">${formatDistance(item.distance)} · 도보 ${estimateWalkMinutes(item.distance)}분</span>`
+          : `<span class="text-[11px] font-bold text-amber-600">📍 주소 좌표 변환 대기</span>`;
+
+        return `
+          <div onclick="selectRestroom('${item.id}', true)" class="p-3.5 rounded-2xl border transition cursor-pointer ${isSelected ? 'bg-blue-50/70 border-blue-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-[11px] font-extrabold text-slate-500">${getCategoryLabel(item.category)}</span>
+              ${statusBadge}
+            </div>
+            <h3 class="text-sm font-black text-slate-900 truncate">${item.name}</h3>
+            <p class="text-[11px] text-slate-500 truncate mt-0.5">${item.address}</p>
+            <div class="flex items-center justify-between mt-2 pt-2 border-t border-slate-100">
+              ${distBadge}
+              <button onclick="event.stopPropagation(); selectRestroom('${item.id}', false); openSelectedDetail();" class="px-2.5 py-1 rounded-lg bg-slate-900 text-white text-[11px] font-bold">상세</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function updateMobileSpotlight() {
+      const titleEl = document.getElementById('spotTitle');
+      const subEl = document.getElementById('spotSub');
+      const typeEl = document.getElementById('spotType');
+      const badgeEl = document.getElementById('spotBadge');
+
+      if (!selectedRestroom) {
+        if (titleEl) titleEl.textContent = '주변 화장실 정보 없음';
+        if (subEl) subEl.textContent = '반경을 넓히거나 지역을 선택해 주세요';
+        return;
+      }
+
+      if (typeEl) typeEl.textContent = getCategoryLabel(selectedRestroom.category);
+      if (titleEl) titleEl.textContent = selectedRestroom.name;
+      if (subEl) {
+        subEl.textContent = selectedRestroom.hasCoord
+          ? `${formatDistance(selectedRestroom.distance)} (도보 ${estimateWalkMinutes(selectedRestroom.distance)}분) · ${selectedRestroom.hours}`
+          : `${selectedRestroom.address} · 좌표 변환 중`;
+      }
+      if (badgeEl) {
+        badgeEl.textContent = selectedRestroom.status === 'OPEN' ? '이용 가능' : '잠김·점검';
+        badgeEl.className = selectedRestroom.status === 'OPEN'
+          ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700'
+          : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700';
+      }
+    }
+
+    function selectRestroom(id, panMap = true) {
+      const found = filteredRestrooms.find(r => r.id === id) || restroomsData.find(r => r.id === id);
+      if (!found) return;
+      selectedRestroom = found;
+      renderRestroomList();
+      updateMobileSpotlight();
+      if (panMap && !isNaN(found.lat) && !isNaN(found.lng)) {
+        moveMapCenter(found.lat, found.lng, 16);
+      }
+      renderMapMarkers();
+    }
+
+    function cycleSelectedRestroom(delta) {
+      if (filteredRestrooms.length === 0) return;
+      const idx = filteredRestrooms.findIndex(r => selectedRestroom && r.id === selectedRestroom.id);
+      const nextIdx = (idx + delta + filteredRestrooms.length) % filteredRestrooms.length;
+      selectRestroom(filteredRestrooms[nextIdx].id, true);
     }
 
     function toggleMobileListDrawer(open) {
@@ -1162,269 +908,114 @@
     }
 
     // =========================================================================
-    // 5. 목록 · 모바일 하단 스포트라이트 카드 · 선택 동기화
+    // 7. 지도 엔진 (Kakao Maps & Leaflet 자동 전환)
     // =========================================================================
-    function refreshAllViews() {
-      const list = getFilteredList();
-      if (list.length > 0 && (!selectedId || !list.some(it => it.id === selectedId))) {
-        selectedId = list[0].id;
-      } else if (list.length === 0) {
-        selectedId = null;
-      }
-      renderRestroomList(list);
-      updateMobileSpotlight(list);
-      renderMapMarkers(list);
-    }
-
-    function renderRestroomList(list) {
-      const container = document.getElementById('restroomList');
-      const countEl = document.getElementById('resultCount');
-      const mobileCountEl = document.getElementById('mobileListCount');
-      if (countEl) countEl.textContent = `${list.length}곳`;
-      if (mobileCountEl) mobileCountEl.textContent = list.length;
-      if (!container) return;
-
-      if (list.length === 0) {
-        container.innerHTML = `
-          <div class="p-6 text-center bg-slate-50 rounded-2xl border border-slate-200">
-            <p class="text-sm font-extrabold text-slate-700 mb-1">조건에 맞는 화장실이 없습니다</p>
-            <p class="text-xs text-slate-500">반경을 넓히거나 필터를 해제해 보세요.</p>
-          </div>
-        `;
-        return;
-      }
-
-      container.innerHTML = list.map(item => {
-        const isSelected = item.id === selectedId;
-        const walkMins = Math.max(1, Math.round(item.distance / 67));
-        const isOpen = item.status !== 'CLOSED';
-        return `
-          <div onclick="selectRestroom('${item.id}', true); toggleMobileListDrawer(false);"
-               class="p-3.5 rounded-2xl border transition cursor-pointer ${isSelected ? 'bg-blue-50/70 border-blue-500 shadow-sm' : 'bg-white border-slate-200 hover:border-slate-300'}">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 mb-1">
-                  <span class="text-[11px] font-extrabold text-blue-600">${getCategoryIcon(item.category)} ${item.type}</span>
-                  <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold ${isOpen ? 'bg-emerald-100 text-emerald-700' : 'bg-rose-100 text-rose-700'}">
-                    ${isOpen ? '이용 가능' : '잠김·점검'}
-                  </span>
-                </div>
-                <h3 class="text-sm font-black text-slate-900 truncate">${item.name}</h3>
-                <p class="text-[11px] text-slate-500 truncate mt-0.5">${item.address}</p>
-              </div>
-              <div class="text-right shrink-0">
-                <span class="text-sm font-black text-blue-600 block">${formatDistance(item.distance)}</span>
-                <span class="text-[10px] font-bold text-slate-400">도보 ${walkMins}분</span>
-              </div>
-            </div>
-            <div class="flex items-center justify-between mt-2.5 pt-2 border-t border-slate-100">
-              <div class="flex items-center gap-1 text-[10px] font-bold text-slate-600">
-                ${item.is24h ? '<span class="px-1.5 py-0.5 rounded bg-slate-100">🌙24시</span>' : ''}
-                ${item.disabled ? '<span class="px-1.5 py-0.5 rounded bg-slate-100">♿장애인</span>' : ''}
-                ${item.diaper ? '<span class="px-1.5 py-0.5 rounded bg-slate-100">👶기저귀</span>' : ''}
-                ${item.bell ? '<span class="px-1.5 py-0.5 rounded bg-slate-100">🚨비상벨</span>' : ''}
-              </div>
-              <button onclick="event.stopPropagation(); selectRestroom('${item.id}', false); startSelectedWalkingNav();"
-                      class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-extrabold">
-                🧭 도보안내
-              </button>
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
-
-    function updateMobileSpotlight(list) {
-      const spotType = document.getElementById('spotType');
-      const spotBadge = document.getElementById('spotBadge');
-      const spotTitle = document.getElementById('spotTitle');
-      const spotSub = document.getElementById('spotSub');
-      if (!spotTitle) return;
-
-      if (!list || list.length === 0) {
-        spotType.textContent = '🔍 검색 결과 없음';
-        spotBadge.textContent = '반경 확대 필요';
-        spotBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-200 text-slate-700';
-        spotTitle.textContent = '주변 반경 내 화장실이 없습니다';
-        spotSub.textContent = '상단 반경을 3km 또는 전국으로 변경해 보세요';
-        return;
-      }
-
-      const item = list.find(it => it.id === selectedId) || list[0];
-      const walkMins = Math.max(1, Math.round(item.distance / 67));
-      const isOpen = item.status !== 'CLOSED';
-
-      spotType.textContent = `${getCategoryIcon(item.category)} ${item.type} · ${formatDistance(item.distance)} (도보 ${walkMins}분)`;
-      spotBadge.textContent = isOpen ? '이용 가능' : '잠김·점검';
-      spotBadge.className = isOpen
-        ? 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-emerald-100 text-emerald-700'
-        : 'px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-100 text-rose-700';
-      spotTitle.textContent = item.name;
-      spotSub.textContent = `${item.hours} · ${item.address}`;
-    }
-
-    function selectRestroom(id, panMap = true) {
-      selectedId = id;
-      const list = getFilteredList();
-      const target = list.find(it => it.id === id) || restroomsData.find(it => it.id === id);
-      if (target && panMap) {
-        moveMapCenter(target.lat, target.lng, 16);
-      }
-      renderRestroomList(list);
-      updateMobileSpotlight(list);
-      renderMapMarkers(list);
-    }
-
-    function cycleSelectedRestroom(delta) {
-      const list = getFilteredList();
-      if (list.length === 0) return;
-      const curIdx = list.findIndex(it => it.id === selectedId);
-      const nextIdx = curIdx === -1 ? 0 : (curIdx + delta + list.length) % list.length;
-      selectRestroom(list[nextIdx].id, true);
-    }
-
-    // =========================================================================
-    // 6. 카카오맵 & 기본 무료 지도(Leaflet) 초기화 및 마커 렌더링
-    // =========================================================================
-    function getEffectiveKakaoKey() {
-      return (localStorage.getItem('sos_kakao_key') || DEFAULT_KAKAO_KEY || '').trim();
-    }
-
     function initMapSystem() {
-      const kakaoKey = getEffectiveKakaoKey();
-      const statusText = document.getElementById('kakaoStatusText');
-
+      const kakaoKey = (localStorage.getItem('sos_kakao_key') || DEFAULT_KAKAO_KEY || '').trim();
       if (kakaoKey) {
-        if (statusText) statusText.textContent = '카카오맵 연결 중...';
-        loadKakaoSdkAndInit(kakaoKey);
+        loadKakaoMapSdk(kakaoKey);
       } else {
-        if (statusText) statusText.textContent = '개발자 API 설정 (기본지도)';
-        initLeafletFallback();
+        initLeafletMap();
       }
     }
 
-    function loadKakaoSdkAndInit(appKey) {
+    function loadKakaoMapSdk(appKey) {
       if (window.kakao && window.kakao.maps) {
         window.kakao.maps.load(() => initKakaoMapInstance());
         return;
       }
-      const oldScript = document.getElementById('kakao-sdk-script');
-      if (oldScript) oldScript.remove();
+      const existing = document.getElementById('kakaoMapSdkScript');
+      if (existing) existing.remove();
 
       const script = document.createElement('script');
-      script.id = 'kakao-sdk-script';
-      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&autoload=false&libraries=services`;
+      script.id = 'kakaoMapSdkScript';
+      script.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(appKey)}&libraries=services&autoload=false`;
       script.onload = () => {
         if (window.kakao && window.kakao.maps) {
           window.kakao.maps.load(() => initKakaoMapInstance());
         } else {
-          initLeafletFallback();
+          initLeafletMap();
         }
       };
       script.onerror = () => {
-        showToast('카카오맵 키 또는 도메인 등록을 확인하세요. 기본 지도로 전환합니다.');
-        initLeafletFallback();
+        showToast('카카오맵 로드 실패: 도메인 등록 또는 앱 키를 확인하세요. 기본 지도로 전환합니다.');
+        initLeafletMap();
       };
       document.head.appendChild(script);
     }
 
     function initKakaoMapInstance() {
-      try {
-        if (leafletMap) {
-          leafletMap.remove();
-          leafletMap = null;
-        }
-        const container = document.getElementById('mapContainer');
-        container.innerHTML = '';
-        const options = {
-          center: new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng),
-          level: 4
-        };
-        kakaoMap = new kakao.maps.Map(container, options);
-        const statusText = document.getElementById('kakaoStatusText');
-        if (statusText) statusText.textContent = '💬 카카오맵 활성';
-
-        setupMapResizeObserver();
-        refreshAllViews();
-        if (navState.active) drawNavigationRouteOnMap();
-      } catch (e) {
-        initLeafletFallback();
+      const container = document.getElementById('mapContainer');
+      if (!container) return;
+      if (leafletMap) {
+        leafletMap.remove();
+        leafletMap = null;
       }
+      container.innerHTML = '';
+      const center = new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng);
+      kakaoMap = new kakao.maps.Map(container, { center, level: 4 });
+      activeMapEngine = 'KAKAO';
+      const statusText = document.getElementById('kakaoStatusText');
+      if (statusText) statusText.textContent = '카카오맵 활성';
+      renderMapMarkers();
+      // 카카오맵 지오코더가 활성화된 직후 대기 중인 CSV 주소 좌표 변환 가속
+      processPendingAddressGeocoding(250);
     }
 
-    function initLeafletFallback() {
-      kakaoMap = null;
+    function initLeafletMap() {
       const container = document.getElementById('mapContainer');
+      if (!container) return;
       if (leafletMap) {
         leafletMap.invalidateSize();
-        refreshAllViews();
+        renderMapMarkers();
         return;
       }
       container.innerHTML = '';
       leafletMap = L.map(container, { zoomControl: false }).setView([currentCenter.lat, currentCenter.lng], 15);
-      L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
         maxZoom: 19,
         attribution: '&copy; OpenStreetMap'
       }).addTo(leafletMap);
-
-      setupMapResizeObserver();
-      refreshAllViews();
-      if (navState.active) drawNavigationRouteOnMap();
+      leafletMarkersLayer = L.layerGroup().addTo(leafletMap);
+      leafletNavLayer = L.layerGroup().addTo(leafletMap);
+      activeMapEngine = 'LEAFLET';
+      renderMapMarkers();
     }
 
-    function setupMapResizeObserver() {
-      const wrapper = document.getElementById('mapWrapper');
-      if (!wrapper || typeof ResizeObserver === 'undefined') return;
-      if (mapResizeObserver) mapResizeObserver.disconnect();
-      mapResizeObserver = new ResizeObserver(() => {
-        if (leafletMap) leafletMap.invalidateSize();
-        if (kakaoMap && window.kakao) {
-          const c = kakaoMap.getCenter();
-          kakaoMap.relayout();
-          kakaoMap.setCenter(c);
-        }
-      });
-      mapResizeObserver.observe(wrapper);
-    }
-
-    function moveMapCenter(lat, lng, zoomLevel = 15) {
-      if (kakaoMap && window.kakao) {
-        const pos = new kakao.maps.LatLng(lat, lng);
-        kakaoMap.setCenter(pos);
-        const kakaoLevel = Math.max(1, Math.min(10, 19 - zoomLevel));
-        kakaoMap.setLevel(kakaoLevel);
+    function moveMapCenter(lat, lng, zoom = 15) {
+      if (activeMapEngine === 'KAKAO' && kakaoMap) {
+        kakaoMap.setCenter(new kakao.maps.LatLng(lat, lng));
+        kakaoMap.setLevel(Math.max(1, 19 - zoom));
       } else if (leafletMap) {
-        leafletMap.setView([lat, lng], zoomLevel);
+        leafletMap.setView([lat, lng], zoom);
       }
     }
 
-    function renderMapMarkers(list) {
-      if (kakaoMap && window.kakao) {
+    function renderMapMarkers() {
+      const validMarkers = filteredRestrooms.filter(r => r.hasCoord).slice(0, 120);
+
+      if (activeMapEngine === 'KAKAO' && kakaoMap) {
         kakaoOverlays.forEach(ov => ov.setMap(null));
         kakaoOverlays = [];
-        if (kakaoUserOverlay) kakaoUserOverlay.setMap(null);
 
-        const userHtml = `<div style="width:18px;height:18px;border-radius:50%;background:#2563eb;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>`;
-        kakaoUserOverlay = new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng),
-          content: userHtml,
-          zIndex: 20
-        });
-        kakaoUserOverlay.setMap(kakaoMap);
+        // 내 위치 핀
+        const myPos = new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng);
+        const myEl = document.createElement('div');
+        myEl.innerHTML = `<div style="width:18px;height:18px;border-radius:9999px;background:#2563eb;border:3px solid #fff;box-shadow:0 2px 8px rgba(0,0,0,0.4);"></div>`;
+        const myOv = new kakao.maps.CustomOverlay({ position: myPos, content: myEl, yAnchor: 0.5 });
+        myOv.setMap(kakaoMap);
+        kakaoOverlays.push(myOv);
 
-        list.forEach(item => {
-          const isSelected = item.id === selectedId;
-          const bg = isSelected ? '#e11d48' : (item.status === 'CLOSED' ? '#64748b' : '#0f172a');
+        validMarkers.forEach(item => {
+          const isSel = selectedRestroom && selectedRestroom.id === item.id;
           const el = document.createElement('div');
-          el.style.cssText = `padding:5px 9px;border-radius:999px;background:${bg};color:#fff;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3);cursor:pointer;white-space:nowrap;transform:${isSelected ? 'scale(1.12)' : 'scale(1)'};`;
-          el.textContent = `${getCategoryIcon(item.category)} ${formatDistance(item.distance)}`;
+          el.style.cursor = 'pointer';
+          el.innerHTML = `<div style="padding:4px 8px;border-radius:9999px;font-weight:900;font-size:11px;color:#fff;background:${isSel ? '#e11d48' : '#0f172a'};border:2px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,0.3);transform:${isSel ? 'scale(1.15)' : 'scale(1)'};">🚻 ${isSel ? item.name.slice(0, 8) : ''}</div>`;
           el.onclick = () => selectRestroom(item.id, false);
-
           const ov = new kakao.maps.CustomOverlay({
             position: new kakao.maps.LatLng(item.lat, item.lng),
             content: el,
-            yAnchor: 1.2,
-            zIndex: isSelected ? 15 : 5
+            yAnchor: 1.1
           });
           ov.setMap(kakaoMap);
           kakaoOverlays.push(ov);
@@ -1432,400 +1023,190 @@
         return;
       }
 
-      if (!leafletMap) return;
-      leafletMarkers.forEach(m => leafletMap.removeLayer(m));
-      leafletMarkers = [];
-      if (leafletCircle) leafletMap.removeLayer(leafletCircle);
-      if (leafletUserPin) leafletMap.removeLayer(leafletUserPin);
+      if (!leafletMap || !leafletMarkersLayer) return;
+      leafletMarkersLayer.clearLayers();
 
-      if (searchRadius < 999999) {
-        leafletCircle = L.circle([currentCenter.lat, currentCenter.lng], {
-          radius: searchRadius,
-          color: '#3b82f6',
-          weight: 1.5,
-          fillColor: '#3b82f6',
-          fillOpacity: 0.05
-        }).addTo(leafletMap);
-      }
-
-      const userIcon = L.divIcon({
+      const myIcon = L.divIcon({
         className: '',
-        html: `<div class="relative flex items-center justify-center w-6 h-6">
-                 <span class="nav-user-pulse absolute w-6 h-6 rounded-full bg-blue-500/40"></span>
-                 <span class="relative w-4 h-4 rounded-full bg-blue-600 border-2 border-white shadow"></span>
-               </div>`,
+        html: `<div class="relative flex items-center justify-center w-6 h-6"><span class="absolute w-6 h-6 rounded-full bg-blue-500/40 nav-user-pulse"></span><span class="w-3.5 h-3.5 rounded-full bg-blue-600 border-2 border-white shadow"></span></div>`,
         iconSize: [24, 24],
         iconAnchor: [12, 12]
       });
-      leafletUserPin = L.marker([currentCenter.lat, currentCenter.lng], { icon: userIcon, zIndexOffset: 900 }).addTo(leafletMap);
+      userLocationMarker = L.marker([currentCenter.lat, currentCenter.lng], { icon: myIcon }).addTo(leafletMarkersLayer);
 
-      list.forEach(item => {
-        const isSelected = item.id === selectedId;
-        const bgClass = isSelected ? 'bg-rose-600 scale-110 z-50' : (item.status === 'CLOSED' ? 'bg-slate-500' : 'bg-slate-900');
-        const pinIcon = L.divIcon({
+      validMarkers.forEach(item => {
+        const isSel = selectedRestroom && selectedRestroom.id === item.id;
+        const icon = L.divIcon({
           className: '',
-          html: `<div class="px-2.5 py-1 rounded-full ${bgClass} text-white text-[11px] font-extrabold border-2 border-white shadow-lg whitespace-nowrap inline-flex items-center gap-1">
-                   <span>${getCategoryIcon(item.category)}</span>
-                   <span>${formatDistance(item.distance)}</span>
-                 </div>`,
-          iconSize: [74, 28],
-          iconAnchor: [37, 14]
+          html: `<div style="display:inline-flex;align-items:center;gap:3px;padding:4px 8px;border-radius:9999px;font-weight:900;font-size:11px;color:#fff;background:${isSel ? '#e11d48' : '#0f172a'};border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.35);white-space:nowrap;">🚻${isSel ? ' ' + item.name.slice(0, 7) : ''}</div>`,
+          iconAnchor: [16, 16]
         });
-        const marker = L.marker([item.lat, item.lng], {
-          icon: pinIcon,
-          zIndexOffset: isSelected ? 800 : 100
-        }).addTo(leafletMap);
+        const marker = L.marker([item.lat, item.lng], { icon }).addTo(leafletMarkersLayer);
         marker.on('click', () => selectRestroom(item.id, false));
-        leafletMarkers.push(marker);
       });
     }
 
     // =========================================================================
-    // 7. 티맵(TMAP) 스타일 실시간 도보 내비게이션 엔진
+    // 8. 실시간 도보 내비게이션 · 상세 모달 · 로드뷰
     // =========================================================================
     function startSelectedWalkingNav() {
-      const list = getFilteredList();
-      const target = list.find(it => it.id === selectedId) || list[0];
-      if (!target) {
-        showToast('안내할 화장실을 먼저 선택해 주세요.');
+      if (!selectedRestroom || !selectedRestroom.hasCoord) {
+        showToast('좌표가 확인된 화장실을 먼저 선택해 주세요.');
         return;
       }
-      startWalkingNavigation(target);
-    }
-
-    function startNavFromDetail() {
-      const target = restroomsData.find(it => it.id === selectedId);
-      closeDetailModal();
-      if (target) startWalkingNavigation(target);
-    }
-
-    async function startWalkingNavigation(target) {
-      stopWalkingNavigation(false);
+      toggleMobileListDrawer(false);
       navState.active = true;
-      navState.target = target;
-      navState.autoCenter = true;
+      navState.dest = selectedRestroom;
+      navState.simIndex = 0;
+
+      const steps = 10;
+      const coords = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        coords.push([
+          currentCenter.lat + (selectedRestroom.lat - currentCenter.lat) * t,
+          currentCenter.lng + (selectedRestroom.lng - currentCenter.lng) * t
+        ]);
+      }
+      navState.routeCoords = coords;
+      navState.totalDist = Math.max(10, calcDistanceMeters(currentCenter.lat, currentCenter.lng, selectedRestroom.lat, selectedRestroom.lng));
 
       document.getElementById('mainAppHeader').classList.add('hidden');
       document.getElementById('mobileSpotlightCard').classList.add('hidden');
       document.getElementById('navHudTop').classList.remove('hidden');
       document.getElementById('navHudBottom').classList.remove('hidden');
-      document.getElementById('navDestLabel').textContent = `목적지: ${target.name}`;
 
-      await buildWalkingRoute(currentCenter.lat, currentCenter.lng, target.lat, target.lng);
-      drawNavigationRouteOnMap();
+      updateNavigationHud(currentCenter.lat, currentCenter.lng);
+      drawNavigationRoute();
       fitNavigationBounds();
-      updateNavigationHud();
-      startRealtimeGpsWatch();
     }
 
-    async function buildWalkingRoute(startLat, startLng, endLat, endLng) {
-      try {
-        const url = `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`;
-        const res = await fetch(url);
-        const data = await res.json();
-        if (data && data.routes && data.routes[0]) {
-          const coords = data.routes[0].geometry.coordinates.map(c => ({ lat: c[1], lng: c[0] }));
-          navState.waypoints = coords;
-          navState.initialDistance = Math.max(10, Math.round(data.routes[0].distance));
-          return;
-        }
-      } catch (e) {
-        // OSRM 호출 불가 시 L자 보행 보간 경로 생성
-      }
-
-      const midLat = (startLat + endLat) / 2;
-      const midLng = endLng;
-      navState.waypoints = [
-        { lat: startLat, lng: startLng },
-        { lat: midLat, lng: startLng },
-        { lat: midLat, lng: midLng },
-        { lat: endLat, lng: endLng }
-      ];
-      navState.initialDistance = Math.max(10, calculateDistance(startLat, startLng, endLat, endLng));
+    function startNavFromDetail() {
+      closeDetailModal();
+      startSelectedWalkingNav();
     }
 
-    function clearNavigationLayers() {
-      const rl = navState.routeLayers;
-      if (leafletMap) {
-        ['leafletBg', 'leafletFg', 'leafletDash', 'leafletUserMarker', 'leafletDestRing'].forEach(k => {
-          if (rl[k]) {
-            leafletMap.removeLayer(rl[k]);
-            rl[k] = null;
-          }
-        });
-      }
-      ['kakaoLineBg', 'kakaoLineFg', 'kakaoUserOverlay', 'kakaoDestOverlay'].forEach(k => {
-        if (rl[k]) {
-          rl[k].setMap(null);
-          rl[k] = null;
-        }
-      });
-    }
-
-    function drawNavigationRouteOnMap() {
-      clearNavigationLayers();
-      if (!navState.active || !navState.target || navState.waypoints.length === 0) return;
-
-      const pts = [{ lat: currentCenter.lat, lng: currentCenter.lng }, ...navState.waypoints.slice(1)];
-      const rl = navState.routeLayers;
-
-      if (kakaoMap && window.kakao) {
-        const kakaoPath = pts.map(p => new kakao.maps.LatLng(p.lat, p.lng));
-        rl.kakaoLineBg = new kakao.maps.Polyline({
-          path: kakaoPath,
-          strokeWeight: 10,
-          strokeColor: '#064e3b',
-          strokeOpacity: 0.9,
-          strokeStyle: 'solid'
-        });
-        rl.kakaoLineBg.setMap(kakaoMap);
-
-        rl.kakaoLineFg = new kakao.maps.Polyline({
-          path: kakaoPath,
-          strokeWeight: 6,
-          strokeColor: '#00f5d4',
-          strokeOpacity: 1,
-          strokeStyle: 'solid'
-        });
-        rl.kakaoLineFg.setMap(kakaoMap);
-
-        const userEl = `<div style="width:28px;height:28px;border-radius:50%;background:#2563eb;border:3px solid #fff;color:#fff;font-size:13px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,0.45);transform:rotate(${navState.heading}deg);">▲</div>`;
-        rl.kakaoUserOverlay = new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng),
-          content: userEl,
-          zIndex: 35
-        });
-        rl.kakaoUserOverlay.setMap(kakaoMap);
-
-        const destEl = `<div style="padding:4px 8px;border-radius:10px;background:#e11d48;color:#fff;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.4);">🏁 도착</div>`;
-        rl.kakaoDestOverlay = new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(navState.target.lat, navState.target.lng),
-          content: destEl,
-          yAnchor: 1.6,
-          zIndex: 34
-        });
-        rl.kakaoDestOverlay.setMap(kakaoMap);
-        return;
-      }
-
-      if (!leafletMap) return;
-      const latLngs = pts.map(p => [p.lat, p.lng]);
-
-      rl.leafletBg = L.polyline(latLngs, { color: '#064e3b', weight: 11, opacity: 0.9, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
-      rl.leafletFg = L.polyline(latLngs, { color: '#00f5d4', weight: 6.5, opacity: 1, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
-      rl.leafletDash = L.polyline(latLngs, { color: '#ffffff', weight: 2, opacity: 0.9, dashArray: '6, 10' }).addTo(leafletMap);
-
-      const navArrowIcon = L.divIcon({
-        className: '',
-        html: `<div style="transform: rotate(${navState.heading}deg);" class="w-8 h-8 rounded-full bg-blue-600 border-3 border-white text-white font-black text-sm flex items-center justify-center shadow-xl">▲</div>`,
-        iconSize: [32, 32],
-        iconAnchor: [16, 16]
-      });
-      rl.leafletUserMarker = L.marker([currentCenter.lat, currentCenter.lng], { icon: navArrowIcon, zIndexOffset: 1200 }).addTo(leafletMap);
-
-      const destIcon = L.divIcon({
-        className: '',
-        html: `<div class="px-2 py-0.5 rounded-lg bg-rose-600 text-white text-[10px] font-black border-2 border-white shadow-lg whitespace-nowrap">🏁 도착</div>`,
-        iconSize: [54, 22],
-        iconAnchor: [27, 30]
-      });
-      rl.leafletDestRing = L.marker([navState.target.lat, navState.target.lng], { icon: destIcon, zIndexOffset: 1150 }).addTo(leafletMap);
-    }
-
-    function fitNavigationBounds() {
-      if (!navState.active || !navState.target) return;
-      if (kakaoMap && window.kakao) {
-        const bounds = new kakao.maps.LatLngBounds();
-        bounds.extend(new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng));
-        bounds.extend(new kakao.maps.LatLng(navState.target.lat, navState.target.lng));
-        navState.waypoints.forEach(p => bounds.extend(new kakao.maps.LatLng(p.lat, p.lng)));
-        kakaoMap.setBounds(bounds, 90, 40, 110, 40);
-      } else if (leafletMap) {
-        const coords = [
-          [currentCenter.lat, currentCenter.lng],
-          [navState.target.lat, navState.target.lng],
-          ...navState.waypoints.map(p => [p.lat, p.lng])
-        ];
-        leafletMap.fitBounds(L.latLngBounds(coords), { paddingTopLeft: [40, 95], paddingBottomRight: [40, 115] });
-      }
-    }
-
-    function toggleNavAutoCenter() {
-      navState.autoCenter = !navState.autoCenter;
-      const btn = document.getElementById('btnNavFollow');
-      if (btn) {
-        btn.className = navState.autoCenter
-          ? 'px-2.5 py-1.5 rounded-xl bg-blue-600 text-white text-[11px] font-extrabold'
-          : 'px-2.5 py-1.5 rounded-xl bg-slate-700 text-slate-300 text-[11px] font-bold';
-      }
-      if (navState.autoCenter) {
-        moveMapCenter(currentCenter.lat, currentCenter.lng, 17);
-        showToast('🎯 내 위치 자동 추적 ON');
-      } else {
-        showToast('지도 자유 탐색 모드');
-      }
-    }
-
-    function updateNavigationHud() {
-      if (!navState.active || !navState.target) return;
-      const remainDist = calculateDistance(currentCenter.lat, currentCenter.lng, navState.target.lat, navState.target.lng);
-      const remainMins = Math.max(1, Math.round(remainDist / 67));
-      const eta = new Date(Date.now() + remainMins * 60000);
-      const etaStr = `${String(eta.getHours()).padStart(2, '0')}:${String(eta.getMinutes()).padStart(2, '0')}`;
-
-      document.getElementById('navRemainMins').textContent = `${remainMins}분`;
-      document.getElementById('navRemainDist').textContent = `${formatDistance(remainDist)} 남음`;
-      document.getElementById('navEtaTime').textContent = `도착 ${etaStr}`;
-
-      const nextTurnDist = Math.min(remainDist, Math.max(15, Math.round(remainDist * 0.45)));
-      document.getElementById('navNextStepDist').textContent = remainDist <= 25 ? '목적지 부근' : `${nextTurnDist}m 앞`;
-
-      const ratio = Math.min(100, Math.max(8, Math.round((1 - remainDist / Math.max(remainDist, navState.initialDistance)) * 100)));
-      document.getElementById('navProgressBar').style.width = `${ratio}%`;
-
-      if (remainDist <= 18) {
-        document.getElementById('navTurnIconBox').textContent = '🎉';
-        document.getElementById('navInstructionText').textContent = '목적지 화장실에 도착했습니다!';
-        showToast('🎉 목적지 화장실 부근에 도착했습니다!');
-      } else {
-        const nextPt = navState.waypoints[1] || navState.target;
-        const dLat = nextPt.lat - currentCenter.lat;
-        const dLng = nextPt.lng - currentCenter.lng;
-        const bearing = (Math.atan2(dLng, dLat) * 180 / Math.PI + 360) % 360;
-        const diff = ((bearing - navState.heading + 540) % 360) - 180;
-        navState.heading = Math.round(bearing);
-
-        if (Math.abs(diff) < 30) {
-          document.getElementById('navTurnIconBox').textContent = '⬆️';
-          document.getElementById('navInstructionText').textContent = '화장실 방향으로 계속 직진하세요';
-        } else if (diff >= 30) {
-          document.getElementById('navTurnIconBox').textContent = '↱';
-          document.getElementById('navInstructionText').textContent = '전방에서 우측 방향으로 이동하세요';
-        } else {
-          document.getElementById('navTurnIconBox').textContent = '↰';
-          document.getElementById('navInstructionText').textContent = '전방에서 좌측 방향으로 이동하세요';
-        }
-      }
-    }
-
-    function startRealtimeGpsWatch() {
-      if (!navigator.geolocation) return;
-      if (navState.watchId !== null) navigator.geolocation.clearWatch(navState.watchId);
-
-      navState.watchId = navigator.geolocation.watchPosition(
-        async (pos) => {
-          if (!navState.active || !navState.target) return;
-          currentCenter.lat = pos.coords.latitude;
-          currentCenter.lng = pos.coords.longitude;
-          if (typeof pos.coords.heading === 'number' && !isNaN(pos.coords.heading)) {
-            navState.heading = pos.coords.heading;
-          }
-
-          if (navState.waypoints.length > 0) {
-            const minOff = Math.min(...navState.waypoints.map(w => calculateDistance(currentCenter.lat, currentCenter.lng, w.lat, w.lng)));
-            if (minOff > 45 && Date.now() - navState.lastRerouteTime > 8000) {
-              navState.lastRerouteTime = Date.now();
-              showToast('🔄 경로 이탈 감지 · 도보 경로를 재탐색합니다.');
-              await buildWalkingRoute(currentCenter.lat, currentCenter.lng, navState.target.lat, navState.target.lng);
-            }
-          }
-
-          drawNavigationRouteOnMap();
-          updateNavigationHud();
-          if (navState.autoCenter) {
-            moveMapCenter(currentCenter.lat, currentCenter.lng, 17);
-          }
-        },
-        () => {},
-        { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
-      );
-    }
-
-    function simulateWalkStep() {
-      if (!navState.active || !navState.target) return;
-      const nextPt = navState.waypoints.length > 1 ? navState.waypoints[1] : navState.target;
-      const dist = calculateDistance(currentCenter.lat, currentCenter.lng, nextPt.lat, nextPt.lng);
-
-      if (dist <= 22 && navState.waypoints.length > 2) {
-        navState.waypoints.shift();
-        currentCenter.lat = navState.waypoints[0].lat;
-        currentCenter.lng = navState.waypoints[0].lng;
-      } else {
-        const stepRatio = Math.min(1, 25 / Math.max(25, dist));
-        currentCenter.lat += (nextPt.lat - currentCenter.lat) * stepRatio;
-        currentCenter.lng += (nextPt.lng - currentCenter.lng) * stepRatio;
-      }
-
-      drawNavigationRouteOnMap();
-      updateNavigationHud();
-      if (navState.autoCenter) {
-        moveMapCenter(currentCenter.lat, currentCenter.lng, 17);
-      }
-    }
-
-    function stopWalkingNavigation(notify = true) {
+    function stopWalkingNavigation() {
       navState.active = false;
       if (navState.watchId !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(navState.watchId);
         navState.watchId = null;
       }
-      clearNavigationLayers();
       document.getElementById('navHudTop').classList.add('hidden');
       document.getElementById('navHudBottom').classList.add('hidden');
       document.getElementById('mainAppHeader').classList.remove('hidden');
       document.getElementById('mobileSpotlightCard').classList.remove('hidden');
-      refreshAllViews();
-      if (notify) showToast('도보 경로 안내를 종료했습니다.');
+
+      if (kakaoPolyline) { kakaoPolyline.setMap(null); kakaoPolyline = null; }
+      if (leafletNavLayer) leafletNavLayer.clearLayers();
+      showToast('도보 길안내를 종료했습니다.');
     }
 
-    // =========================================================================
-    // 8. 상세 정보 모달 · 이용자 실시간 제보 · 카카오 로드뷰
-    // =========================================================================
+    function drawNavigationRoute() {
+      if (!navState.active || navState.routeCoords.length < 2) return;
+      if (activeMapEngine === 'KAKAO' && kakaoMap) {
+        if (kakaoPolyline) kakaoPolyline.setMap(null);
+        const path = navState.routeCoords.map(c => new kakao.maps.LatLng(c[0], c[1]));
+        kakaoPolyline = new kakao.maps.Polyline({
+          path,
+          strokeWeight: 7,
+          strokeColor: '#10b981',
+          strokeOpacity: 0.9,
+          strokeStyle: 'solid'
+        });
+        kakaoPolyline.setMap(kakaoMap);
+      } else if (leafletNavLayer) {
+        leafletNavLayer.clearLayers();
+        L.polyline(navState.routeCoords, { color: '#10b981', weight: 7, opacity: 0.9 }).addTo(leafletNavLayer);
+      }
+    }
+
+    function updateNavigationHud(lat, lng) {
+      if (!navState.active || !navState.dest) return;
+      const remain = calcDistanceMeters(lat, lng, navState.dest.lat, navState.dest.lng);
+      const mins = estimateWalkMinutes(remain);
+      const eta = new Date(Date.now() + mins * 60000);
+      const hh = String(eta.getHours()).padStart(2, '0');
+      const mm = String(eta.getMinutes()).padStart(2, '0');
+
+      document.getElementById('navNextStepDist').textContent = remain <= 20 ? '도착 임박!' : `${formatDistance(remain)} 앞`;
+      document.getElementById('navInstructionText').textContent = remain <= 20 ? '목적지 화장실 입구에 도착했습니다' : '목적지 방향으로 직진하세요';
+      document.getElementById('navDestLabel').textContent = `목적지: ${navState.dest.name}`;
+      document.getElementById('navRemainMins').textContent = `${mins}분`;
+      document.getElementById('navRemainDist').textContent = `${formatDistance(remain)} 남음`;
+      document.getElementById('navEtaTime').textContent = `도착 ${hh}:${mm}`;
+
+      const pct = Math.min(100, Math.max(8, Math.round((1 - remain / Math.max(1, navState.totalDist)) * 100)));
+      document.getElementById('navProgressBar').style.width = `${pct}%`;
+    }
+
+    function fitNavigationBounds() {
+      if (!navState.active || !navState.dest) return;
+      if (activeMapEngine === 'KAKAO' && kakaoMap) {
+        const bounds = new kakao.maps.LatLngBounds();
+        bounds.extend(new kakao.maps.LatLng(currentCenter.lat, currentCenter.lng));
+        bounds.extend(new kakao.maps.LatLng(navState.dest.lat, navState.dest.lng));
+        kakaoMap.setBounds(bounds);
+      } else if (leafletMap) {
+        leafletMap.fitBounds([
+          [currentCenter.lat, currentCenter.lng],
+          [navState.dest.lat, navState.dest.lng]
+        ], { padding: [70, 70] });
+      }
+    }
+
+    function toggleNavAutoCenter() {
+      navState.autoCenter = !navState.autoCenter;
+      showToast(navState.autoCenter ? '📍 내 위치 자동 추적 ON' : '내 위치 자동 추적 OFF');
+      if (navState.autoCenter) moveMapCenter(currentCenter.lat, currentCenter.lng, 17);
+    }
+
+    function simulateWalkStep() {
+      if (!navState.active || navState.routeCoords.length === 0) return;
+      navState.simIndex = Math.min(navState.routeCoords.length - 1, navState.simIndex + 1);
+      const [lat, lng] = navState.routeCoords[navState.simIndex];
+      currentCenter.lat = lat;
+      currentCenter.lng = lng;
+      renderMapMarkers();
+      updateNavigationHud(lat, lng);
+      if (navState.autoCenter) moveMapCenter(lat, lng, 17);
+      if (navState.simIndex === navState.routeCoords.length - 1) {
+        showToast('🎉 목적지 화장실에 도착했습니다!');
+      }
+    }
+
     function openSelectedDetail() {
-      const list = getFilteredList();
-      const item = list.find(it => it.id === selectedId) || list[0];
-      if (!item) return;
+      if (!selectedRestroom) return;
+      const r = selectedRestroom;
+      document.getElementById('modalTypeBadge').textContent = getCategoryLabel(r.category);
+      document.getElementById('modalStatusBadge').textContent = r.status === 'OPEN' ? '이용 가능' : '잠김·점검';
+      document.getElementById('modalTitle').textContent = r.name;
+      document.getElementById('modalAddress').textContent = r.address;
+      document.getElementById('modalHours').textContent = r.hours;
+      document.getElementById('modalAccessNote').textContent = r.accessNote || '공중·개방화장실';
+      document.getElementById('modalDistance').textContent = r.hasCoord
+        ? `${formatDistance(r.distance)} (도보 ${estimateWalkMinutes(r.distance)}분)`
+        : '주소 좌표 변환 중';
 
-      const dist = calculateDistance(currentCenter.lat, currentCenter.lng, item.lat, item.lng);
-      const walkMins = Math.max(1, Math.round(dist / 67));
-      const isOpen = item.status !== 'CLOSED';
+      const facs = [];
+      if (r.is24h) facs.push('🌙 24시간 개방');
+      if (r.disabled) facs.push('♿ 장애인 화장실');
+      if (r.diaper) facs.push('👶 기저귀 교환대');
+      if (r.bell) facs.push('🚨 안심 비상벨');
+      facs.push(r.hasTissue ? '🧻 휴지 비치됨' : '🚫 휴지 없음');
 
-      document.getElementById('modalTypeBadge').textContent = `${getCategoryIcon(item.category)} ${item.type}`;
-      const statusBadge = document.getElementById('modalStatusBadge');
-      statusBadge.textContent = isOpen ? '이용 가능' : '잠김·점검 중';
-      statusBadge.className = isOpen
-        ? 'px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-xs font-extrabold'
-        : 'px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-extrabold';
+      document.getElementById('modalFacilities').innerHTML = facs.map(f =>
+        `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">${f}</span>`
+      ).join('');
 
-      document.getElementById('modalTitle').textContent = item.name;
-      document.getElementById('modalAddress').textContent = item.address;
-      document.getElementById('modalHours').textContent = item.hours;
-      document.getElementById('modalAccessNote').textContent = item.accessNote;
-      document.getElementById('modalDistance').textContent = `${formatDistance(dist)} (도보 약 ${walkMins}분)`;
+      const kakaoUrl = r.hasCoord
+        ? `https://map.kakao.com/link/to/${encodeURIComponent(r.name)},${r.lat},${r.lng}`
+        : `https://map.kakao.com/link/search/${encodeURIComponent(r.address)}`;
+      document.getElementById('kakaoRouteLink').href = kakaoUrl;
 
-      const facilities = [
-        item.is24h ? '🌙 24시간 개방' : '🕒 시간제 개방',
-        item.disabled ? '♿ 장애인 화장실' : null,
-        item.diaper ? '👶 기저귀 교환대' : null,
-        item.bell ? '🚨 안심 비상벨' : null,
-        item.hasTissue !== false ? '🧻 휴지 비치됨' : '🚫 휴지 없음 제보',
-        `⭐ 청결도 ${(item.rating || 4.5).toFixed(1)}`
-      ].filter(Boolean);
-
-      document.getElementById('modalFacilities').innerHTML = facilities
-        .map(f => `<span class="px-2.5 py-1 rounded-xl bg-slate-100 text-slate-800 text-xs font-bold">${f}</span>`)
-        .join('');
-
-      document.getElementById('kakaoRouteLink').href =
-        `https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lng}`;
-
-      reportFormState = {
-        id: item.id,
-        status: item.status || 'OPEN',
-        hasTissue: item.hasTissue !== false,
-        rating: Math.round(item.rating || 5)
-      };
-      syncReportFormUi();
+      setReportStatus(r.status || 'OPEN');
+      setReportTissue(r.hasTissue !== false);
+      setReportRating(Math.round(r.rating || 5));
 
       document.body.classList.add('modal-open');
       document.getElementById('detailModal').classList.remove('hidden');
@@ -1838,105 +1219,142 @@
 
     function setReportStatus(st) {
       reportFormState.status = st;
-      syncReportFormUi();
+      document.getElementById('rep-status-OPEN').className = st === 'OPEN'
+        ? 'py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white'
+        : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+      document.getElementById('rep-status-CLOSED').className = st === 'CLOSED'
+        ? 'py-2 rounded-xl text-xs font-extrabold bg-rose-600 text-white'
+        : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
     }
 
     function setReportTissue(has) {
       reportFormState.hasTissue = has;
-      syncReportFormUi();
+      document.getElementById('rep-tissue-true').className = has
+        ? 'py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white'
+        : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
+      document.getElementById('rep-tissue-false').className = !has
+        ? 'py-2 rounded-xl text-xs font-extrabold bg-slate-800 text-white'
+        : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
     }
 
     function setReportRating(score) {
       reportFormState.rating = score;
-      syncReportFormUi();
-    }
-
-    function syncReportFormUi() {
-      const openBtn = document.getElementById('rep-status-OPEN');
-      const closedBtn = document.getElementById('rep-status-CLOSED');
-      if (openBtn && closedBtn) {
-        openBtn.className = reportFormState.status === 'OPEN'
-          ? 'py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white'
-          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
-        closedBtn.className = reportFormState.status === 'CLOSED'
-          ? 'py-2 rounded-xl text-xs font-extrabold bg-rose-600 text-white'
-          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
-      }
-
-      const tTrue = document.getElementById('rep-tissue-true');
-      const tFalse = document.getElementById('rep-tissue-false');
-      if (tTrue && tFalse) {
-        tTrue.className = reportFormState.hasTissue
-          ? 'py-2 rounded-xl text-xs font-extrabold bg-blue-600 text-white'
-          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
-        tFalse.className = !reportFormState.hasTissue
-          ? 'py-2 rounded-xl text-xs font-extrabold bg-amber-600 text-white'
-          : 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200';
-      }
-
-      document.querySelectorAll('.star-btn').forEach((btn, idx) => {
-        btn.style.opacity = idx < reportFormState.rating ? '1' : '0.3';
+      document.querySelectorAll('.star-btn').forEach((btn, i) => {
+        btn.style.opacity = i < score ? '1' : '0.3';
       });
     }
 
     function submitUserReport() {
-      const target = restroomsData.find(it => it.id === reportFormState.id);
-      if (!target) return;
-      target.status = reportFormState.status;
-      target.hasTissue = reportFormState.hasTissue;
-      target.rating = reportFormState.rating;
-
+      if (!selectedRestroom) return;
+      selectedRestroom.status = reportFormState.status;
+      selectedRestroom.hasTissue = reportFormState.hasTissue;
+      selectedRestroom.rating = reportFormState.rating;
+      const target = restroomsData.find(r => r.id === selectedRestroom.id);
+      if (target) Object.assign(target, selectedRestroom);
       closeDetailModal();
       refreshAllViews();
-      showToast('✅ 실시간 상태 제보가 반영되었습니다!');
+      showToast('✅ 실시간 제보가 반영되었습니다!');
     }
 
     function toggleRoadviewPanel() {
       const panel = document.getElementById('roadviewPanel');
       if (!panel) return;
-      if (!panel.classList.contains('hidden')) {
+      if (panel.classList.contains('hidden')) {
+        openRoadviewForSelected();
+      } else {
         closeRoadviewPanel();
-        return;
       }
-      const list = getFilteredList();
-      const target = list.find(it => it.id === selectedId) || list[0];
-      if (!target) return;
+    }
 
+    function openRoadviewFromDetail() {
+      closeDetailModal();
+      openRoadviewForSelected();
+    }
+
+    function openRoadviewForSelected() {
+      const panel = document.getElementById('roadviewPanel');
+      const r = selectedRestroom || { name: currentCenter.label, lat: currentCenter.lat, lng: currentCenter.lng, hasCoord: true };
+      document.getElementById('roadviewTitle').textContent = r.name;
+      const lat = r.hasCoord ? r.lat : currentCenter.lat;
+      const lng = r.hasCoord ? r.lng : currentCenter.lng;
+      document.getElementById('rvKakaoLink').href = `https://map.kakao.com/link/roadview/${lat},${lng}`;
       panel.classList.remove('hidden');
-      document.getElementById('roadviewTitle').textContent = target.name;
-      const rvUrl = `https://map.kakao.com/link/roadview/${target.lat},${target.lng}`;
-      const rvLink = document.getElementById('rvKakaoLink');
-      if (rvLink) rvLink.href = rvUrl;
 
-      const rvCanvas = document.getElementById('roadviewCanvas');
-      if (kakaoMap && window.kakao && window.kakao.maps && window.kakao.maps.Roadview) {
-        rvCanvas.innerHTML = '';
-        const rv = new kakao.maps.Roadview(rvCanvas);
+      if (activeMapEngine === 'KAKAO' && window.kakao && window.kakao.maps) {
+        const rvContainer = document.getElementById('roadviewCanvas');
+        rvContainer.innerHTML = '';
+        const rv = new kakao.maps.Roadview(rvContainer);
         const rvClient = new kakao.maps.RoadviewClient();
-        const pos = new kakao.maps.LatLng(target.lat, target.lng);
-        rvClient.getNearestPanoId(pos, 60, (panoId) => {
-          if (panoId) {
-            rv.setPanoId(panoId, pos);
-          } else {
-            rvCanvas.innerHTML = `<div class="p-4 text-center text-white"><p class="text-xs text-slate-300 mb-3">해당 좌표 반경 내 360° 거리뷰가 없습니다.</p><a href="${rvUrl}" target="_blank" rel="noopener noreferrer" class="px-3.5 py-2 rounded-xl bg-[#FEE500] text-slate-900 text-xs font-extrabold">카카오 지도에서 보기</a></div>`;
-          }
+        const pos = new kakao.maps.LatLng(lat, lng);
+        rvClient.getNearestPanoId(pos, 100, (panoId) => {
+          if (panoId) rv.setPanoId(panoId, pos);
         });
       }
     }
 
     function closeRoadviewPanel() {
-      const panel = document.getElementById('roadviewPanel');
-      if (panel) panel.classList.add('hidden');
-    }
-
-    function openRoadviewFromDetail() {
-      closeDetailModal();
-      toggleRoadviewPanel();
+      document.getElementById('roadviewPanel').classList.add('hidden');
     }
 
     // =========================================================================
-    // 9. API 설정 · 행안부 CSV 일괄 업로드 · 공공데이터 연동
+    // 9. API 설정 · 행안부 CSV 일괄 업로드(5만 건 IndexedDB + 실시간 주소 좌표변환)
     // =========================================================================
+    const IDB_NAME = 'SosRestroomDB';
+    const IDB_STORE = 'restroomsStore';
+    let backgroundGeocodeRunning = false;
+
+    function openRestroomDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) {
+            db.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function saveRestroomsToDB(items) {
+      try {
+        const db = await openRestroomDB();
+        return await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(items, 'all_csv_items');
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => reject(tx.error);
+        });
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function loadRestroomsFromDB() {
+      try {
+        const db = await openRestroomDB();
+        return await new Promise((resolve) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get('all_csv_items');
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      } catch (e) {
+        return [];
+      }
+    }
+
+    async function clearRestroomsFromDB() {
+      try {
+        const db = await openRestroomDB();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete('all_csv_items');
+      } catch (e) {
+        // 무시
+      }
+    }
+
     function openApiModal() {
       document.getElementById('inputKakaoKey').value = localStorage.getItem('sos_kakao_key') || DEFAULT_KAKAO_KEY || '';
       document.getElementById('inputPublicApiKey').value = localStorage.getItem('sos_public_key') || DEFAULT_PUBLIC_DATA_KEY || '';
@@ -1950,7 +1368,11 @@
     function updateCsvBadgeCount() {
       const badge = document.getElementById('csvLoadedCountBadge');
       if (badge) {
-        badge.textContent = `총 ${restroomsData.length.toLocaleString()}건 로드됨`;
+        const validCoords = restroomsData.filter(r => !isNaN(r.lat) && !isNaN(r.lng)).length;
+        const pendingCoords = restroomsData.length - validCoords;
+        badge.textContent = pendingCoords > 0
+          ? `총 ${restroomsData.length.toLocaleString()}건 (주소대기 ${pendingCoords.toLocaleString()}건)`
+          : `총 ${restroomsData.length.toLocaleString()}건 완료`;
       }
     }
 
@@ -1986,11 +1408,15 @@
       return 'PUBLIC';
     }
 
+    function getRegionFilterKeywords() {
+      const label = (currentCenter.label || '').replace(/·/g, ' ');
+      return label.split(/\s+/).filter(t => t.length >= 2 && !['내', '현재', 'GPS', '위치', '인근'].includes(t));
+    }
+
     async function geocodeAddressFallback(address, name) {
       const query = (address && address !== '주소 정보 없음') ? address : name;
       if (!query) return null;
 
-      // 1순위: 카카오맵 Places/Geocoder가 활성화된 경우 초고속 한국 주소 변환
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const kakaoCoord = await new Promise((resolve) => {
           const geocoder = new kakao.maps.services.Geocoder();
@@ -2012,7 +1438,6 @@
         if (kakaoCoord) return kakaoCoord;
       }
 
-      // 2순위: 무료 OpenStreetMap Nominatim 지오코딩
       try {
         const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=kr&q=${encodeURIComponent(query)}`);
         const data = await res.json();
@@ -2025,17 +1450,60 @@
       return null;
     }
 
+    async function processPendingAddressGeocoding(maxBatch = 150) {
+      if (backgroundGeocodeRunning) return;
+      const pendingAll = restroomsData.filter(r => (isNaN(r.lat) || isNaN(r.lng)) && !r.geocodeFailed);
+      if (pendingAll.length === 0) return;
+
+      backgroundGeocodeRunning = true;
+      try {
+        const keywords = getRegionFilterKeywords();
+        let prioritized = [];
+        if (keywords.length > 0) {
+          prioritized = pendingAll.filter(r => keywords.some(k => r.address.includes(k) || r.name.includes(k)));
+        }
+        const queue = (prioritized.length > 0 ? prioritized : pendingAll).slice(0, maxBatch);
+
+        let convertedCount = 0;
+        for (const item of queue) {
+          const coord = await geocodeAddressFallback(item.address, item.name);
+          if (coord && !isNaN(coord.lat) && !isNaN(coord.lng)) {
+            item.lat = coord.lat;
+            item.lng = coord.lng;
+            convertedCount++;
+            if (convertedCount % 15 === 0) {
+              updateCsvBadgeCount();
+              refreshAllViews();
+            }
+          } else {
+            item.geocodeFailed = true;
+          }
+          const delay = (window.kakao && window.kakao.maps && window.kakao.maps.services) ? 35 : 250;
+          await new Promise(r => setTimeout(r, delay));
+        }
+
+        if (convertedCount > 0) {
+          updateCsvBadgeCount();
+          refreshAllViews();
+          const csvOnly = restroomsData.filter(r => String(r.id).startsWith('csv-'));
+          await saveRestroomsToDB(csvOnly);
+        }
+      } finally {
+        backgroundGeocodeRunning = false;
+      }
+    }
+
     function handleCsvFileUpload(event) {
       const file = event.target.files && event.target.files[0];
       if (!file) return;
 
-      showToast('📂 CSV 파일을 분석하는 중입니다...');
+      showToast('📂 대용량 CSV 파일을 읽는 중입니다...');
       const reader = new FileReader();
       reader.onload = async function (e) {
         try {
           const buffer = e.target.result;
           let text = new TextDecoder('utf-8').decode(buffer);
-          if (text.includes('\uFFFD') || (!text.includes('화장실') && !text.includes('주소') && !text.includes('위도'))) {
+          if (text.includes('\uFFFD') || (!text.includes('화장실') && !text.includes('주소') && !text.includes('소재지'))) {
             text = new TextDecoder('euc-kr').decode(buffer);
           }
 
@@ -2060,8 +1528,7 @@
           const idxBell = findCol(['비상벨설치여부', '비상벨']);
           const idxDiaper = findCol(['기저귀교환대장소', '기저귀']);
 
-          const parsedItems = [];
-          const needGeocodeRows = [];
+          const allParsedItems = [];
 
           for (let i = 1; i < lines.length; i++) {
             const cols = parseCsvLine(lines[i]);
@@ -2074,6 +1541,8 @@
               : ((idxLotAddr !== -1 && cols[idxLotAddr]) ? cols[idxLotAddr] : (cols[1] || '주소 정보 없음'));
             const hours = (idxHours !== -1 && cols[idxHours]) ? cols[idxHours] : '상시 개방';
 
+            if (addr === '주소 정보 없음' && name === '공중화장실') continue;
+
             const disabledCount = (idxDisabledM !== -1 ? Number(cols[idxDisabledM] || 0) : 0) + (idxDisabledF !== -1 ? Number(cols[idxDisabledF] || 0) : 0);
             const hasDisabled = disabledCount > 0 || (idxDisabledM !== -1 && String(cols[idxDisabledM]).includes('Y'));
             const hasBell = idxBell !== -1 && String(cols[idxBell]).toUpperCase().includes('Y');
@@ -2082,21 +1551,22 @@
             let lat = idxLat !== -1 ? parseFloat(cols[idxLat]) : NaN;
             let lng = idxLng !== -1 ? parseFloat(cols[idxLng]) : NaN;
 
-            // 위도·경도가 뒤바뀌어 입력된 경우 자동 보정
             if (!isNaN(lat) && !isNaN(lng) && lat > 100 && lng < 50) {
               const tmp = lat;
               lat = lng;
               lng = tmp;
             }
 
-            const baseItem = {
+            const hasValidCoord = !isNaN(lat) && !isNaN(lng) && lat >= 32 && lat <= 39 && lng >= 124 && lng <= 132;
+
+            allParsedItems.push({
               id: `csv-${i}`,
               name,
               type,
               category: classifyRestroomCategory(type, name),
               address: addr,
-              lat,
-              lng,
+              lat: hasValidCoord ? lat : NaN,
+              lng: hasValidCoord ? lng : NaN,
               hours,
               accessNote: '공중화장실 등록 데이터',
               is24h: hours.includes('24') || hours.includes('상시'),
@@ -2106,53 +1576,23 @@
               status: 'OPEN',
               hasTissue: true,
               rating: 4.5
-            };
-
-            if (!isNaN(lat) && !isNaN(lng) && lat >= 32 && lat <= 39 && lng >= 124 && lng <= 132) {
-              parsedItems.push(baseItem);
-            } else if (addr !== '주소 정보 없음' || name !== '공중화장실') {
-              needGeocodeRows.push(baseItem);
-            }
+            });
           }
 
-          // 위도·경도가 없는 행은 주소/명칭으로 자동 좌표 변환 (최대 60건 우선 처리)
-          if (needGeocodeRows.length > 0) {
-            const targetRows = needGeocodeRows.slice(0, 60);
-            showToast(`🧭 위도·경도 없는 ${targetRows.length}건의 주소를 좌표로 자동 변환 중...`);
-            for (const row of targetRows) {
-              const coord = await geocodeAddressFallback(row.address, row.name);
-              if (coord && !isNaN(coord.lat) && !isNaN(coord.lng)) {
-                row.lat = coord.lat;
-                row.lng = coord.lng;
-                parsedItems.push(row);
-              }
-            }
-          }
-
-          if (parsedItems.length === 0) {
-            showToast('변환 가능한 주소나 위치 정보를 찾지 못했습니다. CSV 내용을 확인해 주세요.');
+          if (allParsedItems.length === 0) {
+            showToast('CSV에서 읽을 수 있는 주소나 화장실 정보를 찾지 못했습니다.');
             return;
           }
 
-          restroomsData = [...parsedItems, ...SAMPLE_RESTROOMS];
-          try {
-            localStorage.setItem('sos_csv_restrooms', JSON.stringify(parsedItems.slice(0, 3000)));
-          } catch (storageErr) {
-            // 용량 초과 시 메모리 상태 유지
-          }
-
-          currentCenter = {
-            lat: parsedItems[0].lat,
-            lng: parsedItems[0].lng,
-            label: parsedItems[0].address !== '주소 정보 없음' ? parsedItems[0].address : parsedItems[0].name
-          };
-          const labelEl = document.getElementById('locationLabel');
-          if (labelEl) labelEl.textContent = currentCenter.label;
-          moveMapCenter(currentCenter.lat, currentCenter.lng, 14);
+          restroomsData = [...allParsedItems, ...SAMPLE_RESTROOMS];
+          localStorage.removeItem('sos_csv_restrooms');
+          await saveRestroomsToDB(allParsedItems);
 
           updateCsvBadgeCount();
           refreshAllViews();
-          showToast(`🎉 총 ${parsedItems.length.toLocaleString()}건이 좌표 변환 후 지도에 등록되었습니다!`);
+          showToast(`🎉 총 ${allParsedItems.length.toLocaleString()}건 전체 등록 완료! 주변 주소 좌표를 자동 변환합니다.`);
+
+          processPendingAddressGeocoding(200);
         } catch (err) {
           showToast('CSV 파일 처리 중 오류가 발생했습니다.');
         } finally {
@@ -2162,21 +1602,23 @@
       reader.readAsArrayBuffer(file);
     }
 
-    function resetCsvRestroomData() {
+    async function resetCsvRestroomData() {
       localStorage.removeItem('sos_csv_restrooms');
+      await clearRestroomsFromDB();
       restroomsData = [...SAMPLE_RESTROOMS];
       updateCsvBadgeCount();
       refreshAllViews();
       showToast('기본 샘플 데이터로 초기화되었습니다.');
     }
 
-    function loadSavedCsvRestrooms() {
+    async function loadSavedCsvRestrooms() {
       try {
-        const raw = localStorage.getItem('sos_csv_restrooms');
-        if (!raw) return;
-        const saved = JSON.parse(raw);
+        const saved = await loadRestroomsFromDB();
         if (Array.isArray(saved) && saved.length > 0) {
           restroomsData = [...saved, ...SAMPLE_RESTROOMS];
+          updateCsvBadgeCount();
+          refreshAllViews();
+          processPendingAddressGeocoding(150);
         }
       } catch (e) {
         // 무시
@@ -2265,8 +1707,6 @@
       }
     }
 
-    // =========================================================================
-    // 10. 앱 초기화
     // =========================================================================
     // 10. PWA 매니페스트 & 서비스 워커 자동 구성 및 앱 초기화
     // =========================================================================
