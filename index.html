@@ -450,10 +450,13 @@
   <!-- ===================================================================== -->
   <script>
     let introSplashTimer = null;
+    let hasShownInitialIntro = false;
 
-    function showIntroSplash(durationMs = 3000) {
+    function showIntroSplash(durationMs = 3000, isManualTrigger = false) {
       const splash = document.getElementById('introSplashOverlay');
       if (!splash) return;
+      if (!isManualTrigger && hasShownInitialIntro) return;
+      hasShownInitialIntro = true;
       clearTimeout(introSplashTimer);
       splash.dataset.dismissed = '0';
       splash.classList.remove('hidden');
@@ -1179,20 +1182,18 @@
     function applyHeadingRotation() {
       const layer = document.getElementById('mapRotateLayer');
       const compassIcon = document.getElementById('headingCompassIcon');
-      if (!layer) return;
-
-      if (isHeadingUpMode) {
-        layer.classList.add('heading-up-active');
-        layer.style.transform = `rotate(${-currentHeadingDeg}deg)`;
-        if (compassIcon) compassIcon.style.transform = `rotate(${-currentHeadingDeg}deg)`;
-      } else {
+      if (layer) {
+        // 지도 자체는 회전하지 않고 항상 고정 유지 (내 위치 화살표만 방향 표시)
         layer.classList.remove('heading-up-active');
         layer.style.transform = 'rotate(0deg)';
-        if (compassIcon) compassIcon.style.transform = 'rotate(0deg)';
+      }
+      if (compassIcon) {
+        compassIcon.style.transform = isHeadingUpMode ? `rotate(${-currentHeadingDeg}deg)` : 'rotate(0deg)';
       }
     }
 
     function toggleHeadingUpMode(forceState = null) {
+      // 지도 회전은 항상 고정하고, 나침반 방향 추적만 토글
       isHeadingUpMode = forceState !== null ? forceState : !isHeadingUpMode;
       const btn = document.getElementById('headingUpToggleBtn');
       if (btn) {
@@ -1206,9 +1207,9 @@
         if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
           DeviceOrientationEvent.requestPermission().catch(() => {});
         }
-        showToast('🧭 이동 방향 정면 고정 모드가 켜졌습니다.');
+        showToast('🧭 지도 고정 상태에서 진행 방향 화살표 추적이 켜졌습니다.');
       } else {
-        showToast('정북 고정(일반 지도) 모드로 전환되었습니다.');
+        showToast('지도 방향 고정이 유지됩니다.');
       }
       applyHeadingRotation();
       updateUserMarkerOnMap();
@@ -1285,7 +1286,6 @@
       activeNavTarget = target;
       navRouteCoords = [];
       navRouteTargetId = target.id;
-      toggleHeadingUpMode(true);
       const banner = document.getElementById('walkingNavBanner');
       if (banner) banner.classList.remove('hidden');
       updateWalkingNavProgress();
@@ -1459,7 +1459,7 @@
       }
       logoTapResetTimer = setTimeout(() => {
         if (logoTapCount === 1) {
-          showIntroSplash(3000);
+          showIntroSplash(3000, true);
         }
         logoTapCount = 0;
       }, 650);
@@ -1598,13 +1598,19 @@
     // 15. 앱 부팅 초기화 (기존 잘못된 주소·좌표 자동 정화 포함)
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
-      // 세련된 펜트하우스 화장실 인트로를 3초간 노출 후 자동 페이드아웃 (화면 터치 시 즉시 입장)
-      showIntroSplash(3000);
+      // 최초 접속 시 1회만 인트로 노출 (폰 화면 회전 시 재표시 방지)
+      showIntroSplash(3000, false);
 
       try {
         syncViewportHeightForInAppBrowser();
-        window.addEventListener('resize', syncViewportHeightForInAppBrowser);
-        window.addEventListener('orientationchange', () => setTimeout(syncViewportHeightForInAppBrowser, 250));
+        window.addEventListener('resize', () => {
+          dismissIntroSplash();
+          syncViewportHeightForInAppBrowser();
+        });
+        window.addEventListener('orientationchange', () => {
+          dismissIntroSplash();
+          setTimeout(syncViewportHeightForInAppBrowser, 250);
+        });
 
         if (sessionStorage.getItem('admin_authed') === '1') {
           const devBtn = document.getElementById('devConfigOpenBtn');
