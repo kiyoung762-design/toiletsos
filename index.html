@@ -840,13 +840,27 @@
     }
 
     // 4) 시설 유형(공원=녹색, 관공서·대학교=파란색, 민간=주황색) & 실시간 문닫음(회색) 판별
+    function isNonPublicCommercialPseudoKeyword(text) {
+      const t = String(text || '');
+      // 와플대학, 커피대학 등 상업 브랜드의 '대학' 오인식 차단
+      if (/와플대학|커피대학|치킨대학|족발대학|순대대학|떡볶이대학|만두대학/.test(t)) return true;
+      // 이마트24, 이마트에브리데이 및 모든 편의점 차단
+      if (/이마트\s*24|emart\s*24|이마트\s*에브리데이|gs\s*25|세븐일레븐|미니스톱|씨유|\bcu\b|편의점/i.test(t)) return true;
+      // 자재백화점, 공구백화점, 가구백화점, 조명백화점, 민간 소기업/상사/유통 차단
+      if (/자재|건축|공구|철물|타일|조명|가구|인테리어|도매|상사|유통|주식회사|\(주\)|㈜|테크|산업|엔지니어링|물산|건재|상회|마트\s*편의/.test(t)) return true;
+      return false;
+    }
+
     function getFacilityTypeInfo(item) {
       const text = `${item.name || ''} ${item.category || ''}`;
       if (/공원|호수|유원지|수변|체육공원|근린공원/.test(text)) {
         return { type: 'park', label: '공원', badgeBg: '#16a34a', textClass: 'text-green-700 bg-green-50' };
       }
-      if (/대학교|대학|캠퍼스|학생회관|학술정보관|관공서|주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|공단|역|터미널|공공기관/.test(text)) {
-        return { type: 'gov', label: /대학교|대학|캠퍼스/.test(text) ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
+      const isActualUniversity =
+        !isNonPublicCommercialPseudoKeyword(text) &&
+        /대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text);
+      if (isActualUniversity || /관공서|주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|공단|역|터미널|공공기관/.test(text)) {
+        return { type: 'gov', label: isActualUniversity ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
       }
       if (item.isPrivate || /민간|백화점|마트|이마트|롯데마트|홈플러스|코스트코|아웃렛|쇼핑몰|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(text)) {
         return { type: 'private', label: '민간', badgeBg: '#f97316', textClass: 'text-orange-700 bg-orange-50' };
@@ -865,7 +879,7 @@
       const hour = now.getHours() + now.getMinutes() / 60;
 
       if (typeInfo.type === 'gov') {
-        if (/대학교|대학|캠퍼스|학술정보관/.test(text)) {
+        if (/대학교|대학원|캠퍼스|학술정보관|대학도서관/.test(text)) {
           return hour >= 7 && hour < 23 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
         if (/역|터미널/.test(text)) {
@@ -901,8 +915,20 @@
     }
 
     function isLargeAllowedPrivatePlace(name, category) {
-      const combined = `${name || ''} ${category || ''}`;
-      return /백화점|아웃렛|아울렛|쇼핑몰|이마트|롯데마트|홈플러스|코스트코|대형마트|대학병원|종합병원|대형병원|스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(combined);
+      const n = String(name || '');
+      const combined = `${n} ${category || ''}`;
+      if (isNonPublicCommercialPseudoKeyword(combined)) return false;
+
+      // 진짜 대형 백화점·쇼핑몰
+      const isMajorDeptOrMall = /(롯데|신세계|현대|갤러리아|ak|nc|뉴코아|동아|대구)백화점|백화점본점|백화점\s*[가-힣]+점|아웃렛|아울렛|스타필드|타임스퀘어|코엑스몰|아이파크몰|ifc몰|롯데몰/.test(n.toLowerCase());
+      // 진짜 대형마트 (이마트24·에브리데이 제외)
+      const isMajorHypermarket = (/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n);
+      // 대형병원 (대학병원·종합병원·의료원)
+      const isMajorHospital = /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원/.test(combined);
+      // 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
+      const isMajorCafe = /스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(n);
+
+      return isMajorDeptOrMall || isMajorHypermarket || isMajorHospital || isMajorCafe;
     }
 
     // 외부인 출입 불가 아파트 단지 및 아파트 내 도서관·문고 제외 판별
@@ -1082,6 +1108,10 @@
                   .map((item) => {
                     const name = item.place_name || keyword;
                     const address = item.road_address_name || item.address_name || '주소 정보 확인';
+                    const catGroup = item.category_group_code || '';
+                    const catName = item.category_name || '';
+                    if (catGroup === 'CS2' || /편의점/.test(catName)) return null;
+                    if (isNonPublicCommercialPseudoKeyword(`${name} ${catName}`)) return null;
                     if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
                     if (isPrivate && !isLargeAllowedPrivatePlace(name, categoryLabel)) return null;
                     const displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
@@ -1331,6 +1361,7 @@
         })
         .filter((r) => {
           if (r.distance > searchRadius) return false;
+          if (isNonPublicCommercialPseudoKeyword(`${r.name} ${r.category}`)) return false;
           if (isRestrictedApartmentFacility(r)) return false;
           if (r.typeInfo.type === 'private') {
             if (!includeEmergencyBuildings) return false;
@@ -2159,4 +2190,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
