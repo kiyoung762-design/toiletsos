@@ -732,14 +732,14 @@
       return rounded >= 1000 ? `${(rounded / 1000).toFixed(1)}km` : `${rounded}m`;
     }
 
-    // 4) 시설 유형(공원=녹색, 관공서=파란색, 민간=주황색) & 실시간 문닫음(회색) 판별
+    // 4) 시설 유형(공원=녹색, 관공서·대학교=파란색, 민간=주황색) & 실시간 문닫음(회색) 판별
     function getFacilityTypeInfo(item) {
       const text = `${item.name || ''} ${item.category || ''}`;
       if (/공원|호수|유원지|수변|체육공원|근린공원/.test(text)) {
         return { type: 'park', label: '공원', badgeBg: '#16a34a', textClass: 'text-green-700 bg-green-50' };
       }
-      if (/관공서|주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|공단|역|터미널|공공기관/.test(text)) {
-        return { type: 'gov', label: '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
+      if (/대학교|대학|캠퍼스|학생회관|학술정보관|관공서|주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|공단|역|터미널|공공기관/.test(text)) {
+        return { type: 'gov', label: /대학교|대학|캠퍼스/.test(text) ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
       }
       if (item.isPrivate || /민간|백화점|마트|이마트|롯데마트|홈플러스|코스트코|아웃렛|쇼핑몰|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(text)) {
         return { type: 'private', label: '민간', badgeBg: '#f97316', textClass: 'text-orange-700 bg-orange-50' };
@@ -758,6 +758,9 @@
       const hour = now.getHours() + now.getMinutes() / 60;
 
       if (typeInfo.type === 'gov') {
+        if (/대학교|대학|캠퍼스|학술정보관/.test(text)) {
+          return hour >= 7 && hour < 23 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
+        }
         if (/역|터미널/.test(text)) {
           return hour >= 5 && hour < 24 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
@@ -793,6 +796,30 @@
     function isLargeAllowedPrivatePlace(name, category) {
       const combined = `${name || ''} ${category || ''}`;
       return /백화점|아웃렛|아울렛|쇼핑몰|이마트|롯데마트|홈플러스|코스트코|대형마트|대학병원|종합병원|대형병원|스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(combined);
+    }
+
+    // 외부인 출입 불가 아파트 단지 및 아파트 내 도서관·문고 제외 판별
+    function isRestrictedApartmentFacility(item) {
+      const name = String(item?.name || '');
+      const address = String(item?.address || '');
+      const category = String(item?.category || '');
+      const combined = `${name} ${address} ${category}`;
+
+      // 1. 주거단지(아파트/오피스텔/빌라/관리사무소/입주민시설) 키워드
+      const aptRegex = /아파트|주공|휴먼시아|래미안|자이|푸르지오|힐스테이트|아이파크|e편한세상|더샵|롯데캐슬|호반|중흥|대광로제비앙|부영|우미린|모아미래도|골드클래스|오피스텔|맨션|빌라|연립|다세대|관리사무소|경비실|입주민|단지내/;
+      if (aptRegex.test(combined)) {
+        return true;
+      }
+
+      // 2. 도서관 중 아파트 단지 안 작은도서관·문고 제외 (시립/구립/군립/도립/국립/공공/대학도서관만 허용)
+      if (/도서관|문고|독서실/.test(name)) {
+        const isPublicOrUnivLib = /대학|시립|구립|군립|도립|국립|공공|교육청|평생학습|어린이도서관|정보도서관|학술정보|중앙도서관/.test(name);
+        if (!isPublicOrUnivLib && (/작은도서관|마을도서관|문고|동대표|입주자/.test(name) || /\d+단지|\d+차/.test(combined))) {
+          return true;
+        }
+      }
+
+      return false;
     }
 
     // 5) IndexedDB 저장소
@@ -947,6 +974,8 @@
                 const mapped = data
                   .map((item) => {
                     const name = item.place_name || keyword;
+                    const address = item.road_address_name || item.address_name || '주소 정보 확인';
+                    if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
                     if (isPrivate && !isLargeAllowedPrivatePlace(name, categoryLabel)) return null;
                     const displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
                     const is24 = /대학병원|종합병원|응급|24시|역$|터미널|공원/.test(displayName + categoryLabel);
@@ -954,7 +983,7 @@
                       id: `kakao_${item.id}`,
                       name: displayName,
                       category: categoryLabel,
-                      address: item.road_address_name || item.address_name || '주소 정보 확인',
+                      address,
                       lat: parseFloat(item.y),
                       lng: parseFloat(item.x),
                       open24: is24,
@@ -996,8 +1025,8 @@
         way["amenity"="toilets"](around:${r},${lat},${lng});
         node["leisure"="park"]["name"](around:${r},${lat},${lng});
         way["leisure"="park"]["name"](around:${r},${lat},${lng});
-        node["amenity"~"townhall|library|public_building|community_centre|post_office"](around:${r},${lat},${lng});
-        way["amenity"~"townhall|library|public_building|community_centre|post_office"](around:${r},${lat},${lng});
+        node["amenity"~"townhall|library|public_building|community_centre|post_office|university|college"](around:${r},${lat},${lng});
+        way["amenity"~"townhall|library|public_building|community_centre|post_office|university|college"](around:${r},${lat},${lng});
       );out center 90;`;
 
       const privateQuery = includeEmergencyBuildings
@@ -1037,6 +1066,8 @@
           { kw: '공중화장실', cat: '공중화장실', priv: false },
           { kw: '근린공원', cat: '공원 공중화장실', priv: false },
           { kw: '호수공원', cat: '공원 공중화장실', priv: false },
+          { kw: '대학교', cat: '대학교 개방화장실', priv: false },
+          { kw: '대학도서관', cat: '대학교 · 도서관', priv: false },
           { kw: '주민센터', cat: '관공서 개방화장실', priv: false },
           { kw: '행정복지센터', cat: '관공서 개방화장실', priv: false },
           { kw: '구청', cat: '관공서 개방화장실', priv: false },
@@ -1083,6 +1114,7 @@
           const amenity = tags.amenity || '';
           const shop = tags.shop || '';
           const isPark = tags.leisure === 'park';
+          const isUniv = ['university', 'college'].includes(amenity);
           const isGov = ['townhall', 'library', 'public_building', 'community_centre', 'post_office'].includes(amenity);
           const isPriv = amenity === 'hospital' || amenity === 'cafe' || ['department_store', 'mall', 'supermarket'].includes(shop);
 
@@ -1093,6 +1125,9 @@
           if (isPark) {
             category = '공원 공중화장실';
             name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 공중화장실`) : '근린공원 공중화장실';
+          } else if (isUniv) {
+            category = '대학교 개방화장실';
+            name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 개방화장실`) : '대학교 개방화장실';
           } else if (isGov) {
             category = amenity === 'library' ? '관공서 · 도서관' : '관공서 개방화장실';
             name = rawName || '관공서 개방화장실';
@@ -1114,7 +1149,7 @@
             name = rawName || '주변 공중화장실';
           }
 
-          merged.set(id, {
+          const candidateObj = {
             id,
             name,
             category,
@@ -1128,7 +1163,10 @@
             hours: isPark ? '24시간 상시 개방' : tags.opening_hours || '시설 운영시간 내 개방',
             phone: tags.phone || '전화번호 미등록',
             isPrivate: isPriv
-          });
+          };
+          if (!isRestrictedApartmentFacility(candidateObj)) {
+            merged.set(id, candidateObj);
+          }
         });
         allRestrooms = Array.from(merged.values());
         applyFiltersAndRender();
@@ -1186,6 +1224,7 @@
         })
         .filter((r) => {
           if (r.distance > searchRadius) return false;
+          if (isRestrictedApartmentFacility(r)) return false;
           if (r.typeInfo.type === 'private') {
             if (!includeEmergencyBuildings) return false;
             if (!isLargeAllowedPrivatePlace(r.name, r.category)) return false;
@@ -2013,4 +2052,4 @@
     });
   </script>
 </body>
-  </html>
+</html>
