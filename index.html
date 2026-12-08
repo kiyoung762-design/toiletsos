@@ -1394,14 +1394,41 @@
     // =========================================================================
     // 4. 실시간 주변 공원·공중·민간 눈치ZERO 화장실 검색 (카카오 Places + OSM)
     // =========================================================================
+    function isSmallPrivatePlace(nameAndCat) {
+      const text = String(nameAndCat || '');
+      // 초대형 시설 키워드가 명시된 경우 유지
+      if (/백화점|아웃렛|아울렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코|트레이더스|대학병원|종합병원|의료원|스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스/.test(text)) {
+        // 단, 대형마트/백화점 내부의 작은 부속 점포(약국, 수선, 안경, 네일, 주차장 등)는 제외
+        if (/약국|의원|치과|한의원|주차장|수선|세차|안경|네일|미용실|키즈카페|문화센터|ATM|현금인출기/.test(text)) {
+          return true;
+        }
+        return false;
+      }
+      // 그 외 모든 일반 병원·의원·소규모 카페·슈퍼·편의점·상가는 작은 곳으로 간주해 제외
+      return true;
+    }
+
     async function fetchKakaoPlacesRestrooms(lat, lng) {
       if (!(window.kakao && window.kakao.maps && window.kakao.maps.services)) return [];
       const ps = new window.kakao.maps.services.Places();
       const loc = new window.kakao.maps.LatLng(lat, lng);
       const radius = Math.min(searchRadius, 15000);
 
-      const publicKeywords = ['공중화장실', '개방화장실', '공원 화장실', '근린공원', '체육공원', '수변공원'];
-      const govKeywords = ['주민센터', '행정복지센터', '구청', '도서관', '보건소'];
+      const publicKeywords = ['공중화장실', '개방화장실', '공원 화장실', '근린공원', '체육공원', '수변공원', '지하철역', '버스터미널'];
+      const govKeywords = [
+        '주민센터',
+        '행정복지센터',
+        '구청',
+        '시청',
+        '군청',
+        '보건소',
+        '우체국',
+        '도서관',
+        '문화회관',
+        '국민체육센터',
+        '복지관',
+        '공단'
+      ];
       const privateKeywords = includeEmergencyBuildings
         ? [
             '백화점',
@@ -1430,11 +1457,7 @@
                   .filter((d) => {
                     if (!isPrivate) return true;
                     const pName = `${d.place_name || ''} ${d.category_name || ''}`;
-                    // 소규모 의원·약국·주차장 등 제외하고 대형 시설만 허용
-                    if (/의원|치과|한의원|약국|동물병원|주차장|수선|세차/.test(pName) && !/종합병원|대학병원|백화점|마트/.test(pName)) {
-                      return false;
-                    }
-                    return true;
+                    return !isSmallPrivatePlace(pName);
                   })
                   .map((d) => {
                     return {
@@ -1491,10 +1514,10 @@
         const rad = Math.min(searchRadius, 5000);
         const privatePart = includeEmergencyBuildings
           ? `
-            node["amenity"="hospital"](around:${Math.min(rad, 3500)},${lat},${lng});
-            way["amenity"="hospital"](around:${Math.min(rad, 3500)},${lat},${lng});
-            node["shop"~"supermarket|department_store|mall"](around:${Math.min(rad, 3500)},${lat},${lng});
-            way["shop"~"supermarket|department_store|mall"](around:${Math.min(rad, 3500)},${lat},${lng});
+            node["amenity"="hospital"]["name"~"대학병원|종합병원|의료원"](around:${Math.min(rad, 3500)},${lat},${lng});
+            way["amenity"="hospital"]["name"~"대학병원|종합병원|의료원"](around:${Math.min(rad, 3500)},${lat},${lng});
+            node["shop"~"supermarket|department_store|mall"]["name"~"백화점|아웃렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코"](around:${Math.min(rad, 3500)},${lat},${lng});
+            way["shop"~"supermarket|department_store|mall"]["name"~"백화점|아웃렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코"](around:${Math.min(rad, 3500)},${lat},${lng});
             node["amenity"="cafe"]["name"~"스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|Starbucks|Twosome|Paul Bassett|Hollys"](around:${Math.min(rad, 3000)},${lat},${lng});
           `
           : '';
@@ -1504,11 +1527,13 @@
             node["amenity"="toilets"](around:${rad},${lat},${lng});
             way["amenity"="toilets"](around:${rad},${lat},${lng});
             node["leisure"="park"](around:${rad},${lat},${lng});
-            node["amenity"~"townhall|public_building|library"](around:${rad},${lat},${lng});
-            way["amenity"~"townhall|public_building|library"](around:${rad},${lat},${lng});
+            node["amenity"~"townhall|public_building|library|community_centre|post_office|police|fire_station|courthouse"](around:${rad},${lat},${lng});
+            way["amenity"~"townhall|public_building|library|community_centre|post_office|police|fire_station|courthouse"](around:${rad},${lat},${lng});
+            node["office"="government"](around:${rad},${lat},${lng});
+            way["office"="government"](around:${rad},${lat},${lng});
             ${privatePart}
           );
-          out center 120;
+          out center 140;
         `;
         const resp = await fetch('https://overpass-api.de/api/interpreter', {
           method: 'POST',
@@ -1524,8 +1549,11 @@
             const tags = el.tags || {};
             const amenity = tags.amenity || '';
             const shop = tags.shop || '';
+            const office = tags.office || '';
             const isPark = tags.leisure === 'park';
-            const isGov = ['townhall', 'public_building', 'library'].includes(amenity);
+            const isGov =
+              office === 'government' ||
+              ['townhall', 'public_building', 'library', 'community_centre', 'post_office', 'police', 'fire_station', 'courthouse'].includes(amenity);
             const isPrivate =
               !isPark &&
               !isGov &&
@@ -1537,7 +1565,7 @@
               (isPark
                 ? '근린공원 공중화장실'
                 : isGov
-                  ? '주민센터·관공서'
+                  ? '관공서·공공기관'
                   : amenity === 'hospital'
                     ? '종합·대형병원'
                     : shop === 'department_store' || shop === 'mall'
@@ -1547,6 +1575,10 @@
                         : isPrivate
                           ? '대형 커피숍'
                           : '공중화장실');
+
+            if (isPrivate && isSmallPrivatePlace(rawName)) {
+              return null;
+            }
 
             const displayName = isGov
               ? `[관공서] ${rawName}`
@@ -1770,13 +1802,13 @@
               : isNearest
                 ? '#dc2626'
                 : '#0284c7';
-        const typePrefix = isGov ? '🏛️관공서 ' : isPrivate ? '🏢민간 ' : '🚻';
-        const closedTag = item.isClosedNow ? ' [문닫음]' : '';
+        const iconSymbol = item.isClosedNow ? '🔒' : isGov ? '🏛️' : isPrivate ? '🏢' : '🚻';
+        const distLabel = item.distance >= 1000 ? `${(item.distance / 1000).toFixed(1)}km` : `${item.distance}m`;
 
         if (mapEngine === 'kakao' && kakaoMap && window.kakao) {
           const wrap = document.createElement('div');
-          wrap.style.cssText = `cursor:pointer;display:flex;align-items:center;gap:4px;background:${badgeBg};color:#fff;padding:4px 8px;border-radius:9999px;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.22);white-space:nowrap;opacity:${item.isClosedNow ? '0.88' : '1'};`;
-          wrap.innerHTML = `<span>${item.isClosedNow ? '🔒' : typePrefix}</span><span>${escapeHtml(item.name.replace(/^\[(관공서|민간)\]\s*/, '').slice(0, 8))}${closedTag}</span>`;
+          wrap.style.cssText = `cursor:pointer;display:flex;align-items:center;gap:3px;background:${badgeBg};color:#fff;padding:4px 8px;border-radius:9999px;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 4px 10px rgba(0,0,0,0.22);white-space:nowrap;opacity:${item.isClosedNow ? '0.88' : '1'};`;
+          wrap.innerHTML = `<span>${iconSymbol}</span><span>${distLabel}</span>`;
           wrap.onclick = () => openRestroomDetail(item.id);
           const overlay = new window.kakao.maps.CustomOverlay({
             position: new window.kakao.maps.LatLng(item.lat, item.lng),
@@ -1788,8 +1820,8 @@
         } else if (leafletMap && typeof L !== 'undefined') {
           const icon = L.divIcon({
             className: '',
-            html: `<div style="display:inline-flex;align-items:center;gap:3px;background:${badgeBg};color:#fff;padding:3px 8px;border-radius:9999px;font-size:11px;font-weight:800;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.22);white-space:nowrap;opacity:${item.isClosedNow ? '0.88' : '1'};">${item.isClosedNow ? '🔒' : typePrefix}${escapeHtml(item.name.replace(/^\[(관공서|민간)\]\s*/, '').slice(0, 8))}${closedTag}</div>`,
-            iconAnchor: [36, 16]
+            html: `<div style="display:inline-flex;align-items:center;gap:3px;background:${badgeBg};color:#fff;padding:3px 8px;border-radius:9999px;font-size:11px;font-weight:900;border:2px solid #fff;box-shadow:0 3px 8px rgba(0,0,0,0.22);white-space:nowrap;opacity:${item.isClosedNow ? '0.88' : '1'};"><span>${iconSymbol}</span><span>${distLabel}</span></div>`,
+            iconAnchor: [28, 15]
           });
           const marker = L.marker([item.lat, item.lng], { icon })
             .addTo(leafletMap)
@@ -2508,4 +2540,4 @@
     });
   </script>
 </body>
-  </html>
+</html>
