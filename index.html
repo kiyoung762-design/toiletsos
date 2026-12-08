@@ -613,10 +613,13 @@
     let kakaoMap = null;
     let mapMarkers = [];
     let userMarker = null;
+    let userMarkerEl = null;
+    let userMarkerAnimFrame = null;
+    let renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: 0 };
 
     let currentHeadingDeg = 0;
-    let hasGrantedLocation = false;
     let isCenterLockOnUser = true;
+    let hasGrantedLocation = false;
     let locationReminderTimer = null;
     let gpsWatchId = null;
     let lastGpsPos = null;
@@ -634,8 +637,7 @@
     let logoTapResetTimer = null;
     let orientationSyncTimers = [];
 
-    // 3) 뷰포트 및 가로/세로 회전 시 내 위치 중심 유지
-    function syncViewportHeightForInAppBrowser(forceCenter = false) {
+    function syncViewportHeightForInAppBrowser(recenterToUser = false) {
       const header = document.getElementById('appHeader');
       const wrapper = document.getElementById('mapWrapper');
       const section = document.getElementById('mapSection');
@@ -651,16 +653,121 @@
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         kakaoMap.relayout();
-        if (forceCenter || isCenterLockOnUser) {
+        if (recenterToUser && isCenterLockOnUser) {
           kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
         }
-        updateUserLocationMarker();
+        updateUserLocationMarker(false);
       } else if (leafletMap && typeof L !== 'undefined') {
         leafletMap.invalidateSize({ animate: false, pan: false });
-        if (forceCenter || isCenterLockOnUser) {
+        if (recenterToUser && isCenterLockOnUser) {
           leafletMap.setView([currentUserPos.lat, currentUserPos.lng], leafletMap.getZoom(), { animate: false });
         }
-        updateUserLocationMarker();
+        updateUserLocationMarker(false);
+      }
+    }
+
+    function panMapTo(lat, lng, zoom = 16, smooth = true) {
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        const target = new kakao.maps.LatLng(lat, lng);
+        if (smooth && typeof kakaoMap.panTo === 'function') {
+          kakaoMap.panTo(target);
+        } else {
+          kakaoMap.setCenter(target);
+        }
+      } else if (leafletMap) {
+        const currentZoom = leafletMap.getZoom();
+        const targetZoom = Number.isFinite(zoom) ? zoom : currentZoom;
+        if (smooth && currentZoom === targetZoom && typeof leafletMap.panTo === 'function') {
+          leafletMap.panTo([lat, lng], { animate: true, duration: 0.65, easeLinearity: 0.25 });
+        } else {
+          leafletMap.setView([lat, lng], targetZoom, { animate: smooth, duration: 0.65 });
+        }
+      }
+    }
+
+    function applyUserMarkerVisual(lat, lng, headingDeg) {
+      if (userMarkerEl) {
+        userMarkerEl.style.transform = `rotate(${headingDeg}deg)`;
+      }
+      if (mapEngine === 'kakao' && userMarker && window.kakao && window.kakao.maps) {
+        userMarker.setPosition(new kakao.maps.LatLng(lat, lng));
+      } else if (mapEngine === 'leaflet' && userMarker) {
+        userMarker.setLatLng([lat, lng]);
+      }
+    }
+
+    function animateUserMarkerTo(targetLat, targetLng, targetHeading) {
+      if (userMarkerAnimFrame) cancelAnimationFrame(userMarkerAnimFrame);
+      const startLat = renderedUserPos.lat;
+      const startLng = renderedUserPos.lng;
+      const startHead = renderedUserPos.heading;
+      let diffHead = ((targetHeading - startHead + 540) % 360) - 180;
+      const durationMs = 550;
+      const startTime = performance.now();
+
+      function step(now) {
+        const t = Math.min(1, (now - startTime) / durationMs);
+        const ease = 1 - Math.pow(1 - t, 3); // cubic ease-out
+        const curLat = startLat + (targetLat - startLat) * ease;
+        const curLng = startLng + (targetLng - startLng) * ease;
+        const curHead = (startHead + diffHead * ease + 360) % 360;
+        renderedUserPos = { lat: curLat, lng: curLng, heading: curHead };
+        applyUserMarkerVisual(curLat, curLng, curHead);
+        if (t < 1) {
+          userMarkerAnimFrame = requestAnimationFrame(step);
+        } else {
+          userMarkerAnimFrame = null;
+        }
+      }
+      userMarkerAnimFrame = requestAnimationFrame(step);
+    }
+
+    function updateUserLocationMarker(smooth = true) {
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        if (!userMarker || !userMarkerEl) {
+          const el = document.createElement('div');
+          el.style.cssText = 'width:26px;height:26px;border-radius:9999px;background:#1d4ed8;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;will-change:transform;';
+          el.innerHTML = '<span style="color:#fff;font-size:11px;font-weight:900;">▲</span>';
+          userMarkerEl = el;
+          renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: currentHeadingDeg };
+          el.style.transform = `rotate(${currentHeadingDeg}deg)`;
+          userMarker = new kakao.maps.CustomOverlay({
+            position: new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng),
+            content: el,
+            yAnchor: 0.5,
+            zIndex: 100
+          });
+          userMarker.setMap(kakaoMap);
+          return;
+        }
+        if (smooth) {
+          animateUserMarkerTo(currentUserPos.lat, currentUserPos.lng, currentHeadingDeg);
+        } else {
+          renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: currentHeadingDeg };
+          applyUserMarkerVisual(currentUserPos.lat, currentUserPos.lng, currentHeadingDeg);
+        }
+      } else if (mapEngine === 'leaflet' && leafletMap && typeof L !== 'undefined') {
+        if (!userMarker || !userMarkerEl) {
+          const icon = L.divIcon({
+            className: '',
+            html: `<div id="leafletUserArrowEl" style="width:26px;height:26px;border-radius:9999px;background:#1d4ed8;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;will-change:transform;transform:rotate(${currentHeadingDeg}deg);"><span style="color:#fff;font-size:11px;font-weight:900;">▲</span></div>`,
+            iconSize: [26, 26],
+            iconAnchor: [13, 13]
+          });
+          renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: currentHeadingDeg };
+          userMarker = L.marker([currentUserPos.lat, currentUserPos.lng], { icon, zIndexOffset: 1000 }).addTo(leafletMap);
+          userMarkerEl = document.getElementById('leafletUserArrowEl');
+          return;
+        }
+        if (!userMarkerEl) {
+          userMarkerEl = document.getElementById('leafletUserArrowEl');
+        }
+        if (smooth) {
+          animateUserMarkerTo(currentUserPos.lat, currentUserPos.lng, currentHeadingDeg);
+        } else {
+          renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: currentHeadingDeg };
+          applyUserMarkerVisual(currentUserPos.lat, currentUserPos.lng, currentHeadingDeg);
+        }
       }
     }
 
@@ -1526,9 +1633,9 @@
           currentUserPos.lng = longitude;
           saveCurrentUserPos(currentUserPos);
 
-          updateUserLocationMarker();
+          updateUserLocationMarker(true);
           if (isCenterLockOnUser) {
-            panMapTo(latitude, longitude, 16);
+            panMapTo(latitude, longitude, 16, true);
           }
           if (activeNavTarget) {
             updateWalkingNavProgress();
