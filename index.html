@@ -835,16 +835,24 @@
     }
 
     function formatShortDistanceLabel(meters) {
-      const rounded = Math.round(meters || 0);
+      if (!Number.isFinite(meters)) return '-';
+      const rounded = Math.round(meters);
       return rounded >= 1000 ? `${(rounded / 1000).toFixed(1)}km` : `${rounded}m`;
     }
 
-    // 와플대학·편의점·이마트24·자재백화점·민간 소기업 등 오인식 상업 시설 판별
+    // 와플대학·편의점·이마트24·자재백화점·구두종합병원·민간 소기업 등 오인식 상업 시설 판별
     function isNonPublicCommercialPseudoKeyword(text) {
       const t = String(text || '');
       if (!t) return false;
       // '대학'이 들어간 상업 프랜차이즈/음식점 (실제 대학교/대학원은 제외)
       if (/와플대학|커피대학|족발대학|치킨대학|국수대학|만두대학|떡볶이대학/.test(t)) return true;
+      // '종합병원/병원'이 들어간 비의료 수선·수리 업소 (구두종합병원, 시계종합병원 등)
+      if (/(구두|가방|신발|명품|시계|컴퓨터|노트북|폰|휴대폰|스마트폰|아이폰|갤럭시|자동차|차량|외제차|수입차|자전거|오토바이|보일러|가전|세탁기|에어컨|열쇠|의류|옷|가구|인형|우산)종합병원/.test(t)) return true;
+      if (/(구두|신발|가방|시계|컴퓨터|자동차|열쇠)\s*(수선|수리|병원|클리닉|닥터)/.test(t)) return true;
+      // 동네 소규모 의원·전문병원·동물병원 등
+      if (/(치과|한의원|한방병원|요양병원|동물병원|성형외과|피부과|안과|이비인후과|소아과|정형외과|내과|외과|비뇨기과|산부인과|신경외과|정신건강|재활의학|마취통증|가정의학|의원|클리닉|보건진료소)/.test(t) && !/대학병원|종합병원|의료원/.test(t)) {
+        return true;
+      }
       // 편의점 및 이마트24·에브리데이
       if (/편의점|이마트\s*24|이마트\s*에브리데이|gs\s*25|\bcu\b|세븐일레븐|미니스톱|씨유/i.test(t)) return true;
       // 비쇼핑 자재·공구·가구·도매 백화점
@@ -997,8 +1005,9 @@
       const isMajorDeptOrMall = /(롯데|신세계|현대|갤러리아|ak|nc|뉴코아|동아|대구)백화점|백화점본점|백화점\s*[가-힣]+점|아웃렛|아울렛|스타필드|타임스퀘어|코엑스몰|아이파크몰|ifc몰|롯데몰/.test(n.toLowerCase());
       // 진짜 대형마트 (이마트24·에브리데이 및 마트 내부 입점 매장 제외)
       const isMajorHypermarket = !isHypermarketSubTenant(n, category) && ((/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n));
-      // 대형병원 (대학병원·종합병원·의료원)
-      const isMajorHospital = /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원/.test(combined);
+      // 대형병원 (실제 대학병원·종합병원·의료원만 허용, 구두종합병원 및 작은 의원/요양/한방/전문병원 제외)
+      const isSmallOrFakeHospital = /(구두|가방|신발|시계|컴퓨터|폰|자동차|열쇠|수선|수리|요양|한방|치과|동물|의원|클리닉|성형|피부|안과|이비인후과|소아|정형|내과|산부인과)/.test(n);
+      const isMajorHospital = !isSmallOrFakeHospital && /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원|기독병원|적십자병원|보훈병원|산재병원/.test(n);
       // 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
       const isMajorCafe = /스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(n);
 
@@ -1185,6 +1194,9 @@
                     const catGroup = item.category_group_code || '';
                     const catName = item.category_name || '';
                     if (catGroup === 'CS2' || /편의점/.test(catName)) return null;
+                    // 병원 검색 결과인데 의료기관(HP8)이 아닌 수선·상가 업종인 경우 즉시 제외
+                    if (categoryLabel.includes('병원') && catGroup && catGroup !== 'HP8') return null;
+                    if (catName && /수선|수리|세탁|열쇠|구두|가방|자동차정비/.test(catName)) return null;
                     if (isNonPublicCommercialPseudoKeyword(`${name} ${catName}`)) return null;
                     if (isHypermarketSubTenant(name, catName)) return null;
                     if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
