@@ -857,6 +857,10 @@
       if (/편의점|이마트\s*24|이마트\s*에브리데이|gs\s*25|\bcu\b|세븐일레븐|미니스톱|씨유/i.test(t)) return true;
       // 비쇼핑 자재·공구·가구·도매 백화점
       if (/(자재|건축|공구|타일|조명|가구|철물|전기|배관|인테리어|원단|한복|꽃|도매|상사)백화점/.test(t)) return true;
+      // 관공서·공공기관·공공시설은 소기업 필터에서 무조건 보호
+      if (/행정복지센터|주민센터|동사무소|면사무소|읍사무소|시청|구청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|수련관|박물관|미술관|공단|공사|법원|세무서|등기소|경찰서|지구대|파출소|소방서|역$|터미널/.test(t)) {
+        return false;
+      }
       // 민간 소기업·사무실·공장·창고
       if (/\(주\)|주식회사|유한회사|물산|상사|통상|개발|건설|엔지니어링|테크|솔루션|시스템즈|정밀|공업|산업|제조|물류|창고/.test(t)) {
         // 단, 대형 백화점/대형마트/종합병원은 예외 보호
@@ -941,7 +945,7 @@
       const isActualUniversity =
         !isNonPublicCommercialPseudoKeyword(text) &&
         /대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text);
-      if (isActualUniversity || /관공서|주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|공단|역|터미널|공공기관/.test(text)) {
+      if (isActualUniversity || /관공서|행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|수련관|박물관|미술관|공단|공사|법원|세무서|등기소|경찰서|지구대|파출소|소방서|역|터미널|공공기관/.test(text)) {
         return { type: 'gov', label: isActualUniversity ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
       }
       if (item.isPrivate || /민간|백화점|마트|이마트|롯데마트|홈플러스|코스트코|아웃렛|쇼핑몰|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(text)) {
@@ -1141,45 +1145,75 @@
 
         mapEngine = 'leaflet';
         updateUserLocationMarker();
+        [60, 250, 700].forEach((delay) => {
+          setTimeout(() => {
+            syncViewportHeightForInAppBrowser();
+            if (leafletMap) leafletMap.invalidateSize(true);
+          }, delay);
+        });
       }
     }
 
     function forceReloadMapTiles() {
-      isCenterLockOnUser = true;
       syncViewportHeightForInAppBrowser(true);
-      if (mapEngine === 'leaflet' && leafletMap) {
-        leafletMap.eachLayer((l) => { if (typeof l.redraw === 'function') l.redraw(); });
-      }
-      showToast('지도를 새로고침하고 내 위치를 중심으로 맞췄습니다.');
-    }
-
-    function panMapTo(lat, lng, zoom = 16) {
       if (mapEngine === 'kakao' && kakaoMap) {
-        kakaoMap.setCenter(new kakao.maps.LatLng(lat, lng));
+        kakaoMap.relayout();
+        kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
       } else if (leafletMap) {
-        leafletMap.setView([lat, lng], zoom, { animate: true });
+        leafletMap.invalidateSize(true);
+        leafletMap.eachLayer((l) => { if (typeof l.redraw === 'function') l.redraw(); });
+        leafletMap.setView([currentUserPos.lat, currentUserPos.lng], leafletMap.getZoom());
       }
+      showToast('지도 화면을 새로고침했습니다.');
     }
 
-    function updateUserLocationMarker() {
-      const html = `<div style="width:26px;height:26px;border-radius:9999px;background:#1d4ed8;border:3px solid #fff;box-shadow:0 2px 10px rgba(0,0,0,0.45);display:flex;align-items:center;justify-content:center;transform:rotate(${currentHeadingDeg}deg);"><span style="color:#fff;font-size:11px;font-weight:900;">▲</span></div>`;
-      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
-        if (userMarker) userMarker.setMap(null);
-        userMarker = new kakao.maps.CustomOverlay({
-          position: new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng),
-          content: html,
-          yAnchor: 0.5,
-          zIndex: 100
-        });
-        userMarker.setMap(kakaoMap);
-      } else if (mapEngine === 'leaflet' && leafletMap && typeof L !== 'undefined') {
-        if (userMarker) leafletMap.removeLayer(userMarker);
-        const icon = L.divIcon({ className: '', html, iconSize: [26, 26], iconAnchor: [13, 13] });
-        userMarker = L.marker([currentUserPos.lat, currentUserPos.lng], { icon, zIndexOffset: 1000 }).addTo(leafletMap);
-      }
+    // 7) 실시간 장소 탐색 (공공·공원·관공서 전체 + 대형 민간시설 한정)
+    function searchKakaoCategoryOnce(ps, categoryCode, lat, lng, radius, categoryLabel) {
+      return new Promise((resolve) => {
+        try {
+          ps.categorySearch(
+            categoryCode,
+            (data, status) => {
+              if (status === window.kakao.maps.services.Status.OK && Array.isArray(data)) {
+                const mapped = data
+                  .map((item) => {
+                    const name = item.place_name || categoryLabel;
+                    const address = item.road_address_name || item.address_name || '주소 정보 확인';
+                    if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
+                    return {
+                      id: `kakao_${item.id}`,
+                      name,
+                      category: categoryLabel,
+                      address,
+                      lat: parseFloat(item.y),
+                      lng: parseFloat(item.x),
+                      open24: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name),
+                      disabled: true,
+                      diaper: /행정복지센터|주민센터|구청|시청|군청|도서관|역|터미널|박물관|미술관|체육센터/.test(name),
+                      bell: true,
+                      hours: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name) ? '24시간 또는 상시 개방' : '평일 09:00 ~ 18:00 (시설별 상이)',
+                      phone: item.phone || '전화번호 미등록',
+                      isPrivate: false
+                    };
+                  })
+                  .filter(Boolean);
+                resolve(mapped);
+              } else {
+                resolve([]);
+              }
+            },
+            {
+              location: new window.kakao.maps.LatLng(lat, lng),
+              radius: Math.min(Math.max(radius, 1000), 15000),
+              sort: window.kakao.maps.services.SortBy.DISTANCE
+            }
+          );
+        } catch (e) {
+          resolve([]);
+        }
+      });
     }
 
-    // 7) 실시간 장소 탐색 (공공·공원·관공서 + 대형 민간시설 한정)
     function searchKakaoKeywordOnce(ps, keyword, lat, lng, radius, categoryLabel, isPrivate) {
       return new Promise((resolve) => {
         try {
@@ -1252,9 +1286,15 @@
         way["amenity"="toilets"](around:${r},${lat},${lng});
         node["leisure"="park"]["name"](around:${r},${lat},${lng});
         way["leisure"="park"]["name"](around:${r},${lat},${lng});
-        node["amenity"~"townhall|library|public_building|community_centre|post_office|university|college"](around:${r},${lat},${lng});
-        way["amenity"~"townhall|library|public_building|community_centre|post_office|university|college"](around:${r},${lat},${lng});
-      );out center 90;`;
+        node["amenity"~"townhall|library|public_building|community_centre|post_office|university|college|courthouse|police|fire_station|social_facility|arts_centre"](around:${r},${lat},${lng});
+        way["amenity"~"townhall|library|public_building|community_centre|post_office|university|college|courthouse|police|fire_station|social_facility|arts_centre"](around:${r},${lat},${lng});
+        node["office"="government"](around:${r},${lat},${lng});
+        way["office"="government"](around:${r},${lat},${lng});
+        node["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
+        way["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
+        node["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
+        way["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
+      );out center 110;`;
 
       const privateQuery = includeEmergencyBuildings
         ? `[out:json][timeout:8];(
@@ -1286,7 +1326,7 @@
     async function fetchRealtimeNearbyPlaces(lat, lng) {
       const merged = new Map(allRestrooms.map((r) => [r.id, r]));
 
-      // 1) 카카오 장소 검색
+      // 1) 카카오 장소 검색 (PO3 공공기관 전체 + 관공서·공원·공중화장실 키워드)
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const ps = new window.kakao.maps.services.Places();
         const pubQueries = [
@@ -1295,12 +1335,19 @@
           { kw: '호수공원', cat: '공원 공중화장실', priv: false },
           { kw: '대학교', cat: '대학교 개방화장실', priv: false },
           { kw: '대학도서관', cat: '대학교 · 도서관', priv: false },
-          { kw: '주민센터', cat: '관공서 개방화장실', priv: false },
-          { kw: '행정복지센터', cat: '관공서 개방화장실', priv: false },
-          { kw: '구청', cat: '관공서 개방화장실', priv: false },
+          { kw: '행정복지센터', cat: '관공서 · 행정복지센터', priv: false },
+          { kw: '주민센터', cat: '관공서 · 주민센터', priv: false },
+          { kw: '동사무소', cat: '관공서 · 동사무소', priv: false },
+          { kw: '구청', cat: '관공서 · 구청', priv: false },
+          { kw: '시청', cat: '관공서 · 시청', priv: false },
+          { kw: '군청', cat: '관공서 · 군청', priv: false },
           { kw: '도서관', cat: '관공서 · 도서관', priv: false },
           { kw: '보건소', cat: '관공서 · 보건소', priv: false },
           { kw: '우체국', cat: '관공서 · 우체국', priv: false },
+          { kw: '국민체육센터', cat: '관공서 · 체육센터', priv: false },
+          { kw: '문화회관', cat: '관공서 · 문화회관', priv: false },
+          { kw: '복지관', cat: '관공서 · 복지관', priv: false },
+          { kw: '박물관', cat: '관공서 · 박물관', priv: false },
           { kw: '지하철역', cat: '관공서 · 역사', priv: false }
         ];
         const privQueries = includeEmergencyBuildings
@@ -1316,10 +1363,11 @@
             ]
           : [];
 
-        const kakaoLists = await Promise.all(
-          [...pubQueries, ...privQueries].map((q) => searchKakaoKeywordOnce(ps, q.kw, lat, lng, searchRadius, q.cat, q.priv))
-        );
-        kakaoLists.flat().forEach((item) => {
+        const [govCategoryResults, ...kakaoLists] = await Promise.all([
+          searchKakaoCategoryOnce(ps, 'PO3', lat, lng, searchRadius, '관공서 · 공공기관'),
+          ...[...pubQueries, ...privQueries].map((q) => searchKakaoKeywordOnce(ps, q.kw, lat, lng, searchRadius, q.cat, q.priv))
+        ]);
+        [...govCategoryResults, ...kakaoLists.flat()].forEach((item) => {
           if (Number.isFinite(item.lat) && Number.isFinite(item.lng)) merged.set(item.id, item);
         });
         allRestrooms = Array.from(merged.values());
@@ -1339,10 +1387,17 @@
           const tags = el.tags || {};
           const rawName = tags.name || tags['name:ko'] || '';
           const amenity = tags.amenity || '';
+          const office = tags.office || '';
+          const leisure = tags.leisure || '';
+          const tourism = tags.tourism || '';
           const shop = tags.shop || '';
-          const isPark = tags.leisure === 'park';
+          const isPark = leisure === 'park';
           const isUniv = ['university', 'college'].includes(amenity);
-          const isGov = ['townhall', 'library', 'public_building', 'community_centre', 'post_office'].includes(amenity);
+          const isGov =
+            office === 'government' ||
+            leisure === 'sports_centre' ||
+            ['museum', 'gallery'].includes(tourism) ||
+            ['townhall', 'library', 'public_building', 'community_centre', 'post_office', 'courthouse', 'police', 'fire_station', 'social_facility', 'arts_centre'].includes(amenity);
           const isPriv = amenity === 'hospital' || amenity === 'cafe' || ['department_store', 'mall', 'supermarket'].includes(shop);
 
           if (isPriv && !rawName && amenity === 'cafe') return;
@@ -1356,7 +1411,10 @@
             category = '대학교 개방화장실';
             name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 개방화장실`) : '대학교 개방화장실';
           } else if (isGov) {
-            category = amenity === 'library' ? '관공서 · 도서관' : '관공서 개방화장실';
+            if (amenity === 'library') category = '관공서 · 도서관';
+            else if (leisure === 'sports_centre') category = '관공서 · 체육센터';
+            else if (['museum', 'gallery'].includes(tourism)) category = '관공서 · 박물관/미술관';
+            else category = '관공서 개방화장실';
             name = rawName || '관공서 개방화장실';
           } else if (isPriv) {
             if (amenity === 'hospital') {
