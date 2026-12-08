@@ -1396,15 +1396,14 @@
     // =========================================================================
     function isSmallPrivatePlace(nameAndCat) {
       const text = String(nameAndCat || '');
-      // 초대형 시설 키워드가 명시된 경우 유지
-      if (/백화점|아웃렛|아울렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코|트레이더스|대학병원|종합병원|의료원|스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스/.test(text)) {
-        // 단, 대형마트/백화점 내부의 작은 부속 점포(약국, 수선, 안경, 네일, 주차장 등)는 제외
-        if (/약국|의원|치과|한의원|주차장|수선|세차|안경|네일|미용실|키즈카페|문화센터|ATM|현금인출기/.test(text)) {
-          return true;
-        }
+      // 대형마트/백화점 내부의 작은 부속 점포(약국, 수선, 안경, 네일, 주차장 등)만 제외
+      if (/약국|의원|치과|한의원|주차장|수선|세차|안경|네일|미용실|키즈카페|문화센터|ATM|현금인출기/.test(text)) {
+        return true;
+      }
+      // 대형 민간 시설(백화점·쇼핑몰·대형마트·대형병원·대형 프랜차이즈 커피숍)은 모두 포함
+      if (/백화점|아웃렛|아울렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코|트레이더스|하나로마트|대학병원|종합병원|의료원|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야|메가MGC|컴포즈|빽다방|Starbucks|Twosome|Paul Bassett|Hollys|Ediya/i.test(text)) {
         return false;
       }
-      // 그 외 모든 일반 병원·의원·소규모 카페·슈퍼·편의점·상가는 작은 곳으로 간주해 제외
       return true;
     }
 
@@ -1414,7 +1413,7 @@
       const loc = new window.kakao.maps.LatLng(lat, lng);
       const radius = Math.min(searchRadius, 15000);
 
-      const publicKeywords = ['공중화장실', '개방화장실', '공원 화장실', '근린공원', '체육공원', '수변공원', '지하철역', '버스터미널'];
+      const publicKeywords = ['공중화장실', '개방화장실', '공원', '근린공원', '체육공원', '수변공원', '지하철역', '버스터미널'];
       const govKeywords = [
         '주민센터',
         '행정복지센터',
@@ -1460,18 +1459,22 @@
                     return !isSmallPrivatePlace(pName);
                   })
                   .map((d) => {
+                    const isParkKw = kw.includes('공원');
+                    const rawPlaceName = d.place_name || kw;
                     return {
                       id: `kakao_${d.id}`,
                       name: isGov
-                        ? `[관공서] ${d.place_name}`
+                        ? `[관공서] ${rawPlaceName}`
                         : isPrivate
-                          ? `[민간] ${d.place_name}`
-                          : d.place_name,
+                          ? `[민간] ${rawPlaceName}`
+                          : isParkKw && !rawPlaceName.includes('화장실')
+                            ? `${rawPlaceName} 공중화장실`
+                            : rawPlaceName,
                       category: isGov
                         ? '관공서 개방화장실'
                         : isPrivate
                           ? '민간 눈치ZERO'
-                          : kw.includes('공원')
+                          : isParkKw
                             ? '공원 공중화장실'
                             : '공중화장실',
                       address: d.road_address_name || d.address_name || '주소 정보 없음',
@@ -1509,116 +1512,149 @@
       return results.flat();
     }
 
-    async function fetchOsmNearbyRestrooms(lat, lng) {
-      try {
-        const rad = Math.min(searchRadius, 5000);
-        const privatePart = includeEmergencyBuildings
-          ? `
-            node["amenity"="hospital"]["name"~"대학병원|종합병원|의료원"](around:${Math.min(rad, 3500)},${lat},${lng});
-            way["amenity"="hospital"]["name"~"대학병원|종합병원|의료원"](around:${Math.min(rad, 3500)},${lat},${lng});
-            node["shop"~"supermarket|department_store|mall"]["name"~"백화점|아웃렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코"](around:${Math.min(rad, 3500)},${lat},${lng});
-            way["shop"~"supermarket|department_store|mall"]["name"~"백화점|아웃렛|쇼핑몰|스타필드|이마트|롯데마트|홈플러스|코스트코"](around:${Math.min(rad, 3500)},${lat},${lng});
-            node["amenity"="cafe"]["name"~"스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|Starbucks|Twosome|Paul Bassett|Hollys"](around:${Math.min(rad, 3000)},${lat},${lng});
-          `
-          : '';
-        const query = `
-          [out:json][timeout:12];
-          (
-            node["amenity"="toilets"](around:${rad},${lat},${lng});
-            way["amenity"="toilets"](around:${rad},${lat},${lng});
-            node["leisure"="park"](around:${rad},${lat},${lng});
-            node["amenity"~"townhall|public_building|library|community_centre|post_office|police|fire_station|courthouse"](around:${rad},${lat},${lng});
-            way["amenity"~"townhall|public_building|library|community_centre|post_office|police|fire_station|courthouse"](around:${rad},${lat},${lng});
-            node["office"="government"](around:${rad},${lat},${lng});
-            way["office"="government"](around:${rad},${lat},${lng});
-            ${privatePart}
-          );
-          out center 140;
-        `;
-        const resp = await fetch('https://overpass-api.de/api/interpreter', {
-          method: 'POST',
-          body: query
-        });
-        if (!resp.ok) return [];
-        const json = await resp.json();
-        return (json.elements || [])
-          .map((el) => {
-            const elLat = el.lat || (el.center && el.center.lat);
-            const elLng = el.lon || (el.center && el.center.lon);
-            if (!elLat || !elLng) return null;
-            const tags = el.tags || {};
-            const amenity = tags.amenity || '';
-            const shop = tags.shop || '';
-            const office = tags.office || '';
-            const isPark = tags.leisure === 'park';
-            const isGov =
-              office === 'government' ||
-              ['townhall', 'public_building', 'library', 'community_centre', 'post_office', 'police', 'fire_station', 'courthouse'].includes(amenity);
-            const isPrivate =
-              !isPark &&
-              !isGov &&
-              (['hospital', 'cafe'].includes(amenity) ||
-                ['supermarket', 'department_store', 'mall'].includes(shop));
-
-            const rawName =
-              tags.name ||
-              (isPark
-                ? '근린공원 공중화장실'
-                : isGov
-                  ? '관공서·공공기관'
-                  : amenity === 'hospital'
-                    ? '종합·대형병원'
-                    : shop === 'department_store' || shop === 'mall'
-                      ? '백화점·복합쇼핑몰'
-                      : shop === 'supermarket'
-                        ? '대형마트'
-                        : isPrivate
-                          ? '대형 커피숍'
-                          : '공중화장실');
-
-            if (isPrivate && isSmallPrivatePlace(rawName)) {
-              return null;
+    async function queryOverpassWithFallback(queryText) {
+      const endpoints = [
+        'https://overpass-api.de/api/interpreter',
+        'https://overpass.kumi.systems/api/interpreter'
+      ];
+      for (const ep of endpoints) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 9000);
+          const resp = await fetch(ep, {
+            method: 'POST',
+            body: queryText,
+            signal: controller.signal
+          });
+          clearTimeout(timer);
+          if (resp.ok) {
+            const json = await resp.json();
+            if (json && Array.isArray(json.elements)) {
+              return json.elements;
             }
-
-            const displayName = isGov
-              ? `[관공서] ${rawName}`
-              : isPrivate
-                ? `[민간] ${rawName}`
-                : isPark && !rawName.includes('화장실')
-                  ? `${rawName} 공중화장실`
-                  : rawName;
-
-            return {
-              id: `osm_${el.type}_${el.id}`,
-              name: displayName,
-              category: isGov
-                ? '관공서 개방화장실'
-                : isPrivate
-                  ? '민간 눈치ZERO'
-                  : isPark
-                    ? '공원 공중화장실'
-                    : '공중화장실',
-              address: tags['addr:full'] || tags['addr:street'] || '주변 지도 데이터 위치',
-              lat: elLat,
-              lng: elLng,
-              open24: tags.opening_hours === '24/7',
-              disabled: tags.wheelchair === 'yes' || isGov,
-              diaper: tags.changing_table === 'yes',
-              bell: !isPrivate,
-              hours: isGov
-                ? '평일 09:00 ~ 18:00 (야간·주말 문닫음)'
-                : isPrivate
-                  ? '시설 운영시간 내 공용구역 이용'
-                  : tags.opening_hours || '상시 개방(현장 확인)',
-              phone: tags.phone || '미등록',
-              isPrivate,
-              isGov
-            };
-          })
-          .filter(Boolean);
-      } catch (e) {
-        return [];
+          }
+        } catch (e) {}
       }
+      return [];
+    }
+
+    function mapOsmElementToRestroom(el) {
+      const elLat = el.lat || (el.center && el.center.lat);
+      const elLng = el.lon || (el.center && el.center.lon);
+      if (!elLat || !elLng) return null;
+
+      const tags = el.tags || {};
+      const amenity = tags.amenity || '';
+      const shop = tags.shop || '';
+      const office = tags.office || '';
+      const rawName = String(tags.name || '');
+
+      const isPark = tags.leisure === 'park' || /공원/.test(rawName);
+      const isGov =
+        office === 'government' ||
+        ['townhall', 'public_building', 'library', 'community_centre', 'post_office', 'police', 'fire_station', 'courthouse'].includes(amenity) ||
+        /주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|복지관|공단/.test(rawName);
+      const isPrivate =
+        !isPark &&
+        !isGov &&
+        (['hospital', 'cafe'].includes(amenity) || ['supermarket', 'department_store', 'mall'].includes(shop));
+
+      const baseName =
+        rawName ||
+        (isPark
+          ? '근린공원'
+          : isGov
+            ? '관공서·공공기관'
+            : amenity === 'hospital'
+              ? '종합·대형병원'
+              : shop === 'department_store' || shop === 'mall'
+                ? '백화점·복합쇼핑몰'
+                : shop === 'supermarket'
+                  ? '대형마트'
+                  : isPrivate
+                    ? '대형 커피숍'
+                    : '공중화장실');
+
+      if (isPrivate && isSmallPrivatePlace(`${baseName} ${amenity} ${shop}`)) {
+        return null;
+      }
+
+      const displayName = isGov
+        ? `[관공서] ${baseName}`
+        : isPrivate
+          ? `[민간] ${baseName}`
+          : isPark && !baseName.includes('화장실')
+            ? `${baseName} 공중화장실`
+            : baseName;
+
+      return {
+        id: `osm_${el.type}_${el.id}`,
+        name: displayName,
+        category: isGov
+          ? '관공서 개방화장실'
+          : isPrivate
+            ? '민간 눈치ZERO'
+            : isPark
+              ? '공원 공중화장실'
+              : '공중화장실',
+        address: tags['addr:full'] || tags['addr:street'] || '주변 지도 데이터 위치',
+        lat: elLat,
+        lng: elLng,
+        open24: tags.opening_hours === '24/7' || isPark,
+        disabled: tags.wheelchair === 'yes' || isGov || isPark,
+        diaper: tags.changing_table === 'yes',
+        bell: !isPrivate,
+        hours: isGov
+          ? '평일 09:00 ~ 18:00 (야간·주말 문닫음)'
+          : isPrivate
+            ? '시설 운영시간 내 공용구역 이용'
+            : tags.opening_hours || '상시 개방(현장 확인)',
+        phone: tags.phone || '미등록',
+        isPrivate,
+        isGov
+      };
+    }
+
+    async function fetchOsmNearbyRestrooms(lat, lng) {
+      const rad = Math.min(searchRadius, 5000);
+      const privRad = Math.min(rad, 3500);
+
+      // 1) 공중화장실 + 공원 + 관공서(도서관·주민센터·구청·우체국 등) 경량 쿼리
+      const publicAndGovQuery = `
+        [out:json][timeout:10];
+        (
+          node["amenity"="toilets"](around:${rad},${lat},${lng});
+          way["amenity"="toilets"](around:${rad},${lat},${lng});
+          node["leisure"="park"](around:${rad},${lat},${lng});
+          way["leisure"="park"](around:${rad},${lat},${lng});
+          node["amenity"~"townhall|public_building|library|community_centre|post_office"](around:${rad},${lat},${lng});
+          way["amenity"~"townhall|public_building|library|community_centre|post_office"](around:${rad},${lat},${lng});
+          node["office"="government"](around:${rad},${lat},${lng});
+        );
+        out center 100;
+      `;
+
+      // 2) 대형 민간시설(대형병원·백화점·대형마트·대형 커피숍) 경량 쿼리
+      const privateQuery = includeEmergencyBuildings
+        ? `
+          [out:json][timeout:10];
+          (
+            node["amenity"="hospital"](around:${privRad},${lat},${lng});
+            way["amenity"="hospital"](around:${privRad},${lat},${lng});
+            node["shop"~"supermarket|department_store|mall"](around:${privRad},${lat},${lng});
+            way["shop"~"supermarket|department_store|mall"](around:${privRad},${lat},${lng});
+            node["amenity"="cafe"](around:${Math.min(privRad, 2500)},${lat},${lng});
+          );
+          out center 100;
+        `
+        : null;
+
+      const [pubElements, privElements] = await Promise.all([
+        queryOverpassWithFallback(publicAndGovQuery),
+        privateQuery ? queryOverpassWithFallback(privateQuery) : Promise.resolve([])
+      ]);
+
+      return [...pubElements, ...privElements].map(mapOsmElementToRestroom).filter(Boolean);
     }
 
     async function fetchRealtimeNearbyPlaces(lat, lng) {
