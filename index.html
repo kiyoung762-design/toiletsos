@@ -1158,11 +1158,12 @@
       const hoursStr = String(item.hours || '');
       const combined = `${name} ${cat} ${hoursStr}`;
 
+      const isPark = /공원/.test(combined);
       const isGovOffice =
         item.isGov ||
-        /주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|동사무소|관공서|공공기관|도서관|세무서|법원|경찰서|소방서/.test(combined);
+        /주민센터|행정복지센터|구청|시청|군청|도청|보건소|우체국|동사무소|관공서|공공기관|도서관|세무서|법원|경찰서|소방서|문화회관|체육센터|복지관|공단/.test(combined);
       const isHospital = /대학병원|종합병원|대형병원|병원/.test(combined);
-      const isMall = /백화점|롯데백화점|신세계백화점|현대백화점|아웃렛|쇼핑몰|이마트|롯데마트|홈플러스|코스트코|대형마트/.test(combined);
+      const isMall = /백화점|롯데백화점|신세계백화점|현대백화점|아웃렛|아울렛|쇼핑몰|이마트|롯데마트|홈플러스|코스트코|대형마트/.test(combined);
       const isLargeCafe = /스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|대형\s*커피/.test(combined);
       const isPrivateBiz =
         item.isPrivate ||
@@ -1171,7 +1172,7 @@
         isLargeCafe ||
         /민간/.test(combined);
 
-      const facilityType = isGovOffice ? '관공서' : isPrivateBiz ? '민간' : '공중';
+      const facilityType = isGovOffice ? '관공서' : isPrivateBiz ? '민간' : isPark ? '공원' : '공중';
 
       // 24시간 명시 시설(공원, 24시 공중화장실, 응급실 등)
       if (!isGovOffice && (item.open24 || /24시간|상시\s*개방|응급/.test(combined))) {
@@ -1210,7 +1211,7 @@
         return { isClosed: false, label: '영업중', facilityType: '민간' };
       }
 
-      return { isClosed: false, label: '개방중', facilityType: '공중' };
+      return { isClosed: false, label: '개방중', facilityType };
     }
 
     function escapeHtml(str) {
@@ -1787,10 +1788,19 @@
         statusEl.classList.remove('hidden');
         statusEl.textContent = status.isClosed ? '문닫음' : status.label;
         statusEl.className = status.isClosed
-          ? 'text-[10px] font-black px-1.5 py-0.5 rounded-md bg-rose-600 text-white'
+          ? 'text-[10px] font-black px-1.5 py-0.5 rounded-md bg-slate-500 text-white'
           : 'text-[10px] font-black px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700';
       }
       catEl.textContent = selectedRestroom.category || '공중화장실';
+      catEl.className = status.isClosed
+        ? 'text-[10px] font-bold text-slate-500 truncate'
+        : status.facilityType === '공원'
+          ? 'text-[10px] font-bold text-green-700 truncate'
+          : status.facilityType === '관공서'
+            ? 'text-[10px] font-bold text-blue-700 truncate'
+            : status.facilityType === '민간'
+              ? 'text-[10px] font-bold text-orange-600 truncate'
+              : 'text-[10px] font-bold text-slate-500 truncate';
     }
 
     function cycleSelectedRestroom() {
@@ -1826,19 +1836,20 @@
       const visibleItems = items.slice(0, 80);
 
       visibleItems.forEach((item, idx) => {
-        const isNearest = idx === 0 && !item.isClosedNow;
+        const isPark = item.facilityType === '공원';
         const isGov = item.facilityType === '관공서';
         const isPrivate = item.facilityType === '민간';
+        // 공원: 녹색(#16a34a), 관공서: 파란색(#2563eb), 민간: 주황색(#f97316), 문닫음: 회색(#64748b)
         const badgeBg = item.isClosedNow
           ? '#64748b'
-          : isGov
-            ? '#4f46e5'
-            : isPrivate
-              ? '#d97706'
-              : isNearest
-                ? '#dc2626'
+          : isPark
+            ? '#16a34a'
+            : isGov
+              ? '#2563eb'
+              : isPrivate
+                ? '#f97316'
                 : '#0284c7';
-        const iconSymbol = item.isClosedNow ? '🔒' : isGov ? '🏛️' : isPrivate ? '🏢' : '🚻';
+        const iconSymbol = item.isClosedNow ? '🔒' : isPark ? '🌳' : isGov ? '🏛️' : isPrivate ? '🏢' : '🚻';
         const distLabel = item.distance >= 1000 ? `${(item.distance / 1000).toFixed(1)}km` : `${item.distance}m`;
 
         if (mapEngine === 'kakao' && kakaoMap && window.kakao) {
@@ -1883,15 +1894,19 @@
                     ${idx === 0 && !item.isClosedNow ? '<span class="text-[10px] font-black bg-red-600 text-white px-1.5 py-0.5 rounded">최단거리</span>' : ''}
                     ${
                       item.isClosedNow
-                        ? `<span class="text-[10px] font-black bg-rose-600 text-white px-1.5 py-0.5 rounded">🔒 ${escapeHtml(item.openStatusLabel)}</span>`
+                        ? `<span class="text-[10px] font-black bg-slate-500 text-white px-1.5 py-0.5 rounded">🔒 ${escapeHtml(item.openStatusLabel)}</span>`
                         : `<span class="text-[10px] font-bold bg-emerald-50 text-emerald-700 px-1.5 py-0.5 rounded">${escapeHtml(item.openStatusLabel)}</span>`
                     }
                     <span class="text-[10px] font-bold ${
-                      item.facilityType === '관공서'
-                        ? 'bg-indigo-100 text-indigo-800'
-                        : item.facilityType === '민간'
-                          ? 'bg-amber-100 text-amber-800'
-                          : 'bg-blue-50 text-blue-700'
+                      item.isClosedNow
+                        ? 'bg-slate-200 text-slate-600'
+                        : item.facilityType === '공원'
+                          ? 'bg-green-100 text-green-800'
+                          : item.facilityType === '관공서'
+                            ? 'bg-blue-100 text-blue-800'
+                            : item.facilityType === '민간'
+                              ? 'bg-orange-100 text-orange-800'
+                              : 'bg-sky-50 text-sky-700'
                     } px-1.5 py-0.5 rounded">${escapeHtml(item.category)}</span>
                     <h4 class="text-xs font-black ${item.isClosedNow ? 'text-slate-600' : 'text-slate-900'} truncate">${escapeHtml(item.name)}</h4>
                   </div>
@@ -1946,11 +1961,20 @@
       const status = getFacilityOpenStatus(item);
 
       document.getElementById('detailCategory').textContent = item.category || '공중화장실';
+      document.getElementById('detailCategory').className = status.isClosed
+        ? 'inline-block text-[11px] font-bold bg-slate-200 text-slate-700 px-2.5 py-0.5 rounded-lg'
+        : status.facilityType === '공원'
+          ? 'inline-block text-[11px] font-bold bg-green-100 text-green-800 px-2.5 py-0.5 rounded-lg'
+          : status.facilityType === '관공서'
+            ? 'inline-block text-[11px] font-bold bg-blue-100 text-blue-800 px-2.5 py-0.5 rounded-lg'
+            : status.facilityType === '민간'
+              ? 'inline-block text-[11px] font-bold bg-orange-100 text-orange-800 px-2.5 py-0.5 rounded-lg'
+              : 'inline-block text-[11px] font-bold bg-sky-50 text-sky-700 px-2.5 py-0.5 rounded-lg';
       const detailStatusEl = document.getElementById('detailOpenStatusBadge');
       if (detailStatusEl) {
         detailStatusEl.textContent = status.isClosed ? `🔒 ${status.label}` : status.label;
         detailStatusEl.className = status.isClosed
-          ? 'inline-block text-[11px] font-black bg-rose-600 text-white px-2.5 py-0.5 rounded-lg'
+          ? 'inline-block text-[11px] font-black bg-slate-500 text-white px-2.5 py-0.5 rounded-lg'
           : 'inline-block text-[11px] font-black bg-emerald-50 text-emerald-700 px-2.5 py-0.5 rounded-lg';
       }
       document.getElementById('detailName').textContent = item.name;
@@ -2576,4 +2600,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
