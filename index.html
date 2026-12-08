@@ -542,18 +542,60 @@
         phone: '062-960-8114'
       },
       {
-        id: 'builtin_gj_2',
-        name: '수완호수공원 공중화장실',
-        category: '공중화장실',
-        address: '전남광주특별시 광산구 장덕로 96',
-        lat: 35.1912,
-        lng: 126.8245,
+        id: 'builtin_gj_park_3',
+        name: '상무시민공원 공중화장실',
+        category: '공원 공중화장실',
+        address: '전남광주특별시 서구 치평동 1162',
+        lat: 35.1589,
+        lng: 126.8453,
         open24: true,
         disabled: true,
         diaper: true,
         bell: true,
         hours: '24시간 상시 개방',
-        phone: '062-960-8114'
+        phone: '062-360-7114'
+      },
+      {
+        id: 'builtin_gj_park_4',
+        name: '풍암호수공원 공중화장실',
+        category: '공원 공중화장실',
+        address: '전남광주특별시 서구 풍암순환로 51',
+        lat: 35.1268,
+        lng: 126.8805,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '062-360-7114'
+      },
+      {
+        id: 'builtin_gj_park_5',
+        name: '운천저수지 수변공원 공중화장실',
+        category: '공원 공중화장실',
+        address: '전남광주특별시 서구 쌍촌동 997',
+        lat: 35.1518,
+        lng: 126.8632,
+        open24: true,
+        disabled: true,
+        diaper: false,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '062-360-7114'
+      },
+      {
+        id: 'builtin_gj_park_6',
+        name: '중외공원 문화벨트 공중화장실',
+        category: '공원 공중화장실',
+        address: '전남광주특별시 북구 하서로 52',
+        lat: 35.1825,
+        lng: 126.8828,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '062-410-6114'
       },
       {
         id: 'builtin_gj_3',
@@ -582,6 +624,62 @@
         bell: true,
         hours: '24시간 상시 개방',
         phone: '1544-7788'
+      },
+      {
+        id: 'builtin_seoul_park_1',
+        name: '여의도한강공원 안내센터 공중화장실',
+        category: '공원 공중화장실',
+        address: '서울특별시 영등포구 여의동로 330',
+        lat: 37.5284,
+        lng: 126.9343,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '02-3780-0561'
+      },
+      {
+        id: 'builtin_seoul_park_2',
+        name: '올림픽공원 평화의광장 공중화장실',
+        category: '공원 공중화장실',
+        address: '서울특별시 송파구 올림픽로 424',
+        lat: 37.5186,
+        lng: 127.1158,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '02-410-1114'
+      },
+      {
+        id: 'builtin_seoul_park_3',
+        name: '서울숲 방문자센터 공중화장실',
+        category: '공원 공중화장실',
+        address: '서울특별시 성동구 뚝섬로 273',
+        lat: 37.5444,
+        lng: 127.0374,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '02-460-2905'
+      },
+      {
+        id: 'builtin_busan_park_1',
+        name: '부산시민공원 하야리아잔디광장 공중화장실',
+        category: '공원 공중화장실',
+        address: '부산광역시 부산진구 시민공원로 73',
+        lat: 35.1682,
+        lng: 129.0572,
+        open24: true,
+        disabled: true,
+        diaper: true,
+        bell: true,
+        hours: '24시간 상시 개방',
+        phone: '051-850-6000'
       }
     ];
 
@@ -1064,20 +1162,23 @@
                   const itemLat = parseFloat(item.y);
                   const itemLng = parseFloat(item.x);
                   const name = item.place_name || keyword;
+                  const isParkQuery = categoryLabel.includes('공원');
+                  const displayName =
+                    isParkQuery && !name.includes('화장실') ? `${name} 공중화장실` : name;
                   const is24 =
-                    /주유소|종합병원|응급|24시|역$|터미널|휴게소|공원/.test(name) ||
-                    /주유소|병원|역/.test(categoryLabel);
+                    /주유소|종합병원|응급|24시|역$|터미널|휴게소|공원/.test(displayName) ||
+                    /주유소|병원|역|공원/.test(categoryLabel);
                   return {
                     id: `kakao_${item.id}`,
-                    name,
+                    name: displayName,
                     category: categoryLabel,
                     address: item.road_address_name || item.address_name || '주소 정보 확인',
                     lat: itemLat,
                     lng: itemLng,
                     open24: is24,
-                    disabled: /병원|마트|백화점|주민센터|역|공원|공중화장실/.test(name + categoryLabel),
-                    diaper: /마트|백화점|병원|주민센터|역|휴게소/.test(name + categoryLabel),
-                    bell: /공중화장실|공원|주민센터|역/.test(name + categoryLabel),
+                    disabled: /병원|마트|백화점|주민센터|역|공원|공중화장실/.test(displayName + categoryLabel),
+                    diaper: /마트|백화점|병원|주민센터|역|휴게소|근린공원|호수공원|시민공원/.test(displayName + categoryLabel),
+                    bell: /공중화장실|공원|주민센터|역/.test(displayName + categoryLabel),
                     hours: is24 ? '24시간 또는 상시 개방' : '시설 운영시간 내 개방',
                     phone: item.phone || '전화번호 미등록',
                     isPrivate
@@ -1107,7 +1208,11 @@
       const publicQueries = [
         { kw: '공중화장실', cat: '공중화장실', priv: false },
         { kw: '개방화장실', cat: '개방화장실', priv: false },
-        { kw: '근린공원 화장실', cat: '공원 공중화장실', priv: false },
+        { kw: '공원 화장실', cat: '공원 공중화장실', priv: false },
+        { kw: '근린공원', cat: '공원 공중화장실', priv: false },
+        { kw: '어린이공원', cat: '공원 공중화장실', priv: false },
+        { kw: '체육공원', cat: '공원 공중화장실', priv: false },
+        { kw: '수변공원', cat: '공원 공중화장실', priv: false },
         { kw: '주민센터', cat: '공공기관 개방화장실', priv: false },
         { kw: '지하철역', cat: '역사 공중화장실', priv: false }
       ];
@@ -1136,7 +1241,7 @@
     async function fetchRealtimeNearbyPlaces(lat, lng) {
       const merged = new Map(allRestrooms.map((r) => [r.id, r]));
 
-      // 1) 카카오 장소 검색 (공중화장실 + 민간 눈치ZERO 병원·카페·마트·주유소·역사)
+      // 1) 카카오 장소 검색 (공중화장실 + 공원 + 민간 눈치ZERO 병원·카페·마트·주유소·역사)
       try {
         const kakaoItems = await fetchKakaoPlacesRestrooms(lat, lng);
         kakaoItems.forEach((item) => {
@@ -1144,13 +1249,11 @@
             merged.set(item.id, item);
           }
         });
-        if (kakaoItems.length > 0) {
-          allRestrooms = Array.from(merged.values());
-          applyFiltersAndRender();
-        }
+        allRestrooms = Array.from(merged.values());
+        applyFiltersAndRender();
       } catch (e) {}
 
-      // 2) OpenStreetMap Overpass 광역 화장실 및 개방시설 보강 검색
+      // 2) OpenStreetMap Overpass 광역 화장실 및 공원·개방시설 보강 검색
       try {
         const radius = Math.min(searchRadius, 5000);
         const privateFilter = includeEmergencyBuildings
@@ -1160,8 +1263,10 @@
         const query = `[out:json][timeout:8];(
           node["amenity"="toilets"](around:${radius},${lat},${lng});
           way["amenity"="toilets"](around:${radius},${lat},${lng});
+          node["leisure"="park"]["name"](around:${radius},${lat},${lng});
+          way["leisure"="park"]["name"](around:${radius},${lat},${lng});
           ${privateFilter}
-        );out center 80;`;
+        );out center 100;`;
 
         const resp = await fetch('https://overpass-api.de/api/interpreter', {
           method: 'POST',
@@ -1180,14 +1285,20 @@
           if (!merged.has(id)) {
             const tags = el.tags || {};
             const amenity = tags.amenity || '';
+            const isPark = tags.leisure === 'park';
             const isPrivate =
-              tags.access === 'customers' ||
-              ['hospital', 'fuel', 'fast_food', 'cafe'].includes(amenity);
+              !isPark &&
+              (tags.access === 'customers' ||
+                ['hospital', 'fuel', 'fast_food', 'cafe'].includes(amenity));
 
             let defaultName = tags.name || tags['name:ko'] || '';
-            let category = '공중화장실';
+            let category = isPark ? '공원 공중화장실' : '공중화장실';
+            if (isPark && defaultName && !defaultName.includes('화장실')) {
+              defaultName = `${defaultName} 공중화장실`;
+            }
             if (!defaultName) {
-              if (amenity === 'hospital') defaultName = '인근 병원 개방화장실';
+              if (isPark) defaultName = '근린공원 공중화장실';
+              else if (amenity === 'hospital') defaultName = '인근 병원 개방화장실';
               else if (amenity === 'fuel') defaultName = '주유소 개방화장실';
               else if (amenity === 'cafe' || amenity === 'fast_food') defaultName = '카페·매장 개방화장실';
               else defaultName = '주변 개방 공중화장실';
@@ -1206,11 +1317,11 @@
               address: tags['addr:full'] || tags['addr:street'] || currentUserPos.label || '주변 개방 위치',
               lat: elLat,
               lng: elLng,
-              open24: tags.opening_hours === '24/7' || amenity === 'fuel' || amenity === 'hospital',
-              disabled: tags.wheelchair === 'yes' || amenity === 'hospital',
+              open24: isPark || tags.opening_hours === '24/7' || amenity === 'fuel' || amenity === 'hospital',
+              disabled: isPark || tags.wheelchair === 'yes' || amenity === 'hospital',
               diaper: tags.changing_table === 'yes',
-              bell: false,
-              hours: tags.opening_hours || (amenity === 'fuel' ? '24시간 영업' : '개방시간 확인 필요'),
+              bell: isPark,
+              hours: isPark ? '24시간 상시 개방' : tags.opening_hours || (amenity === 'fuel' ? '24시간 영업' : '개방시간 확인 필요'),
               phone: tags.phone || '전화번호 미등록',
               isPrivate
             });
