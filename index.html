@@ -839,16 +839,90 @@
       return rounded >= 1000 ? `${(rounded / 1000).toFixed(1)}km` : `${rounded}m`;
     }
 
-    // 4) 시설 유형(공원=녹색, 관공서·대학교=파란색, 민간=주황색) & 실시간 문닫음(회색) 판별
+    // 와플대학·편의점·이마트24·자재백화점·민간 소기업 등 오인식 상업 시설 판별
     function isNonPublicCommercialPseudoKeyword(text) {
       const t = String(text || '');
-      // 와플대학, 커피대학 등 상업 브랜드의 '대학' 오인식 차단
-      if (/와플대학|커피대학|치킨대학|족발대학|순대대학|떡볶이대학|만두대학/.test(t)) return true;
-      // 이마트24, 이마트에브리데이 및 모든 편의점 차단
-      if (/이마트\s*24|emart\s*24|이마트\s*에브리데이|gs\s*25|세븐일레븐|미니스톱|씨유|\bcu\b|편의점/i.test(t)) return true;
-      // 자재백화점, 공구백화점, 가구백화점, 조명백화점, 민간 소기업/상사/유통 차단
-      if (/자재|건축|공구|철물|타일|조명|가구|인테리어|도매|상사|유통|주식회사|\(주\)|㈜|테크|산업|엔지니어링|물산|건재|상회|마트\s*편의/.test(t)) return true;
+      if (!t) return false;
+      // '대학'이 들어간 상업 프랜차이즈/음식점 (실제 대학교/대학원은 제외)
+      if (/와플대학|커피대학|족발대학|치킨대학|국수대학|만두대학|떡볶이대학/.test(t)) return true;
+      // 편의점 및 이마트24·에브리데이
+      if (/편의점|이마트\s*24|이마트\s*에브리데이|gs\s*25|\bcu\b|세븐일레븐|미니스톱|씨유/i.test(t)) return true;
+      // 비쇼핑 자재·공구·가구·도매 백화점
+      if (/(자재|건축|공구|타일|조명|가구|철물|전기|배관|인테리어|원단|한복|꽃|도매|상사)백화점/.test(t)) return true;
+      // 민간 소기업·사무실·공장·창고
+      if (/\(주\)|주식회사|유한회사|물산|상사|통상|개발|건설|엔지니어링|테크|솔루션|시스템즈|정밀|공업|산업|제조|물류|창고/.test(t)) {
+        // 단, 대형 백화점/대형마트/종합병원은 예외 보호
+        if (!/(롯데|신세계|현대|갤러리아)백화점|이마트|롯데마트|홈플러스|코스트코|대학병원|종합병원|의료원/.test(t)) {
+          return true;
+        }
+      }
       return false;
+    }
+
+    // 4) 시설 유형(공원=녹색, 관공서·대학교=파란색, 민간=주황색) & 실시간 문닫음(회색) 판별
+    // 대형마트(이마트·롯데마트·홈플러스·코스트코 등) 내부 입점 개별 상가 매장은 제외하되, 마트 시설 내 화장실은 모두 허용
+    function isHypermarketSubTenant(name, categoryName = '') {
+      const n = String(name || '').trim();
+      const cat = String(categoryName || '');
+      const hasHyperBrand = /(이마트|롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트)/.test(n);
+      if (!hasHyperBrand) return false;
+      if (/이마트\s*24|이마트\s*에브리데이/i.test(n)) return true;
+
+      // '화장실'이 명시된 마트 시설 내 화장실(예: 롯데마트 첨단점 1층 화장실, 이마트 지하1층 화장실)은 무조건 허용
+      if (/화장실/.test(n)) return false;
+
+      // 마트 본점/지점 명칭 뒤에 입점 상가·부대시설이 붙은 경우 제외
+      const subTenantRegex = /(약국|안경|미용실|헤어|네일|세탁|수선|클리닝|사진관|열쇠|도장|꽃집|플라워|여행사|보험|은행|atm|현금인출|주차장|정산소|충전소|전기차|문화센터|키즈카페|챔피언|놀이터|푸드코트|식당|베이커리|빵집|카페|스타벅스|투썸|이디야|폴바셋|할리스|버거킹|맥도날드|롯데리아|kfc|올리브영|다이소|토이저러스|하이마트|전자랜드|일렉트로마트|몰리스|pet|동물병원|치과|의원|한의원|소아과|내과|문구|서점|영풍문고|교보문고)/i;
+      if (subTenantRegex.test(n)) return true;
+
+      // 카카오 카테고리가 대형마트(MT1)가 아닌 하위 입점 업종인 경우 제외
+      if (cat && !/대형마트|마트|슈퍼마켓/.test(cat) && /음식점|카페|병원|약국|서비스|주차|금융|학원|문화/.test(cat)) {
+        return true;
+      }
+      return false;
+    }
+
+    // 대형마트 이름을 깔끔하게 표준화 (이미 '화장실'이나 층수 정보가 있으면 그대로 유지)
+    function formatHypermarketCleanName(name) {
+      const n = String(name || '').trim();
+      if (/화장실/.test(n)) return n;
+      const match = n.match(/^((?:이마트|롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트)\s*[가-힣A-Za-z0-9]*(?:점|본점)?)/);
+      const baseName = match ? match[1].trim() : n;
+      return `${baseName} 내 화장실`;
+    }
+
+    // 마트 시설 내 실제 화장실 핀은 모두 유지하고, 화장실 명칭 없는 단순 건물 본점 중복 핀만 통합
+    function deduplicateHypermarketLocations(list) {
+      const result = [];
+      const keptGenericHypermarkets = [];
+
+      for (const item of list) {
+        const rawName = String(item.name || '');
+        const isHyper = /(이마트|롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트)/.test(rawName);
+        if (!isHyper) {
+          result.push(item);
+          continue;
+        }
+
+        // 마트 내 개별 화장실(예: 1층 화장실, 지하1층 화장실, 고객화장실 등)은 중복 제거 없이 모두 표기
+        if (/화장실/.test(rawName)) {
+          result.push({ ...item, name: rawName });
+          continue;
+        }
+
+        const cleanName = formatHypermarketCleanName(rawName);
+        const brandMatch = cleanName.match(/^(이마트|롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트)/);
+        const brand = brandMatch ? brandMatch[1] : cleanName;
+
+        const isDuplicateGeneric = keptGenericHypermarkets.some(
+          (kept) => kept.brand === brand && calcDistanceMeters(kept.lat, kept.lng, item.lat, item.lng) <= 180
+        );
+        if (!isDuplicateGeneric) {
+          keptGenericHypermarkets.push({ brand, lat: item.lat, lng: item.lng });
+          result.push({ ...item, name: cleanName });
+        }
+      }
+      return result;
     }
 
     function getFacilityTypeInfo(item) {
@@ -921,8 +995,8 @@
 
       // 진짜 대형 백화점·쇼핑몰
       const isMajorDeptOrMall = /(롯데|신세계|현대|갤러리아|ak|nc|뉴코아|동아|대구)백화점|백화점본점|백화점\s*[가-힣]+점|아웃렛|아울렛|스타필드|타임스퀘어|코엑스몰|아이파크몰|ifc몰|롯데몰/.test(n.toLowerCase());
-      // 진짜 대형마트 (이마트24·에브리데이 제외)
-      const isMajorHypermarket = (/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n);
+      // 진짜 대형마트 (이마트24·에브리데이 및 마트 내부 입점 매장 제외)
+      const isMajorHypermarket = !isHypermarketSubTenant(n, category) && ((/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n));
       // 대형병원 (대학병원·종합병원·의료원)
       const isMajorHospital = /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원/.test(combined);
       // 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
@@ -1112,9 +1186,13 @@
                     const catName = item.category_name || '';
                     if (catGroup === 'CS2' || /편의점/.test(catName)) return null;
                     if (isNonPublicCommercialPseudoKeyword(`${name} ${catName}`)) return null;
+                    if (isHypermarketSubTenant(name, catName)) return null;
                     if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
                     if (isPrivate && !isLargeAllowedPrivatePlace(name, categoryLabel)) return null;
-                    const displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
+                    let displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
+                    if (categoryLabel.includes('대형마트')) {
+                      displayName = formatHypermarketCleanName(displayName);
+                    }
                     const is24 = /대학병원|종합병원|응급|24시|역$|터미널|공원/.test(displayName + categoryLabel);
                     return {
                       id: `kakao_${item.id}`,
@@ -1276,8 +1354,9 @@
               category = '민간 눈치ZERO · 백화점';
               name = rawName || '백화점·쇼핑몰 화장실';
             } else if (shop === 'supermarket') {
+              if (isHypermarketSubTenant(rawName)) return;
               category = '민간 눈치ZERO · 대형마트';
-              name = rawName || '대형마트 개방화장실';
+              name = rawName ? formatHypermarketCleanName(rawName) : '대형마트 내 화장실';
             } else {
               category = '민간 눈치ZERO · 대형 커피숍';
               name = rawName;
@@ -1348,7 +1427,7 @@
 
     // 8) 필터링 & 마커(거리 m만 표시 + 클릭 시 이름 표시) & 목록 렌더링
     function applyFiltersAndRender() {
-      const enriched = allRestrooms
+      const preFiltered = allRestrooms
         .map((r) => {
           const typeInfo = getFacilityTypeInfo(r);
           const openStatus = getFacilityOpenStatus(r);
@@ -1362,6 +1441,7 @@
         .filter((r) => {
           if (r.distance > searchRadius) return false;
           if (isNonPublicCommercialPseudoKeyword(`${r.name} ${r.category}`)) return false;
+          if (isHypermarketSubTenant(r.name, r.category)) return false;
           if (isRestrictedApartmentFacility(r)) return false;
           if (r.typeInfo.type === 'private') {
             if (!includeEmergencyBuildings) return false;
@@ -1381,7 +1461,7 @@
           return a.distance - b.distance;
         });
 
-      filteredRestrooms = enriched;
+      filteredRestrooms = deduplicateHypermarketLocations(preFiltered);
       if (!selectedRestroom || !filteredRestrooms.some((r) => r.id === selectedRestroom.id)) {
         selectedRestroom = filteredRestrooms[0] || null;
       }
@@ -2190,4 +2270,4 @@
     });
   </script>
 </body>
-  </html>
+</html>
