@@ -116,10 +116,20 @@
       </h1>
     </div>
 
-    <!-- 하단 슬림 안내 바 -->
-    <div class="relative z-10 mb-8 flex items-center gap-2 bg-stone-950/80 backdrop-blur-md border border-amber-400/40 px-4 py-2 rounded-full text-xs font-bold text-amber-100 shadow-xl">
-      <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
-      <span>주변 개방화장실 탐색 중 · 화면 터치 시 즉시 입장</span>
+    <!-- 민간시설 이용 에티켓 안내 문구 + 하단 슬림 안내 바 -->
+    <div class="relative z-10 w-full max-w-md px-5 mb-7 flex flex-col items-center gap-3 pointer-events-none">
+      <div class="w-full bg-stone-950/85 backdrop-blur-md border border-amber-400/35 rounded-2xl px-4 py-3 text-center shadow-2xl">
+        <p class="text-[11px] font-black text-amber-300 mb-1">⚠️ 민간·상업시설 화장실 이용 안내</p>
+        <p class="text-[11px] text-stone-200 leading-relaxed break-keep">
+          병원·카페·마트·주유소 등 민간시설은 의무 개방 시설이 아닙니다.<br/>
+          1층 로비 등 공용구역을 이용하시고, 매장 운영 정책 및 관계자 안내를 꼭 준수해 주세요.
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 bg-stone-950/80 backdrop-blur-md border border-amber-400/40 px-4 py-2 rounded-full text-xs font-bold text-amber-100 shadow-xl">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span>3초 후 자동 입장 · 화면 터치 시 즉시 입장</span>
+      </div>
     </div>
   </div>
 
@@ -467,26 +477,14 @@
   <!-- ===================================================================== -->
   <script>
     let introSplashTimer = null;
+    let isIntroShownInThisPageLoad = false;
 
     function hasAlreadyShownIntro() {
-      try {
-        if (window.name === 'GEUPDDONG_INTRO_DONE') return true;
-        if (sessionStorage.getItem('intro_shown_session') === '1') return true;
-        const lastTs = Number(localStorage.getItem('intro_shown_ts') || 0);
-        // 최근 12시간 이내 이미 접속했으면 회전/재로드 시 인트로 재노출 차단
-        if (lastTs && Date.now() - lastTs < 12 * 60 * 60 * 1000) return true;
-        return false;
-      } catch (e) {
-        return window.name === 'GEUPDDONG_INTRO_DONE';
-      }
+      return isIntroShownInThisPageLoad;
     }
 
     function markIntroAsShown() {
-      window.name = 'GEUPDDONG_INTRO_DONE';
-      try {
-        sessionStorage.setItem('intro_shown_session', '1');
-        localStorage.setItem('intro_shown_ts', String(Date.now()));
-      } catch (e) {}
+      isIntroShownInThisPageLoad = true;
     }
 
     function dismissIntroSplash() {
