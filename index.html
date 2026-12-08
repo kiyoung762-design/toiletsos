@@ -470,24 +470,35 @@
 
     function hasAlreadyShownIntro() {
       try {
-        return sessionStorage.getItem('intro_shown_session') === '1';
-      } catch (e) {
+        if (window.name === 'GEUPDDONG_INTRO_DONE') return true;
+        if (sessionStorage.getItem('intro_shown_session') === '1') return true;
+        const lastTs = Number(localStorage.getItem('intro_shown_ts') || 0);
+        // 최근 12시간 이내 이미 접속했으면 회전/재로드 시 인트로 재노출 차단
+        if (lastTs && Date.now() - lastTs < 12 * 60 * 60 * 1000) return true;
         return false;
+      } catch (e) {
+        return window.name === 'GEUPDDONG_INTRO_DONE';
       }
+    }
+
+    function markIntroAsShown() {
+      window.name = 'GEUPDDONG_INTRO_DONE';
+      try {
+        sessionStorage.setItem('intro_shown_session', '1');
+        localStorage.setItem('intro_shown_ts', String(Date.now()));
+      } catch (e) {}
     }
 
     function dismissIntroSplash() {
       clearTimeout(introSplashTimer);
-      try {
-        sessionStorage.setItem('intro_shown_session', '1');
-      } catch (e) {}
+      markIntroAsShown();
       const overlay = document.getElementById('introSplashOverlay');
       if (overlay) {
         overlay.classList.add('hidden');
         overlay.classList.remove('flex');
       }
       if (typeof syncViewportHeightForInAppBrowser === 'function') {
-        syncViewportHeightForInAppBrowser();
+        syncViewportHeightForInAppBrowser(true);
       }
       if (typeof leafletMap !== 'undefined' && leafletMap) {
         leafletMap.invalidateSize(true);
@@ -499,9 +510,7 @@
         dismissIntroSplash();
         return;
       }
-      try {
-        sessionStorage.setItem('intro_shown_session', '1');
-      } catch (e) {}
+      markIntroAsShown();
       const overlay = document.getElementById('introSplashOverlay');
       if (!overlay) return;
       overlay.classList.remove('hidden');
@@ -576,7 +585,45 @@
       }
     ];
 
-    let currentUserPos = { lat: 35.2215, lng: 126.8475, label: '전남광주특별시 광산구' };
+    function loadSavedUserPos() {
+      try {
+        const raw = localStorage.getItem('last_known_user_pos');
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        if (
+          parsed &&
+          Number.isFinite(parsed.lat) &&
+          Number.isFinite(parsed.lng) &&
+          parsed.lat >= 33 &&
+          parsed.lat <= 39 &&
+          parsed.lng >= 124 &&
+          parsed.lng <= 132
+        ) {
+          return parsed;
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function saveCurrentUserPos(posObj) {
+      try {
+        if (!posObj || !Number.isFinite(posObj.lat) || !Number.isFinite(posObj.lng)) return;
+        localStorage.setItem(
+          'last_known_user_pos',
+          JSON.stringify({
+            lat: posObj.lat,
+            lng: posObj.lng,
+            label: posObj.label || '현재 내 GPS 위치',
+            updatedAt: Date.now()
+          })
+        );
+      } catch (e) {}
+    }
+
+    const restoredUserPos = loadSavedUserPos();
+    let currentUserPos = restoredUserPos
+      ? { lat: restoredUserPos.lat, lng: restoredUserPos.lng, label: restoredUserPos.label || '현재 내 GPS 위치' }
+      : { lat: 35.2215, lng: 126.8475, label: '전남광주특별시 광산구' };
     let allRestrooms = [...BUILTIN_RESTROOMS];
     let filteredRestrooms = [];
     let selectedRestroom = null;
@@ -611,6 +658,13 @@
     let orientationSyncTimers = [];
 
     function syncViewportHeightForInAppBrowser(recenterToUser = false) {
+      const saved = loadSavedUserPos();
+      if (saved && !hasGrantedLocation) {
+        currentUserPos.lat = saved.lat;
+        currentUserPos.lng = saved.lng;
+        if (saved.label) currentUserPos.label = saved.label;
+      }
+
       const header = document.getElementById('appHeader');
       const wrapper = document.getElementById('mapWrapper');
       const section = document.getElementById('mapSection');
@@ -641,10 +695,14 @@
 
     function handleViewportOrientationChange() {
       dismissIntroSplash();
+      syncViewportHeightForInAppBrowser(true);
       orientationSyncTimers.forEach((t) => clearTimeout(t));
-      orientationSyncTimers = [0, 120, 320, 600].map((delay) =>
+      orientationSyncTimers = [60, 180, 360, 700].map((delay) =>
         setTimeout(() => {
           syncViewportHeightForInAppBrowser(true);
+          if (typeof renderMapMarkers === 'function') {
+            renderMapMarkers();
+          }
         }, delay)
       );
     }
@@ -1264,6 +1322,7 @@
           currentUserPos.lat = latitude;
           currentUserPos.lng = longitude;
           currentUserPos.label = '현재 내 GPS 위치';
+          saveCurrentUserPos(currentUserPos);
           const lbl = document.getElementById('currentLocationLabel');
           if (lbl) lbl.textContent = currentUserPos.label;
           panMapTo(latitude, longitude, 16);
@@ -1298,6 +1357,7 @@
           lastGpsPos = { lat: latitude, lng: longitude };
           currentUserPos.lat = latitude;
           currentUserPos.lng = longitude;
+          saveCurrentUserPos(currentUserPos);
 
           const speedBadge = document.getElementById('drivingSpeedBadge');
           if (speedBadge && Number.isFinite(speed) && speed > 1.5) {
