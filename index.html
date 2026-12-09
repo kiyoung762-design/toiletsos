@@ -172,16 +172,16 @@
       <button onclick="setSearchRadius(5000)" id="rad_5000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">5km</button>
       <button onclick="setSearchRadius(15000)" id="rad_15000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">15km</button>
 
-      <span class="text-slate-300 mx-0.5 shrink-0">|</span>
+      <span class="text-slate-300 mx-0.5 shrink-0 restroom-only-filter">|</span>
 
-      <button onclick="toggleOptionFilter('open24')" id="filter_open24" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">24시간</button>
-      <button onclick="toggleOptionFilter('disabled')" id="filter_disabled" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">장애인</button>
-      <button onclick="toggleOptionFilter('diaper')" id="filter_diaper" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">기저귀</button>
-      <button onclick="toggleOptionFilter('bell')" id="filter_bell" class="opt-filter-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">비상벨</button>
+      <button onclick="toggleOptionFilter('open24')" id="filter_open24" class="opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">24시간</button>
+      <button onclick="toggleOptionFilter('disabled')" id="filter_disabled" class="opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">장애인</button>
+      <button onclick="toggleOptionFilter('diaper')" id="filter_diaper" class="opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">기저귀</button>
+      <button onclick="toggleOptionFilter('bell')" id="filter_bell" class="opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">비상벨</button>
 
-      <span class="text-slate-300 mx-0.5 shrink-0">|</span>
+      <span class="text-slate-300 mx-0.5 shrink-0 restroom-only-filter">|</span>
 
-      <button onclick="toggleNearbyEmergencyBuildings()" id="nearbyPlacesBtn" class="shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-orange-500 border border-orange-500 text-white shadow-xs transition">
+      <button onclick="toggleNearbyEmergencyBuildings()" id="nearbyPlacesBtn" class="restroom-only-filter shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-orange-500 border border-orange-500 text-white shadow-xs transition">
         🏢 민간 눈치ZERO ON
       </button>
     </div>
@@ -211,11 +211,22 @@
     <aside class="hidden md:flex md:w-80 lg:w-96 bg-white border-r border-slate-200 flex-col z-20 shrink-0">
       <div class="p-3 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
         <div class="flex items-center gap-1.5 flex-wrap">
-          <span class="text-xs font-extrabold text-slate-700">주변 (<span id="pcListCount">0</span>곳)</span>
-          <span class="text-[10px] font-bold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">●공원</span>
-          <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">●관공서</span>
-          <span class="text-[10px] font-bold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded">●민간</span>
-          <span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">●문닫음</span>
+          <span class="text-xs font-extrabold text-slate-700"><span id="pcListTitle">주변 화장실</span> (<span id="pcListCount">0</span>곳)</span>
+          <span id="pcLegendRestroom" class="inline-flex items-center gap-1 flex-wrap">
+            <span class="text-[10px] font-bold text-green-700 bg-green-50 px-1.5 py-0.5 rounded">●공원</span>
+            <span class="text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded">●관공서</span>
+            <span class="text-[10px] font-bold text-orange-700 bg-orange-50 px-1.5 py-0.5 rounded">●민간</span>
+            <span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">●문닫음</span>
+          </span>
+          <span id="pcLegendCoffee" class="hidden items-center gap-1">
+            <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">☕ 주변 커피숍·카페</span>
+          </span>
+          <span id="pcLegendConvenience" class="hidden items-center gap-1">
+            <span class="text-[10px] font-bold text-teal-800 bg-teal-100 px-1.5 py-0.5 rounded">🏪 주변 편의점 전체</span>
+          </span>
+          <span id="pcLegendDaiso" class="hidden items-center gap-1">
+            <span class="text-[10px] font-bold text-rose-800 bg-rose-100 px-1.5 py-0.5 rounded">🛍️ 주변 다이소 매장</span>
+          </span>
         </div>
         <button onclick="searchAtCurrentMapCenter()" class="text-[11px] font-bold text-blue-600 hover:underline shrink-0">
           <i class="fa-solid fa-rotate-right mr-0.5"></i>재검색
@@ -229,19 +240,45 @@
     </aside>
 
     <!-- 지도 영역 -->
-    <section id="mapSection" class="flex-1 relative w-full h-full overflow-hidden">
-      <div id="mapInnerWrapper" class="w-full h-full relative overflow-hidden">
-        <div id="mapRotateLayer">
+    <section id="mapSection" class="relative flex-1 h-full overflow-hidden">
+      <div id="mapInnerWrapper" class="relative w-full h-full">
+        <div id="mapRotateLayer" class="relative w-full h-full">
+          <!-- 지도 렌더링 컨테이너 -->
           <div id="mapContainer"></div>
-        </div>
 
-        <!-- 색상 범례 뱃지 (모바일 상단 좌측) -->
-        <div class="md:hidden absolute top-3 left-3 z-20 flex items-center gap-1 bg-white/90 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-slate-200 text-[10px] font-black">
-          <span class="text-green-600">●공원</span>
-          <span class="text-blue-600">●관공서</span>
-          <span class="text-orange-500">●민간</span>
-          <span class="text-slate-500">●문닫음</span>
-        </div>
+          <!-- 지도 위 플로팅 모드 전환 버튼 (화장실 / 커피숍 / 편의점 / 다이소) + 범례 -->
+          <div class="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
+            <div class="flex items-center gap-0.5 sm:gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200">
+              <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
+                🚻 화장실
+              </button>
+              <button onclick="switchAppMode('coffee')" id="modeBtn_coffee" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                ☕ 커피숍
+              </button>
+              <button onclick="switchAppMode('convenience')" id="modeBtn_convenience" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                🏪 편의점
+              </button>
+              <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                🛍️ 다이소
+              </button>
+            </div>
+
+            <div id="mobileLegendRestroom" class="md:hidden flex items-center gap-1 bg-white/90 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-slate-200 text-[10px] font-black">
+              <span class="text-green-600">●공원</span>
+              <span class="text-blue-600">●관공서</span>
+              <span class="text-orange-500">●민간</span>
+              <span class="text-slate-500">●문닫음</span>
+            </div>
+            <div id="mobileLegendCoffee" class="hidden md:hidden items-center gap-1 bg-amber-900/90 text-amber-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-amber-700 text-[10px] font-black">
+              <span>☕ 프랜차이즈 + 개인 커피숍 전체</span>
+            </div>
+            <div id="mobileLegendConvenience" class="hidden md:hidden items-center gap-1 bg-teal-800/95 text-teal-50 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-teal-600 text-[10px] font-black">
+              <span>🏪 GS25 · CU · 세븐일레븐 · 이마트24</span>
+            </div>
+            <div id="mobileLegendDaiso" class="hidden md:hidden items-center gap-1 bg-rose-700/95 text-rose-50 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-rose-500 text-[10px] font-black">
+              <span>🛍️ 주변 다이소 매장 전체</span>
+            </div>
+          </div>
 
         <!-- 도보 길안내 상단 진행 배너 -->
         <div id="walkingNavBanner" class="hidden absolute top-3 left-3 right-16 z-20 bg-blue-600/95 backdrop-blur text-white p-3 rounded-2xl shadow-xl border border-blue-400/50 flex items-center justify-between gap-2">
@@ -306,7 +343,7 @@
 
         <button onclick="toggleMobileListDrawer(true)" class="w-full bg-slate-900/90 text-white text-xs font-bold py-2.5 rounded-xl shadow-md flex items-center justify-center gap-1.5">
           <i class="fa-solid fa-list-ul"></i>
-          <span>주변 화장실 목록 전체보기 (<span id="mobileListCount">0</span>곳)</span>
+          <span><span id="mobileListTitle">주변 화장실 목록 전체보기</span> (<span id="mobileListCount">0</span>곳)</span>
         </button>
       </div>
     </section>
@@ -319,11 +356,16 @@
     <div class="bg-white rounded-t-3xl max-h-[80vh] flex flex-col overflow-hidden shadow-2xl">
       <div class="p-4 border-b border-slate-100 flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <h3 class="text-sm font-black text-slate-900">주변 개방 화장실 목록</h3>
-          <span class="text-[10px] font-bold text-green-600">●공원</span>
-          <span class="text-[10px] font-bold text-blue-600">●관공서</span>
-          <span class="text-[10px] font-bold text-orange-500">●민간</span>
-          <span class="text-[10px] font-bold text-slate-500">●문닫음</span>
+          <h3 id="drawerListTitle" class="text-sm font-black text-slate-900">주변 개방 화장실 목록</h3>
+          <span id="drawerLegendRestroom" class="inline-flex items-center gap-1.5">
+            <span class="text-[10px] font-bold text-green-600">●공원</span>
+            <span class="text-[10px] font-bold text-blue-600">●관공서</span>
+            <span class="text-[10px] font-bold text-orange-500">●민간</span>
+            <span class="text-[10px] font-bold text-slate-500">●문닫음</span>
+          </span>
+          <span id="drawerLegendCoffee" class="hidden text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">☕ 커피숍</span>
+          <span id="drawerLegendConvenience" class="hidden text-[10px] font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded">🏪 편의점</span>
+          <span id="drawerLegendDaiso" class="hidden text-[10px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">🛍️ 다이소</span>
         </div>
         <button onclick="toggleMobileListDrawer(false)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
@@ -603,6 +645,26 @@
       { id: 'builtin_seoul_park_1', name: '여의도한강공원 안내센터 공중화장실', category: '공원 공중화장실', address: '서울특별시 영등포구 여의동로 330', lat: 37.5284, lng: 126.9343, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '02-3780-0561' }
     ];
 
+    const BUILTIN_COFFEE_SHOPS = [
+      { id: 'builtin_cafe_gj_1', name: '스타벅스 광주첨단점', category: '커피숍 · 프랜차이즈', address: '전남광주특별시 광산구 첨단중앙로 158', lat: 35.2202, lng: 126.8468, open24: false, disabled: true, diaper: false, bell: false, hours: '07:00 ~ 22:00', phone: '1522-3232', isCoffee: true },
+      { id: 'builtin_cafe_gj_2', name: '투썸플레이스 광주쌍암공원점', category: '커피숍 · 디저트카페', address: '전남광주특별시 광산구 첨단중앙로 182번길 90', lat: 35.2219, lng: 126.8492, open24: false, disabled: true, diaper: false, bell: false, hours: '08:00 ~ 23:00', phone: '062-973-8820', isCoffee: true },
+      { id: 'builtin_cafe_gj_3', name: '메가MGC커피 광주첨단중앙점', category: '커피숍 · 카페', address: '전남광주특별시 광산구 첨단중앙로 170', lat: 35.2212, lng: 126.8465, open24: false, disabled: false, diaper: false, bell: false, hours: '08:00 ~ 22:00', phone: '062-971-5512', isCoffee: true },
+      { id: 'builtin_cafe_gj_4', name: '이디야커피 광주첨단점', category: '커피숍 · 카페', address: '전남광주특별시 광산구 첨단중앙로 152번길 12', lat: 35.2196, lng: 126.8459, open24: false, disabled: false, diaper: false, bell: false, hours: '08:00 ~ 22:30', phone: '062-972-1234', isCoffee: true }
+    ];
+
+    const BUILTIN_CONVENIENCE_STORES = [
+      { id: 'builtin_conv_gj_1', name: 'GS25 첨단쌍암점', category: '편의점 · GS25', address: '전남광주특별시 광산구 첨단중앙로 182번길 24', lat: 35.2217, lng: 126.8479, open24: true, disabled: false, diaper: false, bell: false, hours: '24시간 연중무휴', phone: '1644-5425', isConvenience: true },
+      { id: 'builtin_conv_gj_2', name: 'CU 광주첨단중앙점', category: '편의점 · CU', address: '전남광주특별시 광산구 첨단중앙로 168', lat: 35.2208, lng: 126.8467, open24: true, disabled: false, diaper: false, bell: false, hours: '24시간 연중무휴', phone: '1577-8007', isConvenience: true },
+      { id: 'builtin_conv_gj_3', name: '세븐일레븐 광주첨단타워점', category: '편의점 · 세븐일레븐', address: '전남광주특별시 광산구 첨단중앙로 152', lat: 35.2194, lng: 126.8461, open24: true, disabled: false, diaper: false, bell: false, hours: '24시간 연중무휴', phone: '1577-0711', isConvenience: true },
+      { id: 'builtin_conv_gj_4', name: '이마트24 R광주첨단점', category: '편의점 · 이마트24', address: '전남광주특별시 광산구 첨단중앙로 174', lat: 35.2214, lng: 126.8471, open24: true, disabled: false, diaper: false, bell: false, hours: '24시간 연중무휴', phone: '02-6916-1500', isConvenience: true }
+    ];
+
+    const BUILTIN_DAISO_STORES = [
+      { id: 'builtin_daiso_gj_1', name: '다이소 광주첨단점', category: '다이소 · 생활용품점', address: '전남광주특별시 광산구 첨단중앙로 164', lat: 35.2205, lng: 126.8466, open24: false, disabled: true, diaper: false, bell: false, hours: '10:00 ~ 22:00', phone: '1522-4400', isDaiso: true },
+      { id: 'builtin_daiso_gj_2', name: '다이소 광주첨단2지구점', category: '다이소 · 생활용품점', address: '전남광주특별시 북구 첨단연신로 91번길 6', lat: 35.2148, lng: 126.8592, open24: false, disabled: true, diaper: false, bell: false, hours: '10:00 ~ 22:00', phone: '1522-4400', isDaiso: true },
+      { id: 'builtin_daiso_gj_3', name: '다이소 광주하남점', category: '다이소 · 생활용품점', address: '전남광주특별시 광산구 용아로 389', lat: 35.1742, lng: 126.8118, open24: false, disabled: true, diaper: false, bell: false, hours: '10:00 ~ 22:00', phone: '1522-4400', isDaiso: true }
+    ];
+
     function loadSavedUserPos() {
       try {
         const raw = localStorage.getItem('last_known_user_pos');
@@ -626,8 +688,11 @@
     let currentUserPos = restoredUserPos
       ? { lat: restoredUserPos.lat, lng: restoredUserPos.lng, label: restoredUserPos.label || '현재 내 GPS 위치' }
       : { lat: 35.2215, lng: 126.8475, label: '전남광주특별시 광산구' };
-
+    let appMode = 'restroom'; // 'restroom' | 'coffee' | 'convenience' | 'daiso'
     let allRestrooms = [...BUILTIN_RESTROOMS];
+    let allCoffeeShops = [...BUILTIN_COFFEE_SHOPS];
+    let allConvenienceStores = [...BUILTIN_CONVENIENCE_STORES];
+    let allDaisoStores = [...BUILTIN_DAISO_STORES];
     let filteredRestrooms = [];
     let selectedRestroom = null;
     let searchRadius = 3000;
@@ -635,37 +700,133 @@
     let includeEmergencyBuildings = true;
 
     let mapEngine = 'leaflet';
-    let leafletMap = null;
     let kakaoMap = null;
-    let mapMarkers = [];
+    let leafletMap = null;
     let userMarker = null;
     let userMarkerEl = null;
     let userMarkerAnimFrame = null;
     let renderedUserPos = { lat: currentUserPos.lat, lng: currentUserPos.lng, heading: 0 };
-
     let currentHeadingDeg = 0;
+    let mapMarkers = [];
     let isCenterLockOnUser = true;
     let hasGrantedLocation = false;
     let locationReminderTimer = null;
-    let gpsWatchId = null;
     let lastGpsPos = null;
+    let gpsWatchId = null;
 
     let activeNavTarget = null;
     let navRouteCoords = [];
     let navRouteTargetId = null;
     let isFetchingNavRoute = false;
-    let navPolyline = null;
-    let navOutlinePolyline = null;
+    let isVoiceGuideEnabled = false;
     let navGlowPolyline = null;
+    let navOutlinePolyline = null;
+    let navPolyline = null;
     let navArrowOverlays = [];
     let lastRenderedRouteSignature = '';
-    let isVoiceGuideEnabled = false;
+
+    function switchAppMode(mode) {
+      if (mode !== 'restroom' && mode !== 'coffee' && mode !== 'convenience' && mode !== 'daiso') return;
+      appMode = mode;
+      selectedRestroom = null;
+
+      const btnRestroom = document.getElementById('modeBtn_restroom');
+      const btnCoffee = document.getElementById('modeBtn_coffee');
+      const btnConv = document.getElementById('modeBtn_convenience');
+      const btnDaiso = document.getElementById('modeBtn_daiso');
+      const inactiveClass = 'px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95';
+      if (btnRestroom && btnCoffee && btnConv && btnDaiso) {
+        btnRestroom.className = mode === 'restroom'
+          ? 'px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95'
+          : inactiveClass;
+        btnCoffee.className = mode === 'coffee'
+          ? 'px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-amber-700 text-white shadow-xs transition active:scale-95'
+          : inactiveClass;
+        btnConv.className = mode === 'convenience'
+          ? 'px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-teal-600 text-white shadow-xs transition active:scale-95'
+          : inactiveClass;
+        btnDaiso.className = mode === 'daiso'
+          ? 'px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-rose-600 text-white shadow-xs transition active:scale-95'
+          : inactiveClass;
+      }
+
+      const isRestroom = mode === 'restroom';
+      const isCoffee = mode === 'coffee';
+      const isConv = mode === 'convenience';
+      const isDaiso = mode === 'daiso';
+
+      document.querySelectorAll('.restroom-only-filter').forEach((el) => {
+        if (!isRestroom) el.classList.add('hidden');
+        else el.classList.remove('hidden');
+      });
+
+      document.getElementById('pcListTitle').textContent = isCoffee
+        ? '주변 커피숍'
+        : isConv
+        ? '주변 편의점'
+        : isDaiso
+        ? '주변 다이소'
+        : '주변 화장실';
+      document.getElementById('mobileListTitle').textContent = isCoffee
+        ? '주변 커피숍 목록 전체보기'
+        : isConv
+        ? '주변 편의점 목록 전체보기'
+        : isDaiso
+        ? '주변 다이소 목록 전체보기'
+        : '주변 화장실 목록 전체보기';
+      document.getElementById('drawerListTitle').textContent = isCoffee
+        ? '주변 커피숍 목록'
+        : isConv
+        ? '주변 편의점 목록'
+        : isDaiso
+        ? '주변 다이소 매장 목록'
+        : '주변 개방 화장실 목록';
+
+      document.getElementById('pcLegendRestroom')?.classList.toggle('hidden', !isRestroom);
+      const pcCoffeeLeg = document.getElementById('pcLegendCoffee');
+      if (pcCoffeeLeg) {
+        pcCoffeeLeg.classList.toggle('hidden', !isCoffee);
+        pcCoffeeLeg.classList.toggle('inline-flex', isCoffee);
+      }
+      const pcConvLeg = document.getElementById('pcLegendConvenience');
+      if (pcConvLeg) {
+        pcConvLeg.classList.toggle('hidden', !isConv);
+        pcConvLeg.classList.toggle('inline-flex', isConv);
+      }
+      const pcDaisoLeg = document.getElementById('pcLegendDaiso');
+      if (pcDaisoLeg) {
+        pcDaisoLeg.classList.toggle('hidden', !isDaiso);
+        pcDaisoLeg.classList.toggle('inline-flex', isDaiso);
+      }
+
+      document.getElementById('mobileLegendRestroom')?.classList.toggle('hidden', !isRestroom);
+      const mobCoffeeLeg = document.getElementById('mobileLegendCoffee');
+      if (mobCoffeeLeg) {
+        mobCoffeeLeg.classList.toggle('hidden', !isCoffee);
+        mobCoffeeLeg.classList.toggle('flex', isCoffee);
+      }
+      const mobConvLeg = document.getElementById('mobileLegendConvenience');
+      if (mobConvLeg) {
+        mobConvLeg.classList.toggle('hidden', !isConv);
+        mobConvLeg.classList.toggle('flex', isConv);
+      }
+      const mobDaisoLeg = document.getElementById('mobileLegendDaiso');
+      if (mobDaisoLeg) {
+        mobDaisoLeg.classList.toggle('hidden', !isDaiso);
+        mobDaisoLeg.classList.toggle('flex', isDaiso);
+      }
+
+      document.getElementById('drawerLegendRestroom')?.classList.toggle('hidden', !isRestroom);
+      document.getElementById('drawerLegendCoffee')?.classList.toggle('hidden', !isCoffee);
+      document.getElementById('drawerLegendConvenience')?.classList.toggle('hidden', !isConv);
+      document.getElementById('drawerLegendDaiso')?.classList.toggle('hidden', !isDaiso);
+
+      applyFiltersAndRender();
+      fetchRealtimeNearbyPlaces(currentUserPos.lat, currentUserPos.lng, searchRadius, true);
+    }
 
     function isNonPublicCommercialPseudoKeyword(text) {
       const t = String(text || '');
-      if (/행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|도청|보건소|우체국|도서관|체육관|체육센터|복지관|박물관|미술관|대학교|대학원|캠퍼스|학생회관|학술정보관|중앙도서관|기차역|지하철역|버스터미널/.test(t)) {
-        return false;
-      }
       if (/와플대학|커피대학|치킨대학/.test(t)) return true;
       if (/이마트\s*24|이마트\s*에브리데이|gs\s*25|cu\b|세븐일레븐|미니스톱|편의점/i.test(t)) return true;
       if (/(자재|건축자재|공구|타일|조명|가구|철물|인테리어|도배|장판|문구|완구|옷|패션|가전|폰|휴대폰)백화점/.test(t)) return true;
@@ -678,6 +839,15 @@
     }
 
     function getFacilityTypeInfo(item) {
+      if (item.isDaiso || appMode === 'daiso') {
+        return { type: 'daiso', label: '다이소', badgeBg: '#e11d48', textClass: 'text-rose-800 bg-rose-50' };
+      }
+      if (item.isConvenience || appMode === 'convenience') {
+        return { type: 'convenience', label: '편의점', badgeBg: '#0d9488', textClass: 'text-teal-800 bg-teal-50' };
+      }
+      if (item.isCoffee || appMode === 'coffee') {
+        return { type: 'coffee', label: '커피숍', badgeBg: '#78350f', textClass: 'text-amber-900 bg-amber-100' };
+      }
       const text = `${item.name || ''} ${item.category || ''}`;
       if (/대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text) && !/와플대학|커피대학/.test(text)) {
         return { type: 'gov', label: '대학교', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
@@ -695,6 +865,21 @@
     }
 
     function getFacilityOpenStatus(item) {
+      if (item.isDaiso || appMode === 'daiso') {
+        const now = new Date();
+        const hour = now.getHours() + now.getMinutes() / 60;
+        const isOpen = hour >= 10 && hour < 22;
+        return isOpen ? { isClosed: false, label: '영업중' } : { isClosed: true, label: '영업종료' };
+      }
+      if (item.isConvenience || appMode === 'convenience') {
+        return { isClosed: false, label: '24시 영업' };
+      }
+      if (item.isCoffee || appMode === 'coffee') {
+        const now = new Date();
+        const hour = now.getHours() + now.getMinutes() / 60;
+        const isOpen = hour >= 7.5 && hour < 22.5;
+        return isOpen ? { isClosed: false, label: '영업중' } : { isClosed: true, label: '영업종료' };
+      }
       const text = `${item.name || ''} ${item.category || ''} ${item.hours || ''}`;
       if (item.open24 || /24시간|상시|연중무휴|응급실/.test(text)) {
         return { isClosed: false, label: '24시 개방' };
@@ -949,6 +1134,18 @@
     }
 
     async function fetchRealtimeNearbyPlaces(lat, lng, radius, showStatusToast = false) {
+      if (appMode === 'coffee') {
+        await fetchRealtimeNearbyCoffeeShops(lat, lng, radius, showStatusToast);
+        return;
+      }
+      if (appMode === 'convenience') {
+        await fetchRealtimeNearbyConvenienceStores(lat, lng, radius, showStatusToast);
+        return;
+      }
+      if (appMode === 'daiso') {
+        await fetchRealtimeNearbyDaisoStores(lat, lng, radius, showStatusToast);
+        return;
+      }
       if (showStatusToast) {
         showToast('주변 공중·공원·관공서·개방화장실을 실시간 탐색 중...');
       }
@@ -1107,22 +1304,447 @@
       }
     }
 
-    async function startWalkingNavigation(target) {
+    async function fetchRealtimeNearbyCoffeeShops(lat, lng, radius, showStatusToast = false) {
+      if (showStatusToast) {
+        showToast('프랜차이즈·개인 커피숍을 실시간 탐색 중...');
+      }
+      const fetched = [];
+      try {
+        if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+          const ps = new kakao.maps.services.Places();
+          const opt = {
+            location: new kakao.maps.LatLng(lat, lng),
+            radius: Math.min(20000, Math.max(500, radius)),
+            sort: kakao.maps.services.SortBy.DISTANCE
+          };
+
+          const parseKakaoCoffeeItem = (item) => {
+            const rawName = String(item.place_name || '').trim();
+            const address = String(item.road_address_name || item.address_name || '').trim();
+            const catName = String(item.category_name || '').trim();
+            if (!rawName) return null;
+            if (/보드게임|만화카페|방탈출|애견카페|고양이카페|키즈카페|PC방|스터디카페/.test(`${rawName} ${catName}`)) return null;
+            const isFranchise = /(스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야|메가|컴포즈|빽다방|더벤티|매머드|할리스|공차|달콤)/i.test(rawName);
+            const shortCat = catName.split('>').pop()?.trim() || (isFranchise ? '프랜차이즈' : '개인 커피숍');
+            return {
+              id: `kakao_cafe_${item.id}`,
+              name: rawName,
+              category: isFranchise ? `커피숍 · ${shortCat}` : `개인 커피숍 · ${shortCat}`,
+              address,
+              lat: parseFloat(item.y),
+              lng: parseFloat(item.x),
+              open24: false,
+              disabled: isFranchise,
+              diaper: false,
+              bell: false,
+              hours: '09:00 ~ 22:00 (매장별 상이)',
+              phone: item.phone || '전화번호 미등록',
+              isCoffee: true
+            };
+          };
+
+          const searchCoffeeCat = () =>
+            new Promise((resolve) => {
+              const collected = [];
+              ps.categorySearch(
+                'CE7',
+                (data, status, pagination) => {
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      const parsed = parseKakaoCoffeeItem(item);
+                      if (parsed) collected.push(parsed);
+                    });
+                    if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                      pagination.nextPage();
+                      return;
+                    }
+                  }
+                  resolve(collected);
+                },
+                opt
+              );
+            });
+
+          const searchCoffeeKw = (kw) =>
+            new Promise((resolve) => {
+              const collected = [];
+              ps.keywordSearch(
+                kw,
+                (data, status, pagination) => {
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      if (item.category_group_code && item.category_group_code !== 'CE7') return;
+                      const parsed = parseKakaoCoffeeItem(item);
+                      if (parsed) collected.push(parsed);
+                    });
+                    if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                      pagination.nextPage();
+                      return;
+                    }
+                  }
+                  resolve(collected);
+                },
+                opt
+              );
+            });
+
+          const [catCafes, kwCafes1, kwCafes2, kwCafes3] = await Promise.all([
+            searchCoffeeCat(),
+            searchCoffeeKw('커피숍'),
+            searchCoffeeKw('개인카페'),
+            searchCoffeeKw('로스터리')
+          ]);
+          fetched.push(...catCafes, ...kwCafes1, ...kwCafes2, ...kwCafes3);
+        }
+      } catch (e) {}
+
+      try {
+        const r = Math.min(15000, Math.max(800, radius));
+        const cafeQuery = `[out:json][timeout:14];(
+          node["amenity"="cafe"](around:${r},${lat},${lng});
+          way["amenity"="cafe"](around:${r},${lat},${lng});
+          node["shop"="coffee"](around:${r},${lat},${lng});
+          way["shop"="coffee"](around:${r},${lat},${lng});
+          node["cuisine"~"coffee_shop|cafe"](around:${r},${lat},${lng});
+        );out center 400;`;
+        const elements = await requestOverpassWithFallback(cafeQuery);
+        elements.forEach((el) => {
+          const pLat = el.lat ?? el.center?.lat;
+          const pLng = el.lon ?? el.center?.lon;
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) return;
+          const tags = el.tags || {};
+          const rawName = String(tags.name || tags['name:ko'] || '').trim();
+          if (!rawName) return;
+          if (/보드게임|만화|방탈출|애견|고양이|키즈|스터디카페/.test(rawName)) return;
+          const addr = [tags['addr:city'], tags['addr:district'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+          const isFranchise = /(스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야|메가|컴포즈|빽다방|더벤티|매머드)/i.test(rawName);
+          fetched.push({
+            id: `osm_cafe_${el.type}_${el.id}`,
+            name: rawName,
+            category: isFranchise ? '커피숍 · 프랜차이즈' : '개인 커피숍 · 로컬카페',
+            address: addr || currentUserPos.label || '지도 위치 기준',
+            lat: pLat,
+            lng: pLng,
+            open24: tags.opening_hours === '24/7',
+            disabled: tags.wheelchair === 'yes',
+            diaper: false,
+            bell: false,
+            hours: tags.opening_hours || '09:00 ~ 22:00 (매장별 상이)',
+            phone: tags.phone || '전화번호 미등록',
+            isCoffee: true
+          });
+        });
+      } catch (e) {}
+
+      if (fetched.length > 0) {
+        mergeUniqueCoffeeShops(fetched);
+        applyFiltersAndRender();
+      }
+    }
+
+    function mergeUniqueCoffeeShops(newList) {
+      const map = new Map();
+      allCoffeeShops.forEach((item) => map.set(item.id, item));
+      newList.forEach((item) => {
+        if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+        const dup = Array.from(map.values()).find(
+          (ex) => ex.name === item.name && calcDistanceMeters(ex.lat, ex.lng, item.lat, item.lng) < 35
+        );
+        if (!dup) map.set(item.id, item);
+      });
+      allCoffeeShops = Array.from(map.values());
+    }
+
+    async function fetchRealtimeNearbyConvenienceStores(lat, lng, radius, showStatusToast = false) {
+      if (showStatusToast) {
+        showToast('주변 GS25 · CU · 세븐일레븐 · 이마트24 편의점을 탐색 중...');
+      }
+      const fetched = [];
+      try {
+        if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+          const ps = new kakao.maps.services.Places();
+          const opt = {
+            location: new kakao.maps.LatLng(lat, lng),
+            radius: Math.min(20000, Math.max(500, radius)),
+            sort: kakao.maps.services.SortBy.DISTANCE
+          };
+
+          const parseConvItem = (item) => {
+            const rawName = String(item.place_name || '').trim();
+            const address = String(item.road_address_name || item.address_name || '').trim();
+            const catName = String(item.category_name || '').trim();
+            if (!rawName) return null;
+            let brand = '편의점';
+            if (/gs\s*25/i.test(rawName)) brand = 'GS25';
+            else if (/cu\b/i.test(rawName)) brand = 'CU';
+            else if (/세븐일레븐/i.test(rawName)) brand = '세븐일레븐';
+            else if (/이마트\s*24/i.test(rawName)) brand = '이마트24';
+            else if (/미니스톱/i.test(rawName)) brand = '미니스톱';
+            else if (/씨스페이스/i.test(rawName)) brand = '씨스페이스';
+
+            return {
+              id: `kakao_conv_${item.id}`,
+              name: rawName,
+              category: `편의점 · ${brand}`,
+              address,
+              lat: parseFloat(item.y),
+              lng: parseFloat(item.x),
+              open24: true,
+              disabled: false,
+              diaper: false,
+              bell: false,
+              hours: '24시간 연중무휴 (매장별 상이)',
+              phone: item.phone || '전화번호 미등록',
+              isConvenience: true
+            };
+          };
+
+          const searchConvCat = () =>
+            new Promise((resolve) => {
+              const collected = [];
+              ps.categorySearch(
+                'CS2',
+                (data, status, pagination) => {
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      const parsed = parseConvItem(item);
+                      if (parsed) collected.push(parsed);
+                    });
+                    if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                      pagination.nextPage();
+                      return;
+                    }
+                  }
+                  resolve(collected);
+                },
+                opt
+              );
+            });
+
+          const searchConvKw = (kw) =>
+            new Promise((resolve) => {
+              const collected = [];
+              ps.keywordSearch(
+                kw,
+                (data, status, pagination) => {
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      if (item.category_group_code && item.category_group_code !== 'CS2') return;
+                      const parsed = parseConvItem(item);
+                      if (parsed) collected.push(parsed);
+                    });
+                    if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                      pagination.nextPage();
+                      return;
+                    }
+                  }
+                  resolve(collected);
+                },
+                opt
+              );
+            });
+
+          const [catStores, kwStores] = await Promise.all([
+            searchConvCat(),
+            searchConvKw('편의점')
+          ]);
+          fetched.push(...catStores, ...kwStores);
+        }
+      } catch (e) {}
+
+      try {
+        const r = Math.min(15000, Math.max(800, radius));
+        const convQuery = `[out:json][timeout:14];(
+          node["shop"="convenience"](around:${r},${lat},${lng});
+          way["shop"="convenience"](around:${r},${lat},${lng});
+        );out center 400;`;
+        const elements = await requestOverpassWithFallback(convQuery);
+        elements.forEach((el) => {
+          const pLat = el.lat ?? el.center?.lat;
+          const pLng = el.lon ?? el.center?.lon;
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) return;
+          const tags = el.tags || {};
+          const rawName = String(tags.name || tags['name:ko'] || tags.brand || '주변 편의점').trim();
+          const addr = [tags['addr:city'], tags['addr:district'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+          let brand = '편의점';
+          if (/gs\s*25/i.test(rawName)) brand = 'GS25';
+          else if (/cu\b/i.test(rawName)) brand = 'CU';
+          else if (/세븐일레븐|7-eleven/i.test(rawName)) brand = '세븐일레븐';
+          else if (/이마트\s*24|emart24/i.test(rawName)) brand = '이마트24';
+
+          fetched.push({
+            id: `osm_conv_${el.type}_${el.id}`,
+            name: rawName,
+            category: `편의점 · ${brand}`,
+            address: addr || currentUserPos.label || '지도 위치 기준',
+            lat: pLat,
+            lng: pLng,
+            open24: true,
+            disabled: false,
+            diaper: false,
+            bell: false,
+            hours: tags.opening_hours || '24시간 연중무휴',
+            phone: tags.phone || '전화번호 미등록',
+            isConvenience: true
+          });
+        });
+      } catch (e) {}
+
+      if (fetched.length > 0) {
+        mergeUniqueConvenienceStores(fetched);
+        applyFiltersAndRender();
+      }
+    }
+
+    function mergeUniqueConvenienceStores(newList) {
+      const map = new Map();
+      allConvenienceStores.forEach((item) => map.set(item.id, item));
+      newList.forEach((item) => {
+        if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+        const dup = Array.from(map.values()).find(
+          (ex) => ex.name === item.name && calcDistanceMeters(ex.lat, ex.lng, item.lat, item.lng) < 35
+        );
+        if (!dup) map.set(item.id, item);
+      });
+      allConvenienceStores = Array.from(map.values());
+    }
+
+    async function fetchRealtimeNearbyDaisoStores(lat, lng, radius, showStatusToast = false) {
+      if (showStatusToast) {
+        showToast('주변 다이소 매장을 실시간 탐색 중...');
+      }
+      const fetched = [];
+      try {
+        if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+          const ps = new kakao.maps.services.Places();
+          const opt = {
+            location: new kakao.maps.LatLng(lat, lng),
+            radius: Math.min(20000, Math.max(500, radius)),
+            sort: kakao.maps.services.SortBy.DISTANCE
+          };
+
+          const searchDaisoKw = (kw) =>
+            new Promise((resolve) => {
+              const collected = [];
+              ps.keywordSearch(
+                kw,
+                (data, status, pagination) => {
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      const rawName = String(item.place_name || '').trim();
+                      const address = String(item.road_address_name || item.address_name || '').trim();
+                      const catName = String(item.category_name || '').trim();
+                      if (!rawName || !/다이소|daiso/i.test(`${rawName} ${catName}`)) return;
+                      if (/물류센터|물류창고|사무실|본사/.test(rawName)) return;
+
+                      collected.push({
+                        id: `kakao_daiso_${item.id}`,
+                        name: rawName,
+                        category: '다이소 · 생활용품점',
+                        address,
+                        lat: parseFloat(item.y),
+                        lng: parseFloat(item.x),
+                        open24: false,
+                        disabled: true,
+                        diaper: false,
+                        bell: false,
+                        hours: '10:00 ~ 22:00 (매장별 상이)',
+                        phone: item.phone || '1522-4400',
+                        isDaiso: true
+                      });
+                    });
+                    if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                      pagination.nextPage();
+                      return;
+                    }
+                  }
+                  resolve(collected);
+                },
+                opt
+              );
+            });
+
+          const [kw1, kw2] = await Promise.all([
+            searchDaisoKw('다이소'),
+            searchDaisoKw('아성다이소')
+          ]);
+          fetched.push(...kw1, ...kw2);
+        }
+      } catch (e) {}
+
+      try {
+        const r = Math.min(15000, Math.max(800, radius));
+        const daisoQuery = `[out:json][timeout:14];(
+          node["name"~"다이소|Daiso",i](around:${r},${lat},${lng});
+          way["name"~"다이소|Daiso",i](around:${r},${lat},${lng});
+          node["brand"~"다이소|Daiso",i](around:${r},${lat},${lng});
+          way["brand"~"다이소|Daiso",i](around:${r},${lat},${lng});
+        );out center 300;`;
+        const elements = await requestOverpassWithFallback(daisoQuery);
+        elements.forEach((el) => {
+          const pLat = el.lat ?? el.center?.lat;
+          const pLng = el.lon ?? el.center?.lon;
+          if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) return;
+          const tags = el.tags || {};
+          const rawName = String(tags.name || tags['name:ko'] || '다이소').trim();
+          if (/물류|창고/.test(rawName)) return;
+          const addr = [tags['addr:city'], tags['addr:district'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
+
+          fetched.push({
+            id: `osm_daiso_${el.type}_${el.id}`,
+            name: rawName,
+            category: '다이소 · 생활용품점',
+            address: addr || currentUserPos.label || '지도 위치 기준',
+            lat: pLat,
+            lng: pLng,
+            open24: false,
+            disabled: tags.wheelchair === 'yes',
+            diaper: false,
+            bell: false,
+            hours: tags.opening_hours || '10:00 ~ 22:00',
+            phone: tags.phone || '1522-4400',
+            isDaiso: true
+          });
+        });
+      } catch (e) {}
+
+      if (fetched.length > 0) {
+        mergeUniqueDaisoStores(fetched);
+        applyFiltersAndRender();
+      }
+    }
+
+    function mergeUniqueDaisoStores(newList) {
+      const map = new Map();
+      allDaisoStores.forEach((item) => map.set(item.id, item));
+      newList.forEach((item) => {
+        if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+        const dup = Array.from(map.values()).find(
+          (ex) => ex.name === item.name && calcDistanceMeters(ex.lat, ex.lng, item.lat, item.lng) < 40
+        );
+        if (!dup) map.set(item.id, item);
+      });
+      allDaisoStores = Array.from(map.values());
+    }
+
+    function startWalkingNavigation(target) {
       if (!target) return;
       activeNavTarget = target;
-      isCenterLockOnUser = true;
       navRouteCoords = [];
-      navRouteTargetId = target.id;
-      clearWalkingNavPolylines();
+      navRouteTargetId = null;
 
-      document.getElementById('walkingNavBanner')?.classList.remove('hidden');
-      document.getElementById('navTargetName').textContent = target.name;
-      document.getElementById('navRemainDist').textContent = '보행자 도로 경로 탐색 중...';
+      const banner = document.getElementById('walkingNavBanner');
+      if (banner) {
+        banner.classList.remove('hidden');
+        document.getElementById('navTargetName').textContent = target.name;
+        const dist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng);
+        document.getElementById('navRemainDist').textContent = `남은 거리: ${formatDistanceText(dist)} (보행 경로 탐색 중...)`;
+      }
 
-      panMapTo(currentUserPos.lat, currentUserPos.lng, 17);
-      await fetchWalkingRouteCoords(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng, target.id);
+      speakIfEnabled(`${target.name}까지 도보 길안내를 시작합니다.`);
       updateWalkingNavProgress(true);
-      speakIfEnabled(`${target.name}까지 도보 안내를 시작합니다.`);
+      fetchWalkingRouteCoords(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng, target.id)
+        .then(() => updateWalkingNavProgress(true));
     }
 
     function updateWalkingNavProgress(forceRebuild = false) {
@@ -1533,15 +2155,26 @@
         const typeInfo = getFacilityTypeInfo(item);
         const openStatus = getFacilityOpenStatus(item);
         const bgColor = openStatus.isClosed ? '#64748b' : typeInfo.badgeBg;
-        const iconEmoji = openStatus.isClosed
-          ? '🔒'
-          : typeInfo.type === 'park'
-          ? '🌳'
-          : typeInfo.type === 'gov'
-          ? '🏛️'
-          : typeInfo.type === 'private'
-          ? '🏢'
-          : '🚻';
+        const iconEmoji =
+          typeInfo.type === 'daiso'
+            ? openStatus.isClosed
+              ? '🔒'
+              : '🛍️'
+            : typeInfo.type === 'convenience'
+            ? '🏪'
+            : typeInfo.type === 'coffee'
+            ? openStatus.isClosed
+              ? '🔒'
+              : '☕'
+            : openStatus.isClosed
+            ? '🔒'
+            : typeInfo.type === 'park'
+            ? '🌳'
+            : typeInfo.type === 'gov'
+            ? '🏛️'
+            : typeInfo.type === 'private'
+            ? '🏢'
+            : '🚻';
         const distLabel = formatShortDistanceLabel(item.distance);
         const isSelected = selectedRestroom && selectedRestroom.id === item.id;
         const borderStyle = isSelected ? '2.5px solid #facc15' : '2px solid #ffffff';
@@ -1585,6 +2218,37 @@
     }
 
     function applyFiltersAndRender() {
+      if (appMode === 'coffee' || appMode === 'convenience' || appMode === 'daiso') {
+        const sourceList =
+          appMode === 'coffee'
+            ? allCoffeeShops
+            : appMode === 'convenience'
+            ? allConvenienceStores
+            : allDaisoStores;
+        const enrichedList = sourceList
+          .map((item) => ({
+            ...item,
+            distance: calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng)
+          }))
+          .filter((item) => item.distance <= searchRadius)
+          .sort((a, b) => a.distance - b.distance);
+
+        filteredRestrooms = enrichedList;
+        if (!selectedRestroom || !filteredRestrooms.some((r) => r.id === selectedRestroom.id)) {
+          selectedRestroom = filteredRestrooms[0] || null;
+        } else {
+          selectedRestroom = filteredRestrooms.find((r) => r.id === selectedRestroom.id) || filteredRestrooms[0] || null;
+        }
+
+        document.getElementById('pcListCount').textContent = String(filteredRestrooms.length);
+        document.getElementById('mobileListCount').textContent = String(filteredRestrooms.length);
+
+        renderMapMarkers();
+        renderSideLists();
+        updateSpotlightCard();
+        return;
+      }
+
       const enriched = allRestrooms
         .filter((item) => {
           if (!includeEmergencyBuildings && item.isPrivate) return false;
@@ -1686,7 +2350,15 @@
     }
 
     function selectRestroomById(id, openModal = false) {
-      const found = filteredRestrooms.find((r) => r.id === id) || allRestrooms.find((r) => r.id === id);
+      const sourcePool =
+        appMode === 'coffee'
+          ? allCoffeeShops
+          : appMode === 'convenience'
+          ? allConvenienceStores
+          : appMode === 'daiso'
+          ? allDaisoStores
+          : allRestrooms;
+      const found = filteredRestrooms.find((r) => r.id === id) || sourcePool.find((r) => r.id === id);
       if (!found) return;
       selectedRestroom = found;
       renderMapMarkers();
