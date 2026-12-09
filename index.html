@@ -405,6 +405,64 @@
 
       <div id="detailFacilities" class="flex flex-wrap gap-1.5 mt-3"></div>
 
+      <!-- 다녀온 후 별점 평가 & 다른 사람들 평균 평점 섹션 (화장실: 청결 / 커피숍: 맛·분위기) -->
+      <div id="detailReviewSection" class="mt-3 bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs font-black text-slate-900">⭐ 이용자 평균 평점</span>
+            <span id="detailAvgRatingBadge" class="text-xs font-black text-amber-600 bg-white border border-amber-200 px-2 py-0.5 rounded-lg">★ 0.0 (0명)</span>
+          </div>
+          <span id="detailRatingSubAvg" class="text-[11px] font-bold text-slate-600">첫 평가를 남겨주세요!</span>
+        </div>
+
+        <!-- 화장실 전용: 청결도 별 5개 -->
+        <div id="reviewFormRestroom" class="bg-white rounded-xl p-2.5 border border-slate-200/80 space-y-1.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-800">✨ 화장실 청결도</span>
+            <div id="starsCleanliness" class="flex items-center gap-1 text-lg">
+              <button type="button" onclick="setReviewStar('clean', 1)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('clean', 2)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('clean', 3)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('clean', 4)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('clean', 5)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 커피숍 전용: 맛 + 분위기 별 5개 -->
+        <div id="reviewFormCoffee" class="hidden bg-white rounded-xl p-2.5 border border-slate-200/80 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-800">☕ 커피 · 음료 맛</span>
+            <div id="starsTaste" class="flex items-center gap-1 text-lg">
+              <button type="button" onclick="setReviewStar('taste', 1)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('taste', 2)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('taste', 3)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('taste', 4)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('taste', 5)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+            </div>
+          </div>
+          <div class="flex items-center justify-between border-t border-slate-100 pt-1.5">
+            <span class="text-xs font-black text-slate-800">🪴 매장 분위기</span>
+            <div id="starsMood" class="flex items-center gap-1 text-lg">
+              <button type="button" onclick="setReviewStar('mood', 1)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('mood', 2)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('mood', 3)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('mood', 4)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('mood', 5)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex gap-1.5">
+          <input id="reviewCommentInput" type="text" maxlength="60" placeholder="다녀온 한줄 소감 (선택)" class="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500" />
+          <button type="button" onclick="submitPlaceReview()" class="bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95">
+            평점 등록
+          </button>
+        </div>
+
+        <div id="recentReviewsList" class="space-y-1 max-h-24 overflow-y-auto text-[11px] text-slate-600"></div>
+      </div>
+
       <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
         <p class="font-bold text-amber-800">⚠️ 민간·상업시설 이용 안내 및 면책 고지</p>
         <p>백화점·대형마트·대형병원·대형 커피숍 등 민간시설은 법적 의무 개방 화장실이 아니며, 운영 시간에 따라 문이 닫힐 수 있습니다.</p>
@@ -724,6 +782,161 @@
     let navPolyline = null;
     let navArrowOverlays = [];
     let lastRenderedRouteSignature = '';
+
+    // 이용자 평점 저장소 & 현재 입력 중인 별점 상태
+    const REVIEWS_STORAGE_KEY = 'geupddong_place_reviews_v1';
+    let placeReviewsMap = loadPlaceReviewsFromStorage();
+    let draftRatingState = { clean: 5, taste: 5, mood: 5 };
+
+    function loadPlaceReviewsFromStorage() {
+      try {
+        const raw = localStorage.getItem(REVIEWS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : {};
+        return parsed && typeof parsed === 'object' ? parsed : {};
+      } catch (e) {
+        return {};
+      }
+    }
+
+    function savePlaceReviewsToStorage() {
+      try {
+        localStorage.setItem(REVIEWS_STORAGE_KEY, JSON.stringify(placeReviewsMap));
+      } catch (e) {}
+    }
+
+    function getPlaceReviewSummary(item) {
+      if (!item) return null;
+      const key = `${item.name}_${Math.round(item.lat * 10000)}_${Math.round(item.lng * 10000)}`;
+      const list = placeReviewsMap[item.id] || placeReviewsMap[key] || [];
+      if (!Array.isArray(list) || list.length === 0) return null;
+
+      const count = list.length;
+      if (item.isCoffee || item.category?.includes('커피숍')) {
+        const avgTaste = list.reduce((s, r) => s + (Number(r.taste) || 5), 0) / count;
+        const avgMood = list.reduce((s, r) => s + (Number(r.mood) || 5), 0) / count;
+        const avgTotal = (avgTaste + avgMood) / 2;
+        return {
+          count,
+          avgTotal: avgTotal.toFixed(1),
+          avgTaste: avgTaste.toFixed(1),
+          avgMood: avgMood.toFixed(1),
+          isCoffee: true,
+          reviews: list
+        };
+      } else {
+        const avgClean = list.reduce((s, r) => s + (Number(r.clean) || 5), 0) / count;
+        return {
+          count,
+          avgTotal: avgClean.toFixed(1),
+          avgClean: avgClean.toFixed(1),
+          isCoffee: false,
+          reviews: list
+        };
+      }
+    }
+
+    function setReviewStar(field, score) {
+      draftRatingState[field] = score;
+      renderDraftStarButtons();
+    }
+
+    function renderDraftStarButtons() {
+      const configs = [
+        { id: 'starsCleanliness', val: draftRatingState.clean },
+        { id: 'starsTaste', val: draftRatingState.taste },
+        { id: 'starsMood', val: draftRatingState.mood }
+      ];
+      configs.forEach(({ id, val }) => {
+        const wrap = document.getElementById(id);
+        if (!wrap) return;
+        wrap.querySelectorAll('.star-btn').forEach((btn, idx) => {
+          btn.className = idx < val
+            ? 'star-btn text-amber-400 drop-shadow-2xs hover:scale-110 transition'
+            : 'star-btn text-slate-300 hover:scale-110 transition';
+        });
+      });
+    }
+
+    function renderDetailReviewSection(item) {
+      const section = document.getElementById('detailReviewSection');
+      if (!section || !item) return;
+
+      const isCoffee = Boolean(item.isCoffee || appMode === 'coffee');
+      const isRestroom = !isCoffee && !item.isConvenience && !item.isDaiso && appMode === 'restroom';
+
+      if (!isCoffee && !isRestroom) {
+        section.classList.add('hidden');
+        return;
+      }
+      section.classList.remove('hidden');
+
+      document.getElementById('reviewFormRestroom')?.classList.toggle('hidden', !isRestroom);
+      document.getElementById('reviewFormCoffee')?.classList.toggle('hidden', !isCoffee);
+
+      draftRatingState = { clean: 5, taste: 5, mood: 5 };
+      renderDraftStarButtons();
+      const commentInput = document.getElementById('reviewCommentInput');
+      if (commentInput) commentInput.value = '';
+
+      const summary = getPlaceReviewSummary(item);
+      const avgBadge = document.getElementById('detailAvgRatingBadge');
+      const subAvg = document.getElementById('detailRatingSubAvg');
+      const listEl = document.getElementById('recentReviewsList');
+
+      if (!summary) {
+        if (avgBadge) avgBadge.textContent = '★ 신규 (0명)';
+        if (subAvg) subAvg.textContent = isCoffee ? '맛 · 분위기 첫 별점을 남겨주세요' : '청결도 첫 별점을 남겨주세요';
+        if (listEl) listEl.innerHTML = '';
+        return;
+      }
+
+      if (avgBadge) avgBadge.textContent = `★ ${summary.avgTotal} (${summary.count}명)`;
+      if (subAvg) {
+        subAvg.textContent = summary.isCoffee
+          ? `맛 ★${summary.avgTaste} · 분위기 ★${summary.avgMood}`
+          : `청결도 평균 ★${summary.avgClean}`;
+      }
+      if (listEl) {
+        listEl.innerHTML = summary.reviews
+          .slice()
+          .reverse()
+          .slice(0, 5)
+          .map((r) => {
+            const scoreTxt = summary.isCoffee
+              ? `맛 ★${r.taste} · 분위기 ★${r.mood}`
+              : `청결 ★${r.clean}`;
+            const commentTxt = r.comment ? ` - "${r.comment}"` : '';
+            return `<div class="bg-white/90 px-2.5 py-1.5 rounded-lg border border-amber-100 flex items-center justify-between gap-2">
+              <span class="truncate"><b class="text-amber-700">${scoreTxt}</b>${commentTxt}</span>
+              <span class="text-[10px] text-slate-400 shrink-0">${r.date || '방금 전'}</span>
+            </div>`;
+          })
+          .join('');
+      }
+    }
+
+    function submitPlaceReview() {
+      if (!selectedRestroom) return;
+      const isCoffee = Boolean(selectedRestroom.isCoffee || appMode === 'coffee');
+      const comment = (document.getElementById('reviewCommentInput')?.value || '').trim();
+      const today = new Date();
+      const dateStr = `${today.getMonth() + 1}/${today.getDate()}`;
+
+      const entry = isCoffee
+        ? { taste: draftRatingState.taste, mood: draftRatingState.mood, comment, date: dateStr }
+        : { clean: draftRatingState.clean, comment, date: dateStr };
+
+      const key = `${selectedRestroom.name}_${Math.round(selectedRestroom.lat * 10000)}_${Math.round(selectedRestroom.lng * 10000)}`;
+      if (!Array.isArray(placeReviewsMap[selectedRestroom.id])) placeReviewsMap[selectedRestroom.id] = [];
+      placeReviewsMap[selectedRestroom.id].push(entry);
+      placeReviewsMap[key] = placeReviewsMap[selectedRestroom.id];
+
+      savePlaceReviewsToStorage();
+      renderDetailReviewSection(selectedRestroom);
+      renderSideLists();
+      updateSpotlightCard();
+      showToast('⭐ 소중한 평점이 등록되어 평균 점수에 반영되었습니다!');
+    }
 
     function switchAppMode(mode) {
       if (mode !== 'restroom' && mode !== 'coffee' && mode !== 'convenience' && mode !== 'daiso') return;
@@ -2485,12 +2698,17 @@
                 const openStatus = getFacilityOpenStatus(item);
                 const badgeStyle = openStatus.isClosed ? 'bg-slate-200 text-slate-600' : typeInfo.textClass;
                 const isSelected = selectedRestroom && selectedRestroom.id === item.id;
+                const reviewSum = getPlaceReviewSummary(item);
+                const ratingHtml = reviewSum
+                  ? `<span class="text-[10px] font-black text-amber-600 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded shrink-0">★ ${reviewSum.avgTotal} (${reviewSum.count})</span>`
+                  : '';
                 return `
                   <div onclick="selectRestroomById('${item.id}', true); toggleMobileListDrawer(false);" class="p-3.5 hover:bg-slate-50 cursor-pointer transition ${isSelected ? 'bg-blue-50/60' : ''}">
                     <div class="flex items-center justify-between gap-2">
                       <div class="flex items-center gap-1.5 min-w-0">
                         <span class="text-[10px] font-black px-2 py-0.5 rounded-md shrink-0 ${badgeStyle}">${openStatus.isClosed ? '🔒 문닫음' : typeInfo.label}</span>
                         <h4 class="text-xs font-black text-slate-900 truncate">${item.name}</h4>
+                        ${ratingHtml}
                       </div>
                       <span class="text-xs font-black text-blue-600 shrink-0">${formatDistanceText(item.distance)}</span>
                     </div>
@@ -2522,10 +2740,12 @@
 
       const typeInfo = getFacilityTypeInfo(selectedRestroom);
       const openStatus = getFacilityOpenStatus(selectedRestroom);
+      const reviewSum = getPlaceReviewSummary(selectedRestroom);
 
       if (distBadge) distBadge.textContent = formatDistanceText(selectedRestroom.distance);
       if (catBadge) {
-        catBadge.textContent = `${typeInfo.label} · ${selectedRestroom.category || '개방화장실'}`;
+        const ratingSuffix = reviewSum ? ` · ★${reviewSum.avgTotal}(${reviewSum.count})` : '';
+        catBadge.textContent = `${typeInfo.label} · ${selectedRestroom.category || '개방화장실'}${ratingSuffix}`;
         catBadge.className = `text-[10px] font-black px-1.5 py-0.5 rounded ${openStatus.isClosed ? 'bg-slate-200 text-slate-600' : typeInfo.textClass}`;
       }
       if (closedBadge) {
@@ -2586,6 +2806,7 @@
       if (extLink) {
         extLink.href = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       }
+      renderDetailReviewSection(selectedRestroom);
       document.getElementById('detailModal')?.classList.remove('hidden');
     }
 
@@ -3099,4 +3320,4 @@
     };
   </script>
 </body>
-  </html>
+          </html>
