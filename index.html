@@ -87,6 +87,14 @@
     .sos-pulse {
       animation: sosPulse 2s infinite;
     }
+    @keyframes routePinPulse {
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(1.65); opacity: 0; }
+      100% { transform: scale(1.65); opacity: 0; }
+    }
+    .route-pin-ring {
+      animation: routePinPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+    }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
@@ -939,36 +947,97 @@
       const addrEl = document.getElementById('spotAddress');
       const distEl = document.getElementById('spotDistanceBadge');
       const catEl = document.getElementById('spotCategoryBadge');
+      const closedEl = document.getElementById('spotClosedBadge');
       if (!selectedRestroom) {
         if (nameEl) nameEl.textContent = '반경 내 검색 결과가 없습니다';
         if (addrEl) addrEl.textContent = '상단 반경(3km/5km/15km)을 넓혀보세요';
         if (distEl) distEl.textContent = '-';
+        if (closedEl) closedEl.classList.add('hidden');
         return;
       }
       if (nameEl) nameEl.textContent = selectedRestroom.name;
       if (addrEl) addrEl.textContent = selectedRestroom.address || '주소 정보 확인';
       if (distEl) distEl.textContent = formatDistanceText(selectedRestroom.distance);
-      if (catEl) catEl.textContent = selectedRestroom.category || '개방시설';
+      if (catEl) {
+        if (appMode === 'restroom') {
+          const st = getMarkerVisualStyle(selectedRestroom);
+          catEl.textContent = st.label;
+        } else {
+          catEl.textContent = selectedRestroom.category || '개방시설';
+        }
+      }
+      if (closedEl) {
+        if (appMode === 'restroom' && isRestroomCurrentlyClosed(selectedRestroom)) {
+          closedEl.classList.remove('hidden');
+        } else {
+          closedEl.classList.add('hidden');
+        }
+      }
+    }
+
+    function isRestroomCurrentlyClosed(item) {
+      if (!item || appMode !== 'restroom') return false;
+      if (item.open24) return false;
+      const now = new Date();
+      const day = now.getDay(); // 0: 일, 6: 토
+      const hour = now.getHours() + now.getMinutes() / 60;
+      const cat = (item.category || '').toString();
+      const name = (item.name || '').toString();
+      const hoursStr = (item.hours || '').toString();
+
+      // 관공서 · 행정복지센터 · 주민센터 · 구청 · 시청 · 보건소: 평일 09:00 ~ 18:00 운영
+      if (
+        cat.includes('관공서') ||
+        /행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|우체국|법원|세무서|경찰서/.test(name)
+      ) {
+        if (day === 0 || day === 6) return true;
+        return hour < 9 || hour >= 18;
+      }
+
+      // 도서관: 09:00 ~ 21:00 운영
+      if (cat.includes('도서관') || name.includes('도서관')) {
+        return hour < 9 || hour >= 21;
+      }
+
+      // 대형마트 · 민간 상업시설: 심야(23:00 ~ 09:30) 문닫음 판정
+      if (hoursStr.includes('10:00') || /마트|아울렛|쇼핑/.test(name + cat)) {
+        return hour < 10 || hour >= 23;
+      }
+
+      if (item.isPrivate) {
+        return hour < 8 || hour >= 22.5;
+      }
+
+      return false;
     }
 
     function getMarkerVisualStyle(item) {
       if (appMode === 'daiso') {
-        return { bg: '#e11d48', emoji: '🛍️' };
+        return { bg: '#e11d48', emoji: '🛍️', label: '다이소', closed: false };
       }
       if (appMode === 'convenience') {
-        return { bg: '#0f766e', emoji: '🏪' };
+        return { bg: '#0f766e', emoji: '🏪', label: '편의점', closed: false };
       }
       if (appMode === 'coffee') {
-        return { bg: '#78350f', emoji: '☕' };
+        return { bg: '#78350f', emoji: '☕', label: '커피숍', closed: false };
+      }
+      const closed = isRestroomCurrentlyClosed(item);
+      if (closed) {
+        return { bg: '#64748b', emoji: '🔒', label: '문닫음', closed: true };
       }
       const cat = (item.category || '').toString();
+      const name = (item.name || '').toString();
+      if (
+        cat.includes('관공서') ||
+        cat.includes('공공기관') ||
+        /행정복지센터|주민센터|동사무소|구청|시청|보건소|도서관|우체국/.test(name)
+      ) {
+        return { bg: '#2563eb', emoji: '🏛️', label: '관공서', closed: false };
+      }
       if (item.isPrivate || cat.includes('민간')) {
-        return { bg: '#ea580c', emoji: '🏢' };
+        return { bg: '#ea580c', emoji: '🏢', label: '민간', closed: false };
       }
-      if (cat.includes('관공서') || cat.includes('행정') || cat.includes('도서관')) {
-        return { bg: '#2563eb', emoji: '🏛️' };
-      }
-      return { bg: '#16a34a', emoji: '🚻' };
+      return { bg: '#16a34a', emoji: '🚻', label: '공원·공중', closed: false };
     }
 
     function renderListContainers() {
@@ -979,12 +1048,15 @@
         : filteredRestrooms.map((item) => {
             const isSel = selectedRestroom?.id === item.id;
             const st = getMarkerVisualStyle(item);
+            const subBadge = appMode === 'restroom'
+              ? `<span class="text-[10px] font-black px-1.5 py-0.5 rounded ${st.closed ? 'bg-slate-200 text-slate-600' : 'bg-slate-100 text-slate-700'}">${st.label}</span>`
+              : `<span class="text-[10px] font-bold text-slate-500 truncate">${item.category || ''}</span>`;
             return `
-              <div onclick="selectRestroomById('${item.id}', true); toggleMobileListDrawer(false);" class="p-3 hover:bg-blue-50/60 cursor-pointer flex items-center justify-between gap-2 transition ${isSel ? 'bg-blue-50/80' : ''}">
+              <div onclick="selectRestroomById('${item.id}', true); toggleMobileListDrawer(false);" class="p-3 hover:bg-blue-50/60 cursor-pointer flex items-center justify-between gap-2 transition ${isSel ? 'bg-blue-50/80' : ''} ${st.closed ? 'opacity-75' : ''}">
                 <div class="min-w-0 flex-1">
-                  <div class="flex items-center gap-1.5">
+                  <div class="flex items-center gap-1.5 flex-wrap">
                     <span class="text-[10px] font-black text-white px-1.5 py-0.5 rounded" style="background:${st.bg}">${formatDistanceText(item.distance)}</span>
-                    <span class="text-[10px] font-bold text-slate-500 truncate">${item.category || ''}</span>
+                    ${subBadge}
                   </div>
                   <p class="text-xs font-black text-slate-900 truncate mt-1">${item.name}</p>
                   <p class="text-[11px] text-slate-500 truncate">${item.address || ''}</p>
@@ -1004,7 +1076,7 @@
       const borderStyle = isSel ? '3px solid #facc15' : '2px solid #ffffff';
       const scaleStyle = isSel ? 'transform:scale(1.14);z-index:40;' : '';
 
-      // 1) 화장실: 거리(m/km)만 깔끔히 표시 + 시설 유형별 색상 구분
+      // 1) 화장실: 거리(m/km)만 깔끔히 표시 + 공원(초록)·관공서(파랑)·민간(주황)·문닫음(회색) 색상 구분
       if (appMode === 'restroom') {
         const st = getMarkerVisualStyle(item);
         const distLabel = formatDistanceText(item.distance);
@@ -1122,6 +1194,11 @@
       });
       mapMarkers = [];
 
+      // 경로 안내 중일 때는 주위 다른 마커를 모두 지우고 목적지 경로만 깔끔하게 표시
+      if (typeof activeInAppRoute !== 'undefined' && activeInAppRoute) {
+        return;
+      }
+
       const items = filteredRestrooms.slice(0, 250);
       items.forEach((item) => {
         const isSel = selectedRestroom?.id === item.id;
@@ -1144,7 +1221,7 @@
         }
       });
     }
-// ... existing code ... -->
+
     async function fetchRealtimeCategorySpots(type) {
       const lat = currentUserPos.lat;
       const lng = currentUserPos.lng;
@@ -1168,10 +1245,10 @@
         const placeName = (d.place_name || '').trim();
         const catName = (d.category_name || '').trim();
 
-        // 커피숍 검색 시 키즈카페·스터디카페·햄버거집 제외 필터링
+        // 커피숍 검색 시 키즈카페·스터디카페·햄버거집·빵집(제과/베이커리) 제외 필터링
         if (type === 'coffee') {
           const combinedText = `${placeName} ${catName}`;
-          const excludeRegex = /키즈카페|키즈\s*카페|스터디카페|스터디\s*카페|독서실|햄버거|버거킹|맥도날드|롯데리아|맘스터치|노브랜드버거|쉐이크쉑|프랭크버거|버거\b|패스트푸드/i;
+          const excludeRegex = /키즈카페|키즈\s*카페|스터디카페|스터디\s*카페|독서실|햄버거|버거킹|맥도날드|롯데리아|맘스터치|노브랜드버거|쉐이크쉑|프랭크버거|버거\b|패스트푸드|제과|제빵|베이커리|빵집|파리바게뜨|파리바게트|뚜레쥬르|던킨|크리스피크림|성심당|태극당|이성당|노티드|앤티앤스|브레드|단팥빵|소금빵|베이글/i;
           if (excludeRegex.test(combinedText)) return;
         }
 
@@ -1264,11 +1341,61 @@
 
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const ps = new kakao.maps.services.Places();
-        const publicKeywords = ['공중화장실', '개방화장실', '행정복지센터', '주민센터', '공원 화장실', '도서관', '지하철역'];
-        const privateKeywords = includeEmergencyBuildings ? ['대형마트', '종합병원', '백화점', '주유소'] : [];
-        const allKws = [...publicKeywords, ...privateKeywords];
+        const parkPublicKeywords = ['공중화장실', '개방화장실', '화장실', '공원 화장실', '근린공원', '체육공원', '지하철역', '기차역', '버스터미널'];
+        const govKeywords = ['행정복지센터', '주민센터', '구청', '시청', '보건소', '도서관', '우체국'];
+        const privateKeywords = includeEmergencyBuildings
+          ? ['대형마트', '이마트', '롯데마트', '홈플러스', '종합병원', '주유소', '쇼핑몰']
+          : [];
+        const allKws = [...parkPublicKeywords, ...govKeywords, ...privateKeywords];
 
-        const searchRestroomKw = (kw) =>
+        // 중심 + 동·서·남·북 4방위 오프셋 좌표로 분할 탐색하여 주변 화장실 전수 수집
+        const offsetDeg = Math.min(0.025, Math.max(0.006, (searchRadius / 111000) * 0.45));
+        const searchCenters = [
+          { lat, lng },
+          { lat: lat + offsetDeg, lng },
+          { lat: lat - offsetDeg, lng },
+          { lat, lng: lng + offsetDeg },
+          { lat, lng: lng - offsetDeg }
+        ];
+
+        const classifyRestroomDoc = (d, kw, isPriv) => {
+          const pName = (d.place_name || '').trim();
+          const cName = (d.category_name || '').trim();
+          const combined = `${pName} ${cName}`;
+
+          if (
+            /행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|도서관|우체국|공공기관/.test(combined) ||
+            govKeywords.includes(kw)
+          ) {
+            return {
+              category: '관공서 · 공공기관',
+              isPrivate: false,
+              open24: false,
+              hours: '평일 09:00 ~ 18:00 (야간·주말 문닫음)'
+            };
+          }
+
+          if (
+            isPriv ||
+            /마트|아울렛|병원|주유소|쇼핑|상가|터미널/.test(combined)
+          ) {
+            return {
+              category: '민간',
+              isPrivate: true,
+              open24: kw === '주유소' || pName.includes('24시'),
+              hours: kw === '주유소' ? '24시간 또는 운영시간 개방' : '매장 운영시간 내 개방 (10:00~23:00)'
+            };
+          }
+
+          return {
+            category: pName.includes('공원') ? '공원·공중' : '공중·개방',
+            isPrivate: false,
+            open24: /공중화장실|개방화장실|공원/.test(combined),
+            hours: '24시간 상시 개방'
+          };
+        };
+
+        const searchRestroomKwAtCenter = (kw, centerObj) =>
           new Promise((resolve) => {
             const isPriv = privateKeywords.includes(kw);
             const runPage = (pageNum) => {
@@ -1279,24 +1406,21 @@
                     data.forEach((d) => {
                       const id = `kakao_rr_${d.id}`;
                       if (!collected.has(id)) {
-                        let cat = '공중·개방화장실';
-                        if (isPriv) cat = `민간 눈치ZERO · ${kw}`;
-                        else if (kw.includes('행정') || kw.includes('주민') || kw.includes('도서관')) cat = '관공서 · 공공기관';
-                        else if (kw.includes('공원')) cat = '공원 공중화장실';
+                        const info = classifyRestroomDoc(d, kw, isPriv);
                         collected.set(id, {
                           id,
                           name: d.place_name,
-                          category: cat,
+                          category: info.category,
                           address: d.road_address_name || d.address_name || '',
                           lat: parseFloat(d.y),
                           lng: parseFloat(d.x),
-                          open24: kw === '공중화장실' || kw === '공원 화장실' || kw === '주유소',
+                          open24: info.open24,
                           disabled: true,
-                          diaper: kw === '대형마트' || kw === '백화점' || kw === '도서관',
-                          bell: !isPriv,
-                          hours: isPriv ? '시설 운영시간 내 개방' : '상시 또는 운영시간 개방',
+                          diaper: /마트|도서관|공원|행정복지센터/.test(d.place_name + info.category),
+                          bell: !info.isPrivate,
+                          hours: info.hours,
                           phone: d.phone || '안내번호 미등록',
-                          isPrivate: isPriv
+                          isPrivate: info.isPrivate
                         });
                       }
                     });
@@ -1308,7 +1432,7 @@
                   resolve();
                 },
                 {
-                  location: new kakao.maps.LatLng(lat, lng),
+                  location: new kakao.maps.LatLng(centerObj.lat, centerObj.lng),
                   radius: Math.min(searchRadius, 15000),
                   sort: kakao.maps.services.SortBy.DISTANCE
                 }
@@ -1317,7 +1441,18 @@
             runPage(1);
           });
 
-        await Promise.all(allKws.map((kw) => searchRestroomKw(kw)));
+        const tasks = [];
+        allKws.forEach((kw) => {
+          tasks.push(searchRestroomKwAtCenter(kw, searchCenters[0]));
+        });
+        // 핵심 공중·관공서·민간 키워드는 4방위 섹터까지 추가 수집
+        ['공중화장실', '개방화장실', '공원 화장실', '행정복지센터', '대형마트', '주유소'].forEach((coreKw) => {
+          searchCenters.slice(1).forEach((cObj) => {
+            tasks.push(searchRestroomKwAtCenter(coreKw, cObj));
+          });
+        });
+
+        await Promise.all(tasks);
       }
 
       allRestrooms = Array.from(collected.values());
@@ -1342,6 +1477,12 @@
       if (!selectedRestroom) return;
       const modal = document.getElementById('detailModal');
       if (!modal) return;
+      const closed = appMode === 'restroom' && isRestroomCurrentlyClosed(selectedRestroom);
+      const closedBadge = document.getElementById('detailClosedBadge');
+      if (closedBadge) {
+        if (closed) closedBadge.classList.remove('hidden');
+        else closedBadge.classList.add('hidden');
+      }
       document.getElementById('detailCategory').textContent = selectedRestroom.category || '개방시설';
       document.getElementById('detailName').textContent = selectedRestroom.name;
       document.getElementById('detailAddress').textContent = selectedRestroom.address || '주소 정보 없음';
@@ -1453,12 +1594,8 @@
         showToast(`주변 ${label} 정보를 탐색 중입니다...`);
         return;
       }
-      selectRestroomById(nearest.id, true);
-      if (kakaoMap && window.kakao && window.kakao.maps) {
-        kakaoMap.panTo(new kakao.maps.LatLng(nearest.lat, nearest.lng));
-      } else if (leafletMap) {
-        leafletMap.panTo([nearest.lat, nearest.lng]);
-      }
+      selectRestroomById(nearest.id, false);
+      startInAppRoute('walk');
       showToast(`⚡ 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
     }
 
@@ -1869,11 +2006,11 @@
       );
     }
 
-    // 12) 인앱 도보경로 / 자동차경로 전용 안내 엔진
+    // 12) 인앱 도보경로 / 자동차경로 전용 안내 엔진 (하이엔드 럭셔리 그라데이션 & 실크 글로우 라인)
     let activeInAppRoute = null; // { mode: 'walk' | 'drive', dest: Object, coords: Array }
     let routeGlowPolylineObj = null;
     let routeCasingPolylineObj = null;
-    let routePolylineObj = null;
+    let routeGradientSegments = [];
     let routeHighlightPolylineObj = null;
     let routeArrowOverlays = [];
     let routeDestPinObj = null;
@@ -1892,15 +2029,24 @@
 
     function clearInAppRouteGraphics() {
       try {
-        [routeGlowPolylineObj, routeCasingPolylineObj, routePolylineObj, routeHighlightPolylineObj].forEach((line) => {
+        [routeGlowPolylineObj, routeCasingPolylineObj, routeHighlightPolylineObj].forEach((line) => {
           if (!line) return;
           if (mapEngine === 'kakao' && line.setMap) line.setMap(null);
           else if (line.remove) line.remove();
         });
         routeGlowPolylineObj = null;
         routeCasingPolylineObj = null;
-        routePolylineObj = null;
         routeHighlightPolylineObj = null;
+
+        if (Array.isArray(routeGradientSegments)) {
+          routeGradientSegments.forEach((seg) => {
+            try {
+              if (mapEngine === 'kakao' && seg.setMap) seg.setMap(null);
+              else if (seg.remove) seg.remove();
+            } catch (e) {}
+          });
+          routeGradientSegments = [];
+        }
 
         if (Array.isArray(routeArrowOverlays)) {
           routeArrowOverlays.forEach((ov) => {
@@ -1924,6 +2070,36 @@
       } catch (e) {}
     }
 
+    function interpolateHexColor(hex1, hex2, t) {
+      const c1 = parseInt(hex1.slice(1), 16);
+      const c2 = parseInt(hex2.slice(1), 16);
+      const r1 = (c1 >> 16) & 255, g1 = (c1 >> 8) & 255, b1 = c1 & 255;
+      const r2 = (c2 >> 16) & 255, g2 = (c2 >> 8) & 255, b2 = c2 & 255;
+      const r = Math.round(r1 + (r2 - r1) * t);
+      const g = Math.round(g1 + (g2 - g1) * t);
+      const b = Math.round(b1 + (b2 - b1) * t);
+      return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+    }
+
+    function densifyRouteCoords(coords, maxSegMeters = 35) {
+      if (!Array.isArray(coords) || coords.length < 2) return coords || [];
+      const dense = [coords[0]];
+      for (let i = 0; i < coords.length - 1; i++) {
+        const a = coords[i];
+        const b = coords[i + 1];
+        const dist = calcDistanceMeters(a.lat, a.lng, b.lat, b.lng);
+        const steps = Math.min(20, Math.max(1, Math.ceil(dist / maxSegMeters)));
+        for (let s = 1; s <= steps; s++) {
+          const r = s / steps;
+          dense.push({
+            lat: a.lat + (b.lat - a.lat) * r,
+            lng: a.lng + (b.lng - a.lng) * r
+          });
+        }
+      }
+      return dense;
+    }
+
     function computeSegmentBearingDeg(p1, p2) {
       const lat1 = (p1.lat * Math.PI) / 180;
       const lat2 = (p2.lat * Math.PI) / 180;
@@ -1936,7 +2112,7 @@
     function buildRouteDirectionPoints(coords, stepMeters = 55) {
       const points = [];
       if (!Array.isArray(coords) || coords.length < 2) return points;
-      let accDist = stepMeters * 0.5;
+      let accDist = stepMeters * 0.45;
       for (let i = 0; i < coords.length - 1; i++) {
         const a = coords[i];
         const b = coords[i + 1];
@@ -1944,7 +2120,7 @@
         if (segLen < 8) continue;
         const deg = computeSegmentBearingDeg(a, b);
         let cursor = accDist;
-        while (cursor < segLen - 12 && points.length < 18) {
+        while (cursor < segLen - 14 && points.length < 18) {
           const ratio = cursor / segLen;
           points.push({
             lat: a.lat + (b.lat - a.lat) * ratio,
@@ -1953,7 +2129,7 @@
           });
           cursor += stepMeters;
         }
-        accDist = Math.max(12, cursor - segLen);
+        accDist = Math.max(14, cursor - segLen);
       }
       return points;
     }
@@ -1962,76 +2138,89 @@
       clearInAppRouteGraphics();
       if (!Array.isArray(coords) || coords.length < 2) return;
       const isWalk = mode === 'walk';
-      const glowColor = isWalk ? '#34d399' : '#60a5fa';
-      const casingColor = isWalk ? '#064e3b' : '#172554';
-      const innerColor = isWalk ? '#10b981' : '#2563eb';
-      const coreColor = isWalk ? '#a7f3d0' : '#93c5fd';
+      const smoothCoords = densifyRouteCoords(coords, isWalk ? 24 : 45);
+
+      // 하이엔드 럭셔리 컬러 팔레트 (도보: 민트 에메랄드 → 딥 틸 / 차량: 아쿠아 사파이어 → 로열 인디고)
+      const auraColor = isWalk ? '#10b981' : '#3b82f6';
+      const casingColor = isWalk ? '#022c22' : '#0f172a';
+      const gradStart = isWalk ? '#34d399' : '#38bdf8';
+      const gradEnd = isWalk ? '#059669' : '#4f46e5';
+      const silkLineColor = isWalk ? '#ecfdf5' : '#eff6ff';
+      const accentColor = isWalk ? '#10b981' : '#2563eb';
+
       const startPt = coords[0];
       const endPt = coords[coords.length - 1];
 
       const startBadge = `
-        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;font-size:10px;font-weight:900;padding:4px 9px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 6px 16px rgba(190,18,60,0.45),0 0 0 3px rgba(244,63,94,0.22);white-space:nowrap;">
-          <span style="width:6px;height:6px;border-radius:9999px;background:#fef08a;box-shadow:0 0 6px #fef08a;"></span>
+        <div style="position:relative;display:inline-flex;align-items:center;gap:5px;background:rgba(15,23,42,0.92);backdrop-filter:blur(8px);color:#ffffff;font-size:10px;font-weight:900;padding:4px 10px;border-radius:9999px;border:1.5px solid rgba(255,255,255,0.85);box-shadow:0 8px 20px rgba(15,23,42,0.38);letter-spacing:0.02em;white-space:nowrap;">
+          <span style="width:7px;height:7px;border-radius:9999px;background:#fb7185;box-shadow:0 0 8px #fb7185;"></span>
           <span>출발</span>
         </div>`;
 
       const endBadge = `
-        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,${innerColor},${casingColor});color:#fff;font-size:11px;font-weight:900;padding:5px 11px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 8px 20px rgba(15,23,42,0.42),0 0 0 4px ${isWalk ? 'rgba(16,185,129,0.25)' : 'rgba(37,99,235,0.25)'};white-space:nowrap;">
+        <div style="position:relative;display:inline-flex;align-items:center;gap:5px;background:linear-gradient(135deg,${gradStart} 0%,${gradEnd} 100%);color:#ffffff;font-size:11px;font-weight:900;padding:5px 12px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 10px 24px ${isWalk ? 'rgba(5,150,105,0.48)' : 'rgba(79,70,229,0.48)'};letter-spacing:0.02em;white-space:nowrap;">
+          <span class="route-pin-ring" style="position:absolute;inset:-4px;border-radius:9999px;border:2px solid ${gradStart};pointer-events:none;"></span>
           <span>${isWalk ? '🚶' : '🚗'}</span>
           <span>도착</span>
         </div>`;
 
-      const arrowPoints = buildRouteDirectionPoints(coords, isWalk ? 46 : 82);
+      const arrowPoints = buildRouteDirectionPoints(coords, isWalk ? 48 : 85);
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
-        const path = coords.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
+        const path = smoothCoords.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
 
-        // 1) 부드러운 반투명 외곽 글로우 오라 (Soft Aura)
+        // 1) 앰비언트 외곽 글로우 오라
         routeGlowPolylineObj = new kakao.maps.Polyline({
           path,
-          strokeWeight: isWalk ? 18 : 20,
-          strokeColor: glowColor,
-          strokeOpacity: 0.24,
+          strokeWeight: isWalk ? 19 : 21,
+          strokeColor: auraColor,
+          strokeOpacity: 0.2,
           strokeStyle: 'solid'
         });
         routeGlowPolylineObj.setMap(kakaoMap);
 
-        // 2) 깊이감 있는 외곽 테두리선 (Deep Casing)
+        // 2) 다크 에메랄드/미드나잇 섀도우 케이싱
         routeCasingPolylineObj = new kakao.maps.Polyline({
           path,
-          strokeWeight: isWalk ? 11 : 12,
+          strokeWeight: isWalk ? 10 : 11,
           strokeColor: casingColor,
-          strokeOpacity: 0.92,
+          strokeOpacity: 0.9,
           strokeStyle: 'solid'
         });
         routeCasingPolylineObj.setMap(kakaoMap);
 
-        // 3) 선명한 메인 경로선 (Primary Core)
-        routePolylineObj = new kakao.maps.Polyline({
-          path,
-          strokeWeight: isWalk ? 7 : 8,
-          strokeColor: innerColor,
-          strokeOpacity: 1,
-          strokeStyle: 'solid'
-        });
-        routePolylineObj.setMap(kakaoMap);
+        // 3) 출발→도착 스무스 그라데이션 메인 바디
+        const totalSegs = Math.max(1, path.length - 1);
+        for (let i = 0; i < totalSegs; i++) {
+          const t = i / totalSegs;
+          const segColor = interpolateHexColor(gradStart, gradEnd, t);
+          const segLine = new kakao.maps.Polyline({
+            path: [path[i], path[i + 1]],
+            strokeWeight: isWalk ? 6.5 : 7.5,
+            strokeColor: segColor,
+            strokeOpacity: 1,
+            strokeStyle: 'solid'
+          });
+          segLine.setMap(kakaoMap);
+          routeGradientSegments.push(segLine);
+        }
 
-        // 4) 중앙 실크 광택 하이라이트 라인 (Silk Highlight)
+        // 4) 중앙 실크 라이트 레일
         routeHighlightPolylineObj = new kakao.maps.Polyline({
           path,
-          strokeWeight: 2,
-          strokeColor: coreColor,
+          strokeWeight: 1.8,
+          strokeColor: silkLineColor,
           strokeOpacity: 0.85,
           strokeStyle: isWalk ? 'shortdash' : 'solid'
         });
         routeHighlightPolylineObj.setMap(kakaoMap);
 
-        // 5) 경로 위 입체 방향 화살표 캡슐
+        // 5) 미니멀 글래스 방향 쉐브론
         arrowPoints.forEach((pt) => {
           const arrowHtml = `
-            <div style="width:18px;height:18px;border-radius:9999px;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:2px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.34),inset 0 1px 1px #ffffff;display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);pointer-events:none;">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                <path d="M6 1.2L10.6 10.2L6 8.1L1.4 10.2L6 1.2Z" fill="${innerColor}"/>
+            <div style="width:16px;height:16px;border-radius:9999px;background:rgba(255,255,255,0.95);border:1.5px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.32);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);pointer-events:none;">
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 8.2L6 3.5L9.5 8.2" stroke="${accentColor}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>`;
           const ov = new kakao.maps.CustomOverlay({
@@ -2047,7 +2236,7 @@
         routeStartPinObj = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(startPt.lat, startPt.lng),
           content: startBadge,
-          yAnchor: 1.38,
+          yAnchor: 1.4,
           zIndex: 45
         });
         routeStartPinObj.setMap(kakaoMap);
@@ -2055,66 +2244,72 @@
         routeDestPinObj = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(endPt.lat, endPt.lng),
           content: endBadge,
-          yAnchor: 1.38,
+          yAnchor: 1.4,
           zIndex: 46
         });
         routeDestPinObj.setMap(kakaoMap);
       } else if (leafletMap) {
-        const latLngs = coords.map((p) => [p.lat, p.lng]);
+        const latLngs = smoothCoords.map((p) => [p.lat, p.lng]);
 
         routeGlowPolylineObj = L.polyline(latLngs, {
-          color: glowColor,
-          weight: isWalk ? 18 : 20,
-          opacity: 0.24,
+          color: auraColor,
+          weight: isWalk ? 19 : 21,
+          opacity: 0.2,
           lineCap: 'round',
           lineJoin: 'round'
         }).addTo(leafletMap);
 
         routeCasingPolylineObj = L.polyline(latLngs, {
           color: casingColor,
-          weight: isWalk ? 11 : 12,
-          opacity: 0.92,
+          weight: isWalk ? 10 : 11,
+          opacity: 0.9,
           lineCap: 'round',
           lineJoin: 'round'
         }).addTo(leafletMap);
 
-        routePolylineObj = L.polyline(latLngs, {
-          color: innerColor,
-          weight: isWalk ? 7 : 8,
-          opacity: 1,
-          lineCap: 'round',
-          lineJoin: 'round'
-        }).addTo(leafletMap);
+        const totalSegs = Math.max(1, latLngs.length - 1);
+        for (let i = 0; i < totalSegs; i++) {
+          const t = i / totalSegs;
+          const segColor = interpolateHexColor(gradStart, gradEnd, t);
+          const segLine = L.polyline([latLngs[i], latLngs[i + 1]], {
+            color: segColor,
+            weight: isWalk ? 6.5 : 7.5,
+            opacity: 1,
+            lineCap: 'round',
+            lineJoin: 'round'
+          }).addTo(leafletMap);
+          routeGradientSegments.push(segLine);
+        }
 
         routeHighlightPolylineObj = L.polyline(latLngs, {
-          color: coreColor,
-          weight: 2,
+          color: silkLineColor,
+          weight: 1.8,
           opacity: 0.85,
-          dashArray: isWalk ? '6, 8' : null,
+          dashArray: isWalk ? '5, 8' : null,
           lineCap: 'round',
           lineJoin: 'round'
         }).addTo(leafletMap);
 
         arrowPoints.forEach((pt) => {
           const arrowHtml = `
-            <div style="width:18px;height:18px;border-radius:9999px;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:2px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.34),inset 0 1px 1px #ffffff;display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);">
-              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
-                <path d="M6 1.2L10.6 10.2L6 8.1L1.4 10.2L6 1.2Z" fill="${innerColor}"/>
+            <div style="width:16px;height:16px;border-radius:9999px;background:rgba(255,255,255,0.95);border:1.5px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.32);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);">
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
+                <path d="M2.5 8.2L6 3.5L9.5 8.2" stroke="${accentColor}" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>
               </svg>
             </div>`;
           const mk = L.marker([pt.lat, pt.lng], {
             interactive: false,
-            icon: L.divIcon({ html: arrowHtml, className: '', iconSize: [18, 18], iconAnchor: [9, 9] })
+            icon: L.divIcon({ html: arrowHtml, className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
           }).addTo(leafletMap);
           routeArrowOverlays.push(mk);
         });
 
         routeStartPinObj = L.marker([startPt.lat, startPt.lng], {
-          icon: L.divIcon({ html: startBadge, className: '', iconAnchor: [22, 26] })
+          icon: L.divIcon({ html: startBadge, className: '', iconAnchor: [24, 28] })
         }).addTo(leafletMap);
 
         routeDestPinObj = L.marker([endPt.lat, endPt.lng], {
-          icon: L.divIcon({ html: endBadge, className: '', iconAnchor: [26, 26] })
+          icon: L.divIcon({ html: endBadge, className: '', iconAnchor: [28, 28] })
         }).addTo(leafletMap);
       }
     }
@@ -2165,6 +2360,10 @@
       }
       const dest = { ...selectedRestroom };
       const isWalk = mode === 'walk';
+
+      // 안내 시작 즉시 주위 검색된 마커들을 지우고 경로선과 목적지만 깔끔하게 집중 표시
+      activeInAppRoute = { mode, dest, coords: [] };
+      renderMapMarkers();
 
       const banner = document.getElementById('inAppRouteBanner');
       const walkBtn = document.getElementById('routeModeBtn_walk');
@@ -2247,6 +2446,7 @@
     function stopInAppRoute() {
       activeInAppRoute = null;
       clearInAppRouteGraphics();
+      renderMapMarkers();
       const banner = document.getElementById('inAppRouteBanner');
       if (banner) banner.classList.add('hidden');
       try {
