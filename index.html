@@ -58,7 +58,8 @@
       width: 100%;
       height: 100%;
       min-height: 360px;
-      transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), filter 0.4s ease;
+      will-change: transform;
+      transition: transform 0.85s cubic-bezier(0.25, 0.8, 0.25, 1), filter 0.4s ease;
     }
     /* 내비 다크 주행 지도 스타일 (기울어짐 없는 평면 헤딩업 뷰) */
     #mapContainer.tmap-dark-map .leaflet-tile-pane {
@@ -842,6 +843,7 @@
     let lastRenderedRouteSignature = '';
     let isVoiceGuideEnabled = false;
     let isHeadingUpEnabled = true;
+    let smoothMapHeadingDeg = 0;
     let speedCamerasOnRoute = [];
     let alertedCameraIds = new Set();
     let speedCameraMarkers = [];
@@ -1015,11 +1017,72 @@
     }
 
     function applyHeadingUpRotation() {
-      // 화면 전체가 돌아가 어지럽고 글자가 뒤집히지 않도록 지도는 항상 정방향 고정 유지
       const layer = document.getElementById('mapRotateLayer');
-      if (layer) {
+      if (!layer) return;
+      if (activeNavTarget && isHeadingUpEnabled) {
+        // 지도를 진행 방향 반대각으로 부드럽게 회전시켜 차량이 항상 화면 상부(12시)를 향하도록 유지
+        const rotateDeg = -Math.round(smoothMapHeadingDeg * 10) / 10;
+        layer.style.transformOrigin = '50% 66.666%';
+        layer.style.transform = `scale(1.42) rotate(${rotateDeg}deg)`;
+      } else {
         layer.style.transformOrigin = '50% 50%';
         layer.style.transform = 'none';
+      }
+    }
+
+    function updateSmoothMapRotation(targetHeadingDeg) {
+      let diff = ((targetHeadingDeg - smoothMapHeadingDeg + 540) % 360) - 180;
+      // GPS 미세 흔들림 방지(4도 이하 변화 무시) + 부드러운 감쇠 보간
+      if (Math.abs(diff) < 4) return;
+      smoothMapHeadingDeg = (smoothMapHeadingDeg + diff * 0.35 + 360) % 360;
+      applyHeadingUpRotation();
+    }
+
+    function applyNaviDrivingVisualState(enableDrivingLook) {
+      const container = document.getElementById('mapContainer');
+      if (!container) return;
+
+      if (enableDrivingLook) {
+        container.classList.add('tmap-dark-map');
+        smoothMapHeadingDeg = currentHeadingDeg || 0;
+        applyHeadingUpRotation();
+      } else {
+        container.classList.remove('tmap-dark-map');
+        smoothMapHeadingDeg = 0;
+        applyHeadingUpRotation();
+      }
+      setTimeout(() => syncViewportHeightForInAppBrowser(true), 120);
+    }
+
+    function toggleTmap3DView() {
+      isHeadingUpEnabled = !isHeadingUpEnabled;
+      isCenterLockOnUser = isHeadingUpEnabled;
+      const btn = document.getElementById('tmapViewAngleBtn');
+      if (btn) {
+        btn.textContent = isHeadingUpEnabled ? '🚗 차량추적 ON' : '🗺️ 자유시점';
+      }
+      applyHeadingUpRotation();
+      updateUserLocationMarker();
+      if (isHeadingUpEnabled) {
+        centerMapWithForwardOffset(smoothMapHeadingDeg);
+      }
+      showToast(isHeadingUpEnabled ? '🚗 차량이 항상 상부를 보고 부드럽게 주행합니다.' : '🗺️ 지도를 자유롭게 이동할 수 있습니다.');
+    }
+
+    function centerMapWithForwardOffset(headingDeg) {
+      if (!isHeadingUpEnabled) return;
+      // 회전 중심점(위에서 2/3 지점, 66.67%)에 차량이 정확히 오도록 진행 방향 앞쪽으로 카메라 중심 보정
+      const rad = ((headingDeg || 0) * Math.PI) / 180;
+      const offsetMeters = activeNavTarget ? 115 : 0;
+      const dLat = (offsetMeters * Math.cos(rad)) / 111320;
+      const dLng = (offsetMeters * Math.sin(rad)) / (111320 * Math.cos((currentUserPos.lat * Math.PI) / 180));
+      const targetLat = currentUserPos.lat + dLat;
+      const targetLng = currentUserPos.lng + dLng;
+
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao?.maps) {
+        kakaoMap.panTo(new kakao.maps.LatLng(targetLat, targetLng));
+      } else if (leafletMap) {
+        leafletMap.panTo([targetLat, targetLng], { animate: true, duration: 0.65, easeLinearity: 0.25 });
       }
     }
 
@@ -1619,12 +1682,16 @@
 
       const forwardHeading = computeForwardHeadingDegrees(remainingPath);
       currentHeadingDeg = forwardHeading;
-      applyHeadingUpRotation();
+      updateSmoothMapRotation(forwardHeading);
       updateUserLocationMarker();
 
       if (hasRoadRoute) {
         if (forceRedraw) lastRenderedRouteSignature = '';
         drawWalkingNavPath(remainingPath, isDrive);
+      }
+
+      if (isCenterLockOnUser || isHeadingUpEnabled) {
+        centerMapWithForwardOffset(smoothMapHeadingDeg);
       }
 
       if (isCenterLockOnUser || isHeadingUpEnabled) {
@@ -2217,9 +2284,10 @@
     }
 
     function updateUserLocationMarker() {
-      const arrowDeg = Math.round(currentHeadingDeg || 0);
+      // 헤딩업 주행 중에는 지도가 회전하므로 차량 마커는 항상 화면 상부(0deg)를 향하도록 고정
+      const arrowDeg = activeNavTarget && isHeadingUpEnabled ? 0 : Math.round(currentHeadingDeg || 0);
       const html = activeNavTarget
-        ? `<div style="width:40px;height:40px;border-radius:9999px;background:rgba(16,185,129,0.22);display:flex;align-items:center;justify-content:center;"><div style="width:30px;height:30px;border-radius:9999px;background:linear-gradient(135deg,#10b981,#059669);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(5,150,105,0.55);display:flex;align-items:center;justify-content:center;transform:rotate(${arrowDeg}deg);transition:transform 0.35s cubic-bezier(0.22,1,0.36,1);"><svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg></div></div>`
+        ? `<div style="width:40px;height:40px;border-radius:9999px;background:rgba(16,185,129,0.22);display:flex;align-items:center;justify-content:center;"><div style="width:30px;height:30px;border-radius:9999px;background:linear-gradient(135deg,#10b981,#059669);border:2.5px solid #ffffff;box-shadow:0 4px 12px rgba(5,150,105,0.55);display:flex;align-items:center;justify-content:center;transform:rotate(${arrowDeg}deg);transition:transform 0.55s cubic-bezier(0.25,0.8,0.25,1);"><svg width="16" height="16" viewBox="0 0 24 24" fill="#ffffff"><path d="M12 2L4.5 20.29l.71.71L12 18l6.79 3 .71-.71z"/></svg></div></div>`
         : `<div style="width:20px;height:20px;border-radius:9999px;background:#2563eb;border:3px solid #fff;box-shadow:0 0 0 6px rgba(37,99,235,0.28);"></div>`;
       if (mapEngine === 'kakao' && kakaoMap && window.kakao?.maps) {
         const pos = new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng);
