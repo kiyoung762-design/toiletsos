@@ -476,14 +476,18 @@
         <p>민간·상업시설(카페·편의점·백화점·주유소 등)은 의무 개방 시설이 아니므로 매장 운영 정책 및 이용 에티켓을 준수해 주세요.</p>
       </div>
 
-      <div class="grid grid-cols-2 gap-2 mt-4">
-        <a id="kakaoExternalLink" href="#" target="_blank" rel="noopener" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1.5 active:scale-95">
-          <i class="fa-solid fa-map"></i>
-          <span>카카오맵 길찾기</span>
-        </a>
-        <button onclick="copyRestroomShareLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1.5 active:scale-95">
+      <div class="grid grid-cols-3 gap-2 mt-4">
+        <button type="button" onclick="closeDetailModal(); startInAppRoute('walk');" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
+          <span>🚶</span>
+          <span>도보경로</span>
+        </button>
+        <button type="button" onclick="closeDetailModal(); startInAppRoute('drive');" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
+          <span>🚗</span>
+          <span>자동차경로</span>
+        </button>
+        <button type="button" onclick="copyRestroomShareLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-share-nodes"></i>
-          <span>위치 공유하기</span>
+          <span>공유</span>
         </button>
       </div>
     </div>
@@ -786,15 +790,6 @@
         osc.start();
         osc.stop(ctx.currentTime + 0.28);
       } catch (e) {}
-    }
-
-    function openSelectedInKakaoMap() {
-      if (!selectedRestroom) {
-        showToast('먼저 지도에서 장소를 선택해 주세요.');
-        return;
-      }
-      const url = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
-      window.open(url, '_blank', 'noopener');
     }
 
     // 4대 모드 전환 (화장실 · 커피숍 · 편의점 · 다이소)
@@ -1876,8 +1871,10 @@
 
     // 12) 인앱 도보경로 / 자동차경로 전용 안내 엔진
     let activeInAppRoute = null; // { mode: 'walk' | 'drive', dest: Object, coords: Array }
+    let routeGlowPolylineObj = null;
     let routeCasingPolylineObj = null;
     let routePolylineObj = null;
+    let routeHighlightPolylineObj = null;
     let routeArrowOverlays = [];
     let routeDestPinObj = null;
     let routeStartPinObj = null;
@@ -1895,16 +1892,16 @@
 
     function clearInAppRouteGraphics() {
       try {
-        if (routeCasingPolylineObj) {
-          if (mapEngine === 'kakao' && routeCasingPolylineObj.setMap) routeCasingPolylineObj.setMap(null);
-          else if (routeCasingPolylineObj.remove) routeCasingPolylineObj.remove();
-          routeCasingPolylineObj = null;
-        }
-        if (routePolylineObj) {
-          if (mapEngine === 'kakao' && routePolylineObj.setMap) routePolylineObj.setMap(null);
-          else if (routePolylineObj.remove) routePolylineObj.remove();
-          routePolylineObj = null;
-        }
+        [routeGlowPolylineObj, routeCasingPolylineObj, routePolylineObj, routeHighlightPolylineObj].forEach((line) => {
+          if (!line) return;
+          if (mapEngine === 'kakao' && line.setMap) line.setMap(null);
+          else if (line.remove) line.remove();
+        });
+        routeGlowPolylineObj = null;
+        routeCasingPolylineObj = null;
+        routePolylineObj = null;
+        routeHighlightPolylineObj = null;
+
         if (Array.isArray(routeArrowOverlays)) {
           routeArrowOverlays.forEach((ov) => {
             try {
@@ -1965,54 +1962,76 @@
       clearInAppRouteGraphics();
       if (!Array.isArray(coords) || coords.length < 2) return;
       const isWalk = mode === 'walk';
-      const casingColor = isWalk ? '#065f46' : '#1e3a8a';
-      const innerColor = isWalk ? '#10b981' : '#3b82f6';
+      const glowColor = isWalk ? '#34d399' : '#60a5fa';
+      const casingColor = isWalk ? '#064e3b' : '#172554';
+      const innerColor = isWalk ? '#10b981' : '#2563eb';
+      const coreColor = isWalk ? '#a7f3d0' : '#93c5fd';
       const startPt = coords[0];
       const endPt = coords[coords.length - 1];
 
       const startBadge = `
-        <div style="display:inline-flex;align-items:center;gap:3px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:10px;font-weight:900;padding:4px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(220,38,38,0.42);white-space:nowrap;">
-          <span style="width:6px;height:6px;border-radius:9999px;background:#fef08a;"></span>
+        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,#f43f5e,#be123c);color:#fff;font-size:10px;font-weight:900;padding:4px 9px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 6px 16px rgba(190,18,60,0.45),0 0 0 3px rgba(244,63,94,0.22);white-space:nowrap;">
+          <span style="width:6px;height:6px;border-radius:9999px;background:#fef08a;box-shadow:0 0 6px #fef08a;"></span>
           <span>출발</span>
         </div>`;
 
       const endBadge = `
-        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,${innerColor},${casingColor});color:#fff;font-size:11px;font-weight:900;padding:5px 10px;border-radius:9999px;border:2.5px solid #fff;box-shadow:0 6px 16px rgba(15,23,42,0.38);white-space:nowrap;">
+        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,${innerColor},${casingColor});color:#fff;font-size:11px;font-weight:900;padding:5px 11px;border-radius:9999px;border:2px solid #ffffff;box-shadow:0 8px 20px rgba(15,23,42,0.42),0 0 0 4px ${isWalk ? 'rgba(16,185,129,0.25)' : 'rgba(37,99,235,0.25)'};white-space:nowrap;">
           <span>${isWalk ? '🚶' : '🚗'}</span>
           <span>도착</span>
         </div>`;
 
-      const arrowPoints = buildRouteDirectionPoints(coords, isWalk ? 48 : 85);
+      const arrowPoints = buildRouteDirectionPoints(coords, isWalk ? 46 : 82);
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         const path = coords.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
 
-        // 1) 바깥 입체 테두리선 (Casing)
+        // 1) 부드러운 반투명 외곽 글로우 오라 (Soft Aura)
+        routeGlowPolylineObj = new kakao.maps.Polyline({
+          path,
+          strokeWeight: isWalk ? 18 : 20,
+          strokeColor: glowColor,
+          strokeOpacity: 0.24,
+          strokeStyle: 'solid'
+        });
+        routeGlowPolylineObj.setMap(kakaoMap);
+
+        // 2) 깊이감 있는 외곽 테두리선 (Deep Casing)
         routeCasingPolylineObj = new kakao.maps.Polyline({
           path,
           strokeWeight: isWalk ? 11 : 12,
           strokeColor: casingColor,
-          strokeOpacity: 0.9,
+          strokeOpacity: 0.92,
           strokeStyle: 'solid'
         });
         routeCasingPolylineObj.setMap(kakaoMap);
 
-        // 2) 안쪽 선명한 메인 경로선
+        // 3) 선명한 메인 경로선 (Primary Core)
         routePolylineObj = new kakao.maps.Polyline({
           path,
-          strokeWeight: isWalk ? 6 : 7,
+          strokeWeight: isWalk ? 7 : 8,
           strokeColor: innerColor,
           strokeOpacity: 1,
           strokeStyle: 'solid'
         });
         routePolylineObj.setMap(kakaoMap);
 
-        // 3) 경로 위 진행 방향 화살표 도트
+        // 4) 중앙 실크 광택 하이라이트 라인 (Silk Highlight)
+        routeHighlightPolylineObj = new kakao.maps.Polyline({
+          path,
+          strokeWeight: 2,
+          strokeColor: coreColor,
+          strokeOpacity: 0.85,
+          strokeStyle: isWalk ? 'shortdash' : 'solid'
+        });
+        routeHighlightPolylineObj.setMap(kakaoMap);
+
+        // 5) 경로 위 입체 방향 화살표 캡슐
         arrowPoints.forEach((pt) => {
           const arrowHtml = `
-            <div style="width:16px;height:16px;border-radius:9999px;background:#ffffff;border:2px solid ${casingColor};box-shadow:0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);pointer-events:none;">
-              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
-                <path d="M6 1.5L10.5 10L6 8L1.5 10L6 1.5Z" fill="${casingColor}"/>
+            <div style="width:18px;height:18px;border-radius:9999px;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:2px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.34),inset 0 1px 1px #ffffff;display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);pointer-events:none;">
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                <path d="M6 1.2L10.6 10.2L6 8.1L1.4 10.2L6 1.2Z" fill="${innerColor}"/>
               </svg>
             </div>`;
           const ov = new kakao.maps.CustomOverlay({
@@ -2028,7 +2047,7 @@
         routeStartPinObj = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(startPt.lat, startPt.lng),
           content: startBadge,
-          yAnchor: 1.35,
+          yAnchor: 1.38,
           zIndex: 45
         });
         routeStartPinObj.setMap(kakaoMap);
@@ -2036,49 +2055,66 @@
         routeDestPinObj = new kakao.maps.CustomOverlay({
           position: new kakao.maps.LatLng(endPt.lat, endPt.lng),
           content: endBadge,
-          yAnchor: 1.35,
+          yAnchor: 1.38,
           zIndex: 46
         });
         routeDestPinObj.setMap(kakaoMap);
       } else if (leafletMap) {
         const latLngs = coords.map((p) => [p.lat, p.lng]);
 
+        routeGlowPolylineObj = L.polyline(latLngs, {
+          color: glowColor,
+          weight: isWalk ? 18 : 20,
+          opacity: 0.24,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(leafletMap);
+
         routeCasingPolylineObj = L.polyline(latLngs, {
           color: casingColor,
           weight: isWalk ? 11 : 12,
-          opacity: 0.9,
+          opacity: 0.92,
           lineCap: 'round',
           lineJoin: 'round'
         }).addTo(leafletMap);
 
         routePolylineObj = L.polyline(latLngs, {
           color: innerColor,
-          weight: isWalk ? 6 : 7,
+          weight: isWalk ? 7 : 8,
           opacity: 1,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(leafletMap);
+
+        routeHighlightPolylineObj = L.polyline(latLngs, {
+          color: coreColor,
+          weight: 2,
+          opacity: 0.85,
+          dashArray: isWalk ? '6, 8' : null,
           lineCap: 'round',
           lineJoin: 'round'
         }).addTo(leafletMap);
 
         arrowPoints.forEach((pt) => {
           const arrowHtml = `
-            <div style="width:16px;height:16px;border-radius:9999px;background:#ffffff;border:2px solid ${casingColor};box-shadow:0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);">
-              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
-                <path d="M6 1.5L10.5 10L6 8L1.5 10L6 1.5Z" fill="${casingColor}"/>
+            <div style="width:18px;height:18px;border-radius:9999px;background:linear-gradient(180deg,#ffffff 0%,#f1f5f9 100%);border:2px solid ${casingColor};box-shadow:0 3px 8px rgba(15,23,42,0.34),inset 0 1px 1px #ffffff;display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);">
+              <svg width="10" height="10" viewBox="0 0 12 12" fill="none">
+                <path d="M6 1.2L10.6 10.2L6 8.1L1.4 10.2L6 1.2Z" fill="${innerColor}"/>
               </svg>
             </div>`;
           const mk = L.marker([pt.lat, pt.lng], {
             interactive: false,
-            icon: L.divIcon({ html: arrowHtml, className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
+            icon: L.divIcon({ html: arrowHtml, className: '', iconSize: [18, 18], iconAnchor: [9, 9] })
           }).addTo(leafletMap);
           routeArrowOverlays.push(mk);
         });
 
         routeStartPinObj = L.marker([startPt.lat, startPt.lng], {
-          icon: L.divIcon({ html: startBadge, className: '', iconAnchor: [20, 24] })
+          icon: L.divIcon({ html: startBadge, className: '', iconAnchor: [22, 26] })
         }).addTo(leafletMap);
 
         routeDestPinObj = L.marker([endPt.lat, endPt.lng], {
-          icon: L.divIcon({ html: endBadge, className: '', iconAnchor: [24, 24] })
+          icon: L.divIcon({ html: endBadge, className: '', iconAnchor: [26, 26] })
         }).addTo(leafletMap);
       }
     }
@@ -2235,4 +2271,4 @@
     };
   </script>
 </body>
-</html>
+  </html>
