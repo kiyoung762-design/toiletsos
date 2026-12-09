@@ -437,7 +437,7 @@
         <div id="recentReviewsList" class="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-600"></div>
       </div>
 
-      <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
+      <div id="detailEtiquetteBox" class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
         <p class="font-bold text-amber-900">📌 시설 이용 에티켓 안내</p>
         <p>민간·상업시설(카페·편의점·백화점·주유소 등)은 의무 개방 시설이 아니므로 매장 운영 정책 및 이용 에티켓을 준수해 주세요.</p>
       </div>
@@ -1668,6 +1668,12 @@
         const badges = [];
         if (selectedRestroom.open24) badges.push('<span class="text-[11px] font-bold bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-lg">24시간 개방</span>');
         facWrap.innerHTML = badges.join('');
+      }
+
+      const etiquetteBox = document.getElementById('detailEtiquetteBox');
+      if (etiquetteBox) {
+        if (appMode === 'restroom') etiquetteBox.classList.remove('hidden');
+        else etiquetteBox.classList.add('hidden');
       }
 
       const phNoticeBox = document.getElementById('detailPharmacyNoticeBox');
