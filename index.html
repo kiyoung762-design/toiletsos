@@ -261,7 +261,7 @@
           <div id="mapContainer"></div>
 
           <!-- 지도 위 플로팅 모드 전환 버튼 (화장실 / 커피숍 / 편의점 / 다이소) + 범례 -->
-          <div class="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5">
+          <div class="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100%-72px)]">
             <div class="flex items-center gap-0.5 sm:gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200">
               <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
                 🚻 화장실
@@ -277,6 +277,42 @@
               </button>
             </div>
 
+            <!-- 내비게이션 목적지·주소 위치 검색 바 -->
+            <div class="relative w-full sm:w-80">
+              <form onsubmit="handleNavDestinationSearch(event)" class="flex items-center bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 px-2.5 py-1.5 gap-1.5">
+                <i class="fa-solid fa-magnifying-glass text-blue-600 text-xs shrink-0"></i>
+                <input
+                  id="navDestSearchInput"
+                  type="text"
+                  oninput="onNavDestInputChanged(this.value)"
+                  onfocus="onNavDestInputFocus()"
+                  placeholder="내비 목적지·주소·역·건물 검색"
+                  autocomplete="off"
+                  class="w-full bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
+                />
+                <button
+                  type="button"
+                  id="navDestClearBtn"
+                  onclick="clearNavDestSearch()"
+                  class="hidden w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] items-center justify-center shrink-0"
+                >
+                  <i class="fa-solid fa-xmark"></i>
+                </button>
+                <button
+                  type="submit"
+                  class="bg-slate-900 hover:bg-blue-600 text-white text-[11px] font-black px-2.5 py-1 rounded-xl shrink-0 transition active:scale-95"
+                >
+                  검색
+                </button>
+              </form>
+
+              <!-- 목적지 검색 결과 드롭다운 -->
+              <div
+                id="navDestResultsDropdown"
+                class="hidden mt-1.5 w-full bg-white/98 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 max-h-64 overflow-y-auto divide-y divide-slate-100 z-30"
+              ></div>
+            </div>
+
             <div id="mobileLegendRestroom" class="md:hidden flex items-center gap-1 bg-white/90 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-slate-200 text-[10px] font-black">
               <span class="text-green-600">●공원</span>
               <span class="text-blue-600">●관공서</span>
@@ -286,25 +322,29 @@
             <div id="mobileLegendCoffee" class="hidden md:hidden items-center gap-1 bg-amber-900/90 text-amber-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-amber-700 text-[10px] font-black">
               <span>☕ 프랜차이즈 + 개인 커피숍 전체</span>
             </div>
-            <div id="mobileLegendConvenience" class="hidden md:hidden items-center gap-1 bg-teal-800/95 text-teal-50 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-teal-600 text-[10px] font-black">
-              <span>🏪 GS25 · CU · 세븐일레븐 · 이마트24</span>
-            </div>
-            <div id="mobileLegendDaiso" class="hidden md:hidden items-center gap-1 bg-rose-700/95 text-rose-50 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-rose-500 text-[10px] font-black">
-              <span>🛍️ 주변 다이소 매장 전체</span>
-            </div>
-          </div>
-
-        <!-- 도보 길안내 상단 진행 배너 -->
+        <!-- 도보 / 차량 길안내 상단 진행 배너 -->
         <div id="walkingNavBanner" class="hidden absolute top-3 left-3 right-16 z-20 bg-blue-600/95 backdrop-blur text-white p-3 rounded-2xl shadow-xl border border-blue-400/50 flex items-center justify-between gap-2">
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 text-[10px] font-black text-blue-100">
+            <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-black text-blue-100">
               <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-              <span>도보 길안내 중 (20m 이탈 시 자동 재탐색)</span>
+              <span id="navModeStatusLabel">🚶 도보 길안내 중 (20m 이탈 시 재탐색)</span>
+              <div class="inline-flex items-center bg-black/25 rounded-lg p-0.5 ml-1">
+                <button type="button" id="navSwitchWalkBtn" onclick="switchActiveNavMode('walk')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-white text-blue-700 transition">🚶도보</button>
+                <button type="button" id="navSwitchDriveBtn" onclick="switchActiveNavMode('drive')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black text-white/90 hover:text-white transition">🚗차량</button>
+              </div>
             </div>
-            <p id="navTargetName" class="text-sm font-black truncate mt-0.5">목적지 화장실</p>
+            <p id="navTargetName" class="text-sm font-black truncate mt-0.5">목적지 스팟</p>
             <p id="navRemainDist" class="text-[11px] font-bold text-blue-100 truncate">경로 계산 중...</p>
+            <div id="speedCameraAlertBanner" class="hidden mt-1.5 bg-red-600 text-white px-2.5 py-1 rounded-xl border border-red-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse shadow">
+              <span>📷</span>
+              <span id="speedCameraAlertText">전방 250m 신호·과속 단속카메라 주의!</span>
+            </div>
           </div>
           <div class="flex items-center gap-1.5 shrink-0">
+            <a id="navExternalCarLink" href="#" target="_blank" rel="noopener" title="카카오맵 차량 길찾기 열기" class="hidden sm:flex items-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-black px-2.5 py-2 rounded-xl shadow-xs active:scale-95">
+              <i class="fa-solid fa-car"></i>
+              <span>외부내비</span>
+            </a>
             <button id="voiceToggleBtn" onclick="toggleVoiceGuidance()" title="음성 안내 켜기/끄기" class="w-9 h-9 bg-white/20 hover:bg-white/30 text-white rounded-xl flex items-center justify-center active:scale-95">
               <i id="voiceToggleIcon" class="fa-solid fa-volume-xmark text-xs"></i>
             </button>
@@ -345,11 +385,14 @@
               <p id="spotAddress" class="text-[11px] text-slate-500 truncate mt-0.5">잠시만 기다려 주세요</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="cycleSelectedRestroom()" title="다음 가까운 화장실" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center active:scale-95">
+              <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center active:scale-95">
                 <i class="fa-solid fa-forward-step text-xs"></i>
               </button>
-              <button onclick="startSelectedWalkingNav()" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-3.5 py-2.5 rounded-xl shadow active:scale-95">
-                도보안내
+              <button onclick="startSelectedWalkingNav('walk')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-2.5 py-2.5 rounded-xl shadow active:scale-95">
+                🚶도보
+              </button>
+              <button onclick="startSelectedWalkingNav('drive')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-2.5 py-2.5 rounded-xl shadow active:scale-95">
+                🚗차량
               </button>
             </div>
           </div>
@@ -478,22 +521,22 @@
       </div>
 
       <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
-        <p class="font-bold text-amber-800">⚠️ 민간·상업시설 이용 안내 및 면책 고지</p>
-        <p>백화점·대형마트·대형병원·대형 커피숍 등 민간시설은 법적 의무 개방 화장실이 아니며, 운영 시간에 따라 문이 닫힐 수 있습니다.</p>
-      </div>
-
-      <div class="grid grid-cols-3 gap-2 mt-4">
-        <button onclick="startNavFromDetail()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1">
+      <div class="grid grid-cols-4 gap-1.5 mt-4">
+        <button onclick="startNavFromDetail('walk')" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-person-walking"></i>
           <span>도보안내</span>
         </button>
-        <a id="kakaoExternalLink" href="#" target="_blank" rel="noopener" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1">
+        <button onclick="startNavFromDetail('drive')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
+          <i class="fa-solid fa-car"></i>
+          <span>차량안내</span>
+        </button>
+        <a id="kakaoExternalLink" href="#" target="_blank" rel="noopener" class="bg-amber-400 hover:bg-amber-500 text-slate-900 font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-map"></i>
           <span>카카오맵</span>
         </a>
-        <button onclick="copyRestroomShareLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1">
+        <button onclick="copyRestroomShareLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-share-nodes"></i>
-          <span>위치공유</span>
+          <span>공유</span>
         </button>
       </div>
     </div>
@@ -787,8 +830,10 @@
     let gpsWatchId = null;
 
     let activeNavTarget = null;
+    let activeNavMode = 'walk'; // 'walk' | 'drive'
     let navRouteCoords = [];
     let navRouteTargetId = null;
+    let navRouteEstimatedSec = null;
     let isFetchingNavRoute = false;
     let isVoiceGuideEnabled = false;
     let navGlowPolyline = null;
@@ -796,6 +841,247 @@
     let navPolyline = null;
     let navArrowOverlays = [];
     let lastRenderedRouteSignature = '';
+
+    // 차량 이동 시 신호·과속 단속카메라 감지 상태
+    let activeSpeedCameras = [];
+    let speedCameraOverlays = [];
+    let alertedCameraIds = new Set();
+
+    // 내비게이션 목적지 검색 상태
+    let navDestSearchResults = [];
+    let navDestDebounceTimer = null;
+
+    function onNavDestInputChanged(val) {
+      const clearBtn = document.getElementById('navDestClearBtn');
+      const trimmed = String(val || '').trim();
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !trimmed);
+        clearBtn.classList.toggle('flex', Boolean(trimmed));
+      }
+      clearTimeout(navDestDebounceTimer);
+      if (!trimmed) {
+        document.getElementById('navDestResultsDropdown')?.classList.add('hidden');
+        return;
+      }
+      navDestDebounceTimer = setTimeout(() => {
+        executeNavDestinationSearch(trimmed, false);
+      }, 380);
+    }
+
+    function onNavDestInputFocus() {
+      const val = (document.getElementById('navDestSearchInput')?.value || '').trim();
+      if (val && navDestSearchResults.length > 0) {
+        document.getElementById('navDestResultsDropdown')?.classList.remove('hidden');
+      }
+    }
+
+    function clearNavDestSearch() {
+      const input = document.getElementById('navDestSearchInput');
+      if (input) input.value = '';
+      navDestSearchResults = [];
+      document.getElementById('navDestClearBtn')?.classList.add('hidden');
+      document.getElementById('navDestClearBtn')?.classList.remove('flex');
+      document.getElementById('navDestResultsDropdown')?.classList.add('hidden');
+    }
+
+    function handleNavDestinationSearch(e) {
+      e.preventDefault();
+      const q = (document.getElementById('navDestSearchInput')?.value || '').trim();
+      if (!q) {
+        showToast('검색할 목적지나 주소를 입력해 주세요.');
+        return;
+      }
+      executeNavDestinationSearch(q, true);
+    }
+
+    async function executeNavDestinationSearch(keyword, showFeedback = true) {
+      const dropdown = document.getElementById('navDestResultsDropdown');
+      if (dropdown && showFeedback) {
+        dropdown.innerHTML = `<div class="p-3.5 text-center text-xs font-bold text-slate-500">🔍 "${keyword}" 검색 중...</div>`;
+        dropdown.classList.remove('hidden');
+      }
+
+      const results = [];
+
+      // 1) 카카오 키워드 & 주소 검색
+      try {
+        if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+          const ps = new kakao.maps.services.Places();
+          const geocoder = new kakao.maps.services.Geocoder();
+
+          const kwPromise = new Promise((resolve) => {
+            ps.keywordSearch(
+              keyword,
+              (data, status) => {
+                const list = [];
+                if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                  data.slice(0, 10).forEach((item) => {
+                    list.push({
+                      id: `nav_kakao_${item.id}`,
+                      name: String(item.place_name || '').trim(),
+                      address: String(item.road_address_name || item.address_name || '').trim(),
+                      category: String(item.category_name || '').split('>').pop()?.trim() || '장소',
+                      lat: parseFloat(item.y),
+                      lng: parseFloat(item.x),
+                      phone: item.phone || ''
+                    });
+                  });
+                }
+                resolve(list);
+              },
+              {
+                location: new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng),
+                sort: kakao.maps.services.SortBy.ACCURACY
+              }
+            );
+          });
+
+          const addrPromise = new Promise((resolve) => {
+            geocoder.addressSearch(keyword, (data, status) => {
+              const list = [];
+              if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                data.slice(0, 4).forEach((item, idx) => {
+                  const addrName = item.road_address?.address_name || item.address?.address_name || keyword;
+                  list.push({
+                    id: `nav_addr_${idx}_${Date.now()}`,
+                    name: addrName,
+                    address: item.address?.address_name || addrName,
+                    category: '주소',
+                    lat: parseFloat(item.y),
+                    lng: parseFloat(item.x),
+                    phone: ''
+                  });
+                });
+              }
+              resolve(list);
+            });
+          });
+
+          const [kwList, addrList] = await Promise.all([kwPromise, addrPromise]);
+          results.push(...kwList, ...addrList);
+        }
+      } catch (e) {}
+
+      // 2) OpenStreetMap Nominatim 폴백/보완 검색
+      if (results.length < 3) {
+        try {
+          const res = await fetch(
+            `https://nominatim.openstreetmap.org/search?format=json&limit=8&countrycodes=kr&q=${encodeURIComponent(keyword)}`
+          );
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            data.forEach((item, idx) => {
+              const lat = parseFloat(item.lat);
+              const lng = parseFloat(item.lon);
+              if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+              const shortName = String(item.display_name || '').split(',')[0].trim() || keyword;
+              results.push({
+                id: `nav_osm_${item.place_id || idx}`,
+                name: shortName,
+                address: String(item.display_name || '').split(',').slice(0, 3).join(' ').trim(),
+                category: '지명 · 주소',
+                lat,
+                lng,
+                phone: ''
+              });
+            });
+          }
+        } catch (e) {}
+      }
+
+      // 중복 제거 및 거리 계산
+      const unique = [];
+      results.forEach((r) => {
+        if (!r || !Number.isFinite(r.lat) || !Number.isFinite(r.lng)) return;
+        const dup = unique.some((u) => u.name === r.name && calcDistanceMeters(u.lat, u.lng, r.lat, r.lng) < 40);
+        if (!dup) {
+          unique.push({
+            ...r,
+            distance: calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, r.lat, r.lng)
+          });
+        }
+      });
+
+      navDestSearchResults = unique.slice(0, 10);
+      renderNavDestDropdown();
+    }
+
+    function renderNavDestDropdown() {
+      const dropdown = document.getElementById('navDestResultsDropdown');
+      if (!dropdown) return;
+
+      if (navDestSearchResults.length === 0) {
+        dropdown.innerHTML = `<div class="p-3.5 text-center text-xs text-slate-400">일치하는 목적지를 찾지 못했습니다.<br/>다른 건물명이나 도로명 주소를 입력해 주세요.</div>`;
+        dropdown.classList.remove('hidden');
+        return;
+      }
+
+      dropdown.innerHTML = navDestSearchResults
+        .map(
+          (item, idx) => `
+          <div class="p-2.5 hover:bg-blue-50/70 transition flex items-center justify-between gap-2">
+            <div onclick="selectNavDestAction(${idx}, 'move')" class="min-w-0 flex-1 cursor-pointer">
+              <div class="flex items-center gap-1.5">
+                <span class="text-[10px] font-black text-blue-700 bg-blue-50 px-1.5 py-0.5 rounded shrink-0">${item.category}</span>
+                <p class="text-xs font-black text-slate-900 truncate">${item.name}</p>
+              </div>
+              <p class="text-[10px] text-slate-500 truncate mt-0.5">${item.address || ''} · ${formatDistanceText(item.distance)}</p>
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button
+                type="button"
+                onclick="selectNavDestAction(${idx}, 'walk')"
+                class="bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black px-2 py-1.5 rounded-lg shadow-2xs active:scale-95"
+                title="도보 길안내 시작"
+              >
+                🚶도보
+              </button>
+              <button
+                type="button"
+                onclick="selectNavDestAction(${idx}, 'drive')"
+                class="bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black px-2 py-1.5 rounded-lg shadow-2xs active:scale-95"
+                title="차량 내비게이션 시작"
+              >
+                🚗차량
+              </button>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+      dropdown.classList.remove('hidden');
+    }
+
+    function selectNavDestAction(index, actionType) {
+      const item = navDestSearchResults[index];
+      if (!item) return;
+
+      document.getElementById('navDestResultsDropdown')?.classList.add('hidden');
+      const input = document.getElementById('navDestSearchInput');
+      if (input) input.value = item.name;
+
+      if (actionType === 'walk' || actionType === 'drive') {
+        const targetObj = {
+          id: item.id,
+          name: item.name,
+          category: item.category,
+          address: item.address,
+          lat: item.lat,
+          lng: item.lng,
+          distance: item.distance
+        };
+        selectedRestroom = targetObj;
+        updateSpotlightCard();
+        startWalkingNavigation(targetObj, actionType);
+      } else {
+        isCenterLockOnUser = false;
+        panMapTo(item.lat, item.lng, 16);
+        currentUserPos = { lat: item.lat, lng: item.lng, label: item.name };
+        document.getElementById('currentLocationLabel').textContent = item.name;
+        applyFiltersAndRender();
+        fetchRealtimeNearbyPlaces(item.lat, item.lng, searchRadius, true);
+      }
+    }
 
     // 이용자 평점 저장소 & 현재 입력 중인 별점 상태
     const REVIEWS_STORAGE_KEY = 'geupddong_place_reviews_v1';
@@ -2099,17 +2385,15 @@
           way["name"~"다이소|Daiso",i](around:${r},${lat},${lng});
           node["brand"~"다이소|Daiso",i](around:${r},${lat},${lng});
           way["brand"~"다이소|Daiso",i](around:${r},${lat},${lng});
-        );out center 300;`;
+        );out center 250;`;
         const elements = await requestOverpassWithFallback(daisoQuery);
         elements.forEach((el) => {
           const pLat = el.lat ?? el.center?.lat;
           const pLng = el.lon ?? el.center?.lon;
           if (!Number.isFinite(pLat) || !Number.isFinite(pLng)) return;
           const tags = el.tags || {};
-          const rawName = String(tags.name || tags['name:ko'] || '다이소').trim();
-          if (/물류|창고/.test(rawName)) return;
+          const rawName = String(tags.name || tags['name:ko'] || '다이소 매장').trim();
           const addr = [tags['addr:city'], tags['addr:district'], tags['addr:street'], tags['addr:housenumber']].filter(Boolean).join(' ');
-
           fetched.push({
             id: `osm_daiso_${el.type}_${el.id}`,
             name: rawName,
@@ -2118,7 +2402,7 @@
             lat: pLat,
             lng: pLng,
             open24: false,
-            disabled: tags.wheelchair === 'yes',
+            disabled: true,
             diaper: false,
             bell: false,
             hours: tags.opening_hours || '10:00 ~ 22:00',
@@ -2147,31 +2431,79 @@
       allDaisoStores = Array.from(map.values());
     }
 
-    function startWalkingNavigation(target) {
+    function startWalkingNavigation(target, mode = 'walk') {
       if (!target) return;
       activeNavTarget = target;
+      activeNavMode = mode === 'drive' ? 'drive' : 'walk';
       navRouteCoords = [];
       navRouteTargetId = null;
+      navRouteEstimatedSec = null;
 
+      const isDrive = activeNavMode === 'drive';
       const banner = document.getElementById('walkingNavBanner');
       if (banner) {
-        banner.classList.remove('hidden');
+        banner.classList.remove('hidden', 'bg-blue-600/95', 'border-blue-400/50', 'bg-emerald-600/95', 'border-emerald-400/50');
+        banner.classList.add(
+          isDrive ? 'bg-emerald-600/95' : 'bg-blue-600/95',
+          isDrive ? 'border-emerald-400/50' : 'border-blue-400/50'
+        );
+        document.getElementById('navModeStatusLabel').textContent = isDrive
+          ? '🚗 차량 길안내 중 (35m 이탈 시 차도 재탐색)'
+          : '🚶 도보 길안내 중 (20m 이탈 시 재탐색)';
+
+        const walkBtn = document.getElementById('navSwitchWalkBtn');
+        const driveBtn = document.getElementById('navSwitchDriveBtn');
+        if (walkBtn && driveBtn) {
+          walkBtn.className = !isDrive
+            ? 'px-1.5 py-0.5 rounded-md text-[10px] font-black bg-white text-blue-700 transition'
+            : 'px-1.5 py-0.5 rounded-md text-[10px] font-black text-white/90 hover:text-white transition';
+          driveBtn.className = isDrive
+            ? 'px-1.5 py-0.5 rounded-md text-[10px] font-black bg-white text-emerald-700 transition'
+            : 'px-1.5 py-0.5 rounded-md text-[10px] font-black text-white/90 hover:text-white transition';
+        }
+
+        const extCarLink = document.getElementById('navExternalCarLink');
+        if (extCarLink) {
+          extCarLink.href = `https://map.kakao.com/link/to/${encodeURIComponent(target.name)},${target.lat},${target.lng}`;
+        }
+
         document.getElementById('navTargetName').textContent = target.name;
         const dist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng);
-        document.getElementById('navRemainDist').textContent = `남은 거리: ${formatDistanceText(dist)} (보행 경로 탐색 중...)`;
+        const estMin = isDrive ? Math.max(1, Math.round(dist / 450)) : Math.max(1, Math.round(dist / 67));
+        document.getElementById('navRemainDist').textContent = `남은 거리: ${formatDistanceText(dist)} · 약 ${estMin}분 (${isDrive ? '차도' : '보행'} 경로 탐색 중...)`;
       }
 
-      speakIfEnabled(`${target.name}까지 도보 길안내를 시작합니다.`);
+      speakIfEnabled(
+        isDrive
+          ? `${target.name}까지 차량 내비게이션 안내를 시작합니다. 경로상 신호·과속 단속카메라를 함께 안내합니다.`
+          : `${target.name}까지 도보 길안내를 시작합니다.`
+      );
+      clearSpeedCameraOverlays();
+      alertedCameraIds.clear();
+      document.getElementById('speedCameraAlertBanner')?.classList.add('hidden');
+      if (isDrive) {
+        fetchSpeedCamerasNearDriveArea(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng);
+      }
+
       updateWalkingNavProgress(true);
-      fetchWalkingRouteCoords(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng, target.id)
+      fetchNavigationRouteCoords(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng, target.id, activeNavMode)
         .then(() => updateWalkingNavProgress(true));
+    }
+
+    function switchActiveNavMode(mode) {
+      if (!activeNavTarget) return;
+      if (activeNavMode === mode) return;
+      startWalkingNavigation(activeNavTarget, mode);
     }
 
     function updateWalkingNavProgress(forceRebuild = false) {
       if (!activeNavTarget) return;
+      const isDrive = activeNavMode === 'drive';
+      const arrivalThreshold = isDrive ? 25 : 12;
+      const rerouteThreshold = isDrive ? 35 : 20;
 
       const directDist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng);
-      if (directDist <= 12) {
+      if (directDist <= arrivalThreshold) {
         showToast(`🎉 [${activeNavTarget.name}] 부근에 도착했습니다!`);
         speakIfEnabled(`${activeNavTarget.name} 부근에 도착했습니다.`);
         stopWalkingNavigation();
@@ -2183,7 +2515,8 @@
         { lat: activeNavTarget.lat, lng: activeNavTarget.lng }
       ];
 
-      if (navRouteTargetId === activeNavTarget.id && navRouteCoords.length >= 2) {
+      const routeKey = `${activeNavTarget.id}_${activeNavMode}`;
+      if (navRouteTargetId === routeKey && navRouteCoords.length >= 2) {
         let closestIdx = 0;
         let minDist = Infinity;
         for (let i = 0; i < navRouteCoords.length; i++) {
@@ -2194,10 +2527,13 @@
           }
         }
 
-        // 도보 20m 이탈 시에만 자동 경로 재탐색 후 경로선 재구축
-        if (minDist > 20 && !isFetchingNavRoute) {
-          showToast('경로를 20m 이탈하여 새로운 도보 경로를 다시 탐색합니다.');
-          fetchWalkingRouteCoords(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng, activeNavTarget.id)
+        if (minDist > rerouteThreshold && !isFetchingNavRoute) {
+          showToast(
+            isDrive
+              ? '차량 경로를 35m 이탈하여 새로운 차도 경로를 재탐색합니다.'
+              : '경로를 20m 이탈하여 새로운 도보 경로를 재탐색합니다.'
+          );
+          fetchNavigationRouteCoords(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng, activeNavTarget.id, activeNavMode)
             .then(() => updateWalkingNavProgress(true));
           return;
         } else {
@@ -2209,17 +2545,224 @@
       }
 
       drawWalkingNavPath(remainingPath, forceRebuild);
+      if (isDrive) {
+        checkSpeedCameraAlert(remainingPath);
+      }
       const remainMeters = remainingPath.length > 2 ? computeRemainingRoadMeters(remainingPath) : directDist;
-      document.getElementById('navRemainDist').textContent = `남은 거리: ${formatDistanceText(remainMeters)}`;
+      const estMin = isDrive
+        ? Math.max(1, Math.round(remainMeters / 450))
+        : Math.max(1, Math.round(remainMeters / 67));
+      document.getElementById('navRemainDist').textContent = `${isDrive ? '🚗 차량' : '🚶 도보'} 남은 거리: ${formatDistanceText(remainMeters)} · 약 ${estMin}분`;
     }
 
     function stopWalkingNavigation() {
       activeNavTarget = null;
       navRouteCoords = [];
       navRouteTargetId = null;
+      navRouteEstimatedSec = null;
       lastRenderedRouteSignature = '';
       clearWalkingNavPolylines();
+      clearSpeedCameraOverlays();
+      alertedCameraIds.clear();
+      document.getElementById('speedCameraAlertBanner')?.classList.add('hidden');
       document.getElementById('walkingNavBanner')?.classList.add('hidden');
+    }
+
+    function clearSpeedCameraOverlays() {
+      try {
+        speedCameraOverlays.forEach((ov) => {
+          if (mapEngine === 'kakao') ov.setMap(null);
+          else if (leafletMap) leafletMap.removeLayer(ov);
+        });
+      } catch (e) {}
+      speedCameraOverlays = [];
+      activeSpeedCameras = [];
+    }
+
+    function playSpeedCameraAlertTone() {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return;
+        const ctx = new AudioCtx();
+        const times = [0, 0.18, 0.36];
+        times.forEach((offset, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(idx === 2 ? 1046.5 : 880, ctx.currentTime + offset);
+          gain.gain.setValueAtTime(0.22, ctx.currentTime + offset);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.14);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(ctx.currentTime + offset);
+          osc.stop(ctx.currentTime + offset + 0.15);
+        });
+      } catch (e) {}
+    }
+
+    function speakSpeedCameraWarning(text) {
+      if (!('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ko-KR';
+        utter.rate = 1.08;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    async function fetchSpeedCamerasNearDriveArea(startLat, startLng, endLat, endLng) {
+      const midLat = (startLat + endLat) / 2;
+      const midLng = (startLng + endLng) / 2;
+      const halfDist = calcDistanceMeters(startLat, startLng, endLat, endLng) / 2;
+      const searchR = Math.min(15000, Math.max(1500, Math.round(halfDist + 1200)));
+      const found = [];
+
+      // 1) OpenStreetMap 신호·과속 단속카메라 노드 조회
+      try {
+        const camQuery = `[out:json][timeout:12];(
+          node["highway"="speed_camera"](around:${searchR},${midLat},${midLng});
+          node["enforcement"~"speed|traffic_signals"](around:${searchR},${midLat},${midLng});
+          node["man_made"="surveillance"]["surveillance:type"="camera"]["enforcement"](around:${searchR},${midLat},${midLng});
+        );out 200;`;
+        const elements = await requestOverpassWithFallback(camQuery);
+        elements.forEach((el) => {
+          if (!Number.isFinite(el.lat) || !Number.isFinite(el.lon)) return;
+          const tags = el.tags || {};
+          const maxSpeed = tags.maxspeed ? ` (${tags.maxspeed}km/h)` : '';
+          found.push({
+            id: `osm_cam_${el.id}`,
+            lat: el.lat,
+            lng: el.lon,
+            label: `신호·과속 단속카메라${maxSpeed}`
+          });
+        });
+      } catch (e) {}
+
+      // 2) 카카오 장소 검색 (신호위반단속카메라 / 과속단속카메라)
+      try {
+        if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
+          const ps = new kakao.maps.services.Places();
+          const searchCamKw = (kw) =>
+            new Promise((resolve) => {
+              ps.keywordSearch(
+                kw,
+                (data, status) => {
+                  const list = [];
+                  if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                    data.forEach((item) => {
+                      const name = String(item.place_name || '').trim();
+                      if (!/단속|카메라/.test(name)) return;
+                      list.push({
+                        id: `kakao_cam_${item.id}`,
+                        lat: parseFloat(item.y),
+                        lng: parseFloat(item.x),
+                        label: name
+                      });
+                    });
+                  }
+                  resolve(list);
+                },
+                { location: new kakao.maps.LatLng(midLat, midLng), radius: searchR }
+              );
+            });
+          const [c1, c2] = await Promise.all([
+            searchCamKw('신호위반단속카메라'),
+            searchCamKw('과속단속카메라')
+          ]);
+          found.push(...c1, ...c2);
+        }
+      } catch (e) {}
+
+      // 중복 제거 후 지도 마커 표시
+      const uniqueCams = [];
+      found.forEach((cam) => {
+        if (!uniqueCams.some((u) => calcDistanceMeters(u.lat, u.lng, cam.lat, cam.lng) < 40)) {
+          uniqueCams.push(cam);
+        }
+      });
+
+      if (!activeNavTarget || activeNavMode !== 'drive') return;
+      activeSpeedCameras = uniqueCams;
+      renderSpeedCameraMarkers(uniqueCams);
+      if (navRouteCoords.length >= 2) {
+        checkSpeedCameraAlert([{ lat: currentUserPos.lat, lng: currentUserPos.lng }, ...navRouteCoords]);
+      }
+    }
+
+    function renderSpeedCameraMarkers(cameras) {
+      speedCameraOverlays.forEach((ov) => {
+        try {
+          if (mapEngine === 'kakao') ov.setMap(null);
+          else if (leafletMap) leafletMap.removeLayer(ov);
+        } catch (e) {}
+      });
+      speedCameraOverlays = [];
+
+      cameras.forEach((cam) => {
+        const html = `<div style="display:inline-flex;align-items:center;gap:3px;background:#dc2626;color:#fff;font-size:10px;font-weight:900;padding:3px 7px;border-radius:9999px;border:2px solid #fff;box-shadow:0 3px 8px rgba(220,38,38,0.45);white-space:nowrap;"><span>📷</span><span>단속</span></div>`;
+        if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+          const ov = new kakao.maps.CustomOverlay({
+            position: new kakao.maps.LatLng(cam.lat, cam.lng),
+            content: html,
+            yAnchor: 1.1,
+            xAnchor: 0.5,
+            zIndex: 12
+          });
+          ov.setMap(kakaoMap);
+          speedCameraOverlays.push(ov);
+        } else if (leafletMap && window.L) {
+          const icon = L.divIcon({ className: '', iconSize: [54, 24], iconAnchor: [27, 24], html });
+          const m = L.marker([cam.lat, cam.lng], { icon, interactive: false }).addTo(leafletMap);
+          speedCameraOverlays.push(m);
+        }
+      });
+    }
+
+    function checkSpeedCameraAlert(remainingPath) {
+      const alertBanner = document.getElementById('speedCameraAlertBanner');
+      const alertText = document.getElementById('speedCameraAlertText');
+      if (!activeSpeedCameras || activeSpeedCameras.length === 0) {
+        alertBanner?.classList.add('hidden');
+        return;
+      }
+
+      let nearestCam = null;
+      let nearestDist = Infinity;
+
+      for (const cam of activeSpeedCameras) {
+        const distFromUser = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, cam.lat, cam.lng);
+        if (distFromUser > 320) continue;
+
+        // 이동 경로선(35m 이내) 상의 카메라인지 확인
+        let onRoute = false;
+        for (let i = 0; i < remainingPath.length; i++) {
+          if (calcDistanceMeters(remainingPath[i].lat, remainingPath[i].lng, cam.lat, cam.lng) <= 35) {
+            onRoute = true;
+            break;
+          }
+        }
+        if (onRoute && distFromUser < nearestDist) {
+          nearestDist = distFromUser;
+          nearestCam = cam;
+        }
+      }
+
+      if (nearestCam && nearestDist <= 300) {
+        const roundedDist = Math.max(10, Math.round(nearestDist / 10) * 10);
+        if (alertBanner && alertText) {
+          alertText.textContent = `전방 ${roundedDist}m ${nearestCam.label} 주의!`;
+          alertBanner.classList.remove('hidden');
+        }
+        if (!alertedCameraIds.has(nearestCam.id)) {
+          alertedCameraIds.add(nearestCam.id);
+          playSpeedCameraAlertTone();
+          speakSpeedCameraWarning(`전방 약 ${roundedDist}미터 앞에 신호 과속 단속카메라가 있습니다. 안전 운전하세요.`);
+          showToast(`📷 전방 ${roundedDist}m 신호·과속 단속카메라 주의!`);
+        }
+      } else {
+        alertBanner?.classList.add('hidden');
+      }
     }
 
     function toggleVoiceGuidance() {
@@ -2300,38 +2843,47 @@
     }
 
     function smoothRoutePoints(points) {
-      if (!Array.isArray(points) || points.length < 3) return points;
+      if (!Array.isArray(points) || points.length < 3) return points || [];
       const result = [points[0]];
-      for (let i = 0; i < points.length - 1; i++) {
-        const p0 = points[i];
-        const p1 = points[i + 1];
-        result.push({ lat: p0.lat * 0.75 + p1.lat * 0.25, lng: p0.lng * 0.75 + p1.lng * 0.25 });
+      for (let i = 1; i < points.length - 1; i++) {
+        const p0 = points[i - 1];
+        const p1 = points[i];
+        const p2 = points[i + 1];
         result.push({ lat: p0.lat * 0.25 + p1.lat * 0.75, lng: p0.lng * 0.25 + p1.lng * 0.75 });
+        result.push({ lat: p1.lat * 0.75 + p2.lat * 0.25, lng: p1.lng * 0.75 + p2.lng * 0.25 });
       }
       result.push(points[points.length - 1]);
       return result;
     }
 
-    async function fetchWalkingRouteCoords(startLat, startLng, endLat, endLng, targetId) {
+    async function fetchNavigationRouteCoords(startLat, startLng, endLat, endLng, targetId, mode = 'walk') {
       isFetchingNavRoute = true;
-      const urls = [
-        `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`,
-        `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`
-      ];
+      const isDrive = mode === 'drive';
+      const urls = isDrive
+        ? [
+            `https://routing.openstreetmap.de/routed-car/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`,
+            `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`
+          ]
+        : [
+            `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`,
+            `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`
+          ];
       try {
         for (const url of urls) {
           try {
             const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 5000);
+            const timer = setTimeout(() => controller.abort(), 5500);
             const res = await fetch(url, { signal: controller.signal });
             clearTimeout(timer);
             if (!res.ok) continue;
             const json = await res.json();
-            const coords = json?.routes?.[0]?.geometry?.coordinates;
+            const routeObj = json?.routes?.[0];
+            const coords = routeObj?.geometry?.coordinates;
             if (Array.isArray(coords) && coords.length >= 2) {
-              if (activeNavTarget && activeNavTarget.id === targetId) {
+              if (activeNavTarget && activeNavTarget.id === targetId && activeNavMode === mode) {
                 navRouteCoords = coords.map(([lng, lat]) => ({ lat, lng }));
-                navRouteTargetId = targetId;
+                navRouteTargetId = `${targetId}_${mode}`;
+                navRouteEstimatedSec = Number.isFinite(routeObj.duration) ? routeObj.duration : null;
               }
               break;
             }
@@ -2345,8 +2897,12 @@
     function drawWalkingNavPath(rawPoints, forceRebuild = false) {
       if (!Array.isArray(rawPoints) || rawPoints.length < 2) return;
       const pts = smoothRoutePoints(rawPoints);
+      const isDrive = activeNavMode === 'drive';
+      const glowColor = isDrive ? '#10b981' : '#3b82f6';
+      const mainColor = isDrive ? '#047857' : '#1d4ed8';
+      const arrowIntervalMeters = isDrive ? 45 : 28;
 
-      // 화살표 위치 계산 (약 28m 간격)
+      // 화살표 위치 계산
       const arrows = [];
       let accum = 0;
       for (let i = 0; i < rawPoints.length - 1; i++) {
@@ -2354,7 +2910,7 @@
         const b = rawPoints[i + 1];
         const seg = calcDistanceMeters(a.lat, a.lng, b.lat, b.lng);
         accum += seg;
-        if (accum >= 28 && seg > 4) {
+        if (accum >= arrowIntervalMeters && seg > 4) {
           accum = 0;
           arrows.push({
             lat: (a.lat + b.lat) / 2,
@@ -2375,8 +2931,8 @@
           navGlowPolyline = new kakao.maps.Polyline({
             path,
             strokeWeight: 18,
-            strokeColor: '#3b82f6',
-            strokeOpacity: 0.24,
+            strokeColor: glowColor,
+            strokeOpacity: 0.25,
             strokeStyle: 'solid'
           });
           navOutlinePolyline = new kakao.maps.Polyline({
@@ -2389,7 +2945,7 @@
           navPolyline = new kakao.maps.Polyline({
             path,
             strokeWeight: 7,
-            strokeColor: '#1d4ed8',
+            strokeColor: mainColor,
             strokeOpacity: 0.98,
             strokeStyle: 'solid'
           });
@@ -2402,7 +2958,7 @@
         navArrowOverlays = arrows.slice(0, 35).map((ar) => {
           const ov = new kakao.maps.CustomOverlay({
             position: new kakao.maps.LatLng(ar.lat, ar.lng),
-            content: `<div style="width:18px;height:18px;border-radius:9999px;background:#1d4ed8;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;transform:rotate(${ar.deg}deg);pointer-events:none;"><span style="color:#fff;font-size:10px;line-height:1;">▲</span></div>`,
+            content: `<div style="width:18px;height:18px;border-radius:9999px;background:${mainColor};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;transform:rotate(${ar.deg}deg);pointer-events:none;"><span style="color:#fff;font-size:10px;line-height:1;">▲</span></div>`,
             yAnchor: 0.5,
             xAnchor: 0.5,
             zIndex: 6
@@ -2418,9 +2974,9 @@
           navPolyline.setLatLngs(latLngs);
         } else {
           clearWalkingNavPolylines();
-          navGlowPolyline = L.polyline(latLngs, { color: '#3b82f6', weight: 18, opacity: 0.24, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
+          navGlowPolyline = L.polyline(latLngs, { color: glowColor, weight: 18, opacity: 0.25, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
           navOutlinePolyline = L.polyline(latLngs, { color: '#ffffff', weight: 12, opacity: 0.96, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
-          navPolyline = L.polyline(latLngs, { color: '#1d4ed8', weight: 7, opacity: 0.98, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
+          navPolyline = L.polyline(latLngs, { color: mainColor, weight: 7, opacity: 0.98, lineCap: 'round', lineJoin: 'round' }).addTo(leafletMap);
         }
 
         navArrowOverlays.forEach((ov) => leafletMap.removeLayer(ov));
@@ -2429,7 +2985,7 @@
             className: '',
             iconSize: [18, 18],
             iconAnchor: [9, 9],
-            html: `<div style="width:18px;height:18px;border-radius:9999px;background:#1d4ed8;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;transform:rotate(${ar.deg}deg);"><span style="color:#fff;font-size:10px;line-height:1;">▲</span></div>`
+            html: `<div style="width:18px;height:18px;border-radius:9999px;background:${mainColor};border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;transform:rotate(${ar.deg}deg);"><span style="color:#fff;font-size:10px;line-height:1;">▲</span></div>`
           });
           return L.marker([ar.lat, ar.lng], { icon, interactive: false }).addTo(leafletMap);
         });
@@ -2805,21 +3361,22 @@
       document.getElementById('detailAddress').textContent = selectedRestroom.address || '주소 정보 없음';
       document.getElementById('detailHours').textContent = `${selectedRestroom.hours || '운영시간 확인 필요'} (${openStatus.label})`;
       document.getElementById('detailPhone').textContent = selectedRestroom.phone || '전화번호 미등록';
-      document.getElementById('detailDistance').textContent = `내 위치에서 약 ${formatDistanceText(selectedRestroom.distance)} (도보 약 ${Math.max(1, Math.round(selectedRestroom.distance / 67))}분)`;
+      const walkMin = Math.max(1, Math.round(selectedRestroom.distance / 67));
+      const driveMin = Math.max(1, Math.round(selectedRestroom.distance / 450));
+      document.getElementById('detailDistance').textContent = `내 위치에서 약 ${formatDistanceText(selectedRestroom.distance)} (🚶도보 약 ${walkMin}분 · 🚗차량 약 ${driveMin}분)`;
 
       const tags = [];
       if (selectedRestroom.open24) tags.push('24시간 개방');
       if (selectedRestroom.disabled) tags.push('♿ 장애인 화장실');
       if (selectedRestroom.diaper) tags.push('👶 기저귀 교환대');
       if (selectedRestroom.bell) tags.push('🚨 안심 비상벨');
-      document.getElementById('detailFacilities').innerHTML = tags
+
+      const facContainer = document.getElementById('detailFacilities');
+      facContainer.innerHTML = tags
         .map((t) => `<span class="text-[11px] font-bold bg-slate-100 text-slate-700 px-2.5 py-1 rounded-lg">${t}</span>`)
         .join('');
 
-      const extLink = document.getElementById('kakaoExternalLink');
-      if (extLink) {
-        extLink.href = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
-      }
+      document.getElementById('kakaoExternalLink').href = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       renderDetailReviewSection(selectedRestroom);
       document.getElementById('detailModal')?.classList.remove('hidden');
     }
@@ -2828,14 +3385,14 @@
       document.getElementById('detailModal')?.classList.add('hidden');
     }
 
-    function startNavFromDetail() {
+    function startNavFromDetail(mode = 'walk') {
       closeDetailModal();
-      if (selectedRestroom) startWalkingNavigation(selectedRestroom);
+      if (selectedRestroom) startWalkingNavigation(selectedRestroom, mode);
     }
 
-    function startSelectedWalkingNav() {
-      if (selectedRestroom) startWalkingNavigation(selectedRestroom);
-      else showToast('안내할 화장실을 먼저 선택해 주세요.');
+    function startSelectedWalkingNav(mode = 'walk') {
+      if (selectedRestroom) startWalkingNavigation(selectedRestroom, mode);
+      else showToast('안내할 장소를 먼저 선택해 주세요.');
     }
 
     function cycleSelectedRestroom() {
