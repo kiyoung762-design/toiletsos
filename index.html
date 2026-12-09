@@ -2371,8 +2371,9 @@
             isCenterLockOnUser = true;
             if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
               kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
+              kakaoMap.setLevel(2, { animate: true }); // 약 50m(50:1) 상세 축척 복귀
             } else if (leafletMap) {
-              leafletMap.setView([currentUserPos.lat, currentUserPos.lng], 16);
+              leafletMap.setView([currentUserPos.lat, currentUserPos.lng], 18);
             }
           }
           searchAtCurrentMapCenter();
@@ -2982,4 +2983,4 @@
     };
   </script>
 </body>
-  </html>
+    </html>
