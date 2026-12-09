@@ -1350,15 +1350,13 @@
         return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name}" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:#e11d48;color:#ffffff;padding:${isSel ? '4px 10px' : '3px 8px'};border-radius:7px;border:${borderStyle};box-shadow:0 3px 10px rgba(225,29,72,0.4);font-size:11px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;${scaleStyle}">다이소</div>`;
       }
 
-      // 5) 약국: 녹색 십자(+) 심볼 + 영업중/마감시간/문닫음 직관 배지
+      // 5) 약국: 이름 없이 깔끔한 십자(+) 원형 심볼만 표시 (영업중: 에메랄드 / 마감임박: 앰버 / 문닫음: 슬레이트)
       if (appMode === 'pharmacy') {
         const ph = getPharmacyOperatingInfo(item);
         const bg = ph.closed ? '#64748b' : ph.closingSoon ? '#d97706' : '#059669';
-        const shortName = (item.name || '약국').replace(/약국$/, '').trim() || '약국';
-        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name} (${ph.closeTimeText})" style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:${bg};color:#ffffff;padding:${isSel ? '4px 9px' : '3px 7px'};border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px rgba(5,150,105,0.35);font-size:10px;font-weight:900;white-space:nowrap;${scaleStyle}">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:13px;height:13px;border-radius:9999px;background:#ffffff;color:${bg};font-size:11px;font-weight:900;line-height:1;">+</span>
-          <span style="max-width:62px;overflow:hidden;text-overflow:ellipsis;">${shortName}</span>
-          <span style="opacity:0.92;font-size:9px;">${ph.closed ? '문닫음' : ph.statusLabel.replace('까지 영업', '')}</span>
+        const size = isSel ? 34 : 28;
+        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name} (${ph.closeTimeText})" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};color:#ffffff;border:${borderStyle};box-shadow:0 3px 10px rgba(5,150,105,0.38);display:inline-flex;align-items:center;justify-content:center;${scaleStyle}">
+          <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:9999px;background:#ffffff;color:${bg};font-size:14px;font-weight:900;line-height:1;">+</span>
         </div>`;
       }
 
@@ -1700,7 +1698,16 @@
       document.getElementById('detailName').textContent = selectedRestroom.name;
       document.getElementById('detailAddress').textContent = selectedRestroom.address || '주소 정보 없음';
       document.getElementById('detailHours').textContent = phInfo ? `${phInfo.closeTimeText} · ${phInfo.scheduleText}` : (selectedRestroom.hours || '운영시간 확인 필요');
-      document.getElementById('detailPhone').textContent = selectedRestroom.phone || '전화번호 미등록';
+      const phoneEl = document.getElementById('detailPhone');
+      const rawPhone = (selectedRestroom.phone || '').trim();
+      const digitsOnly = rawPhone.replace(/[^0-9]/g, '');
+      if (phoneEl) {
+        if (digitsOnly) {
+          phoneEl.innerHTML = `<a href="tel:${digitsOnly}" class="font-black text-emerald-700 underline underline-offset-2 hover:text-emerald-800">${rawPhone} <span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md ml-1">📞 터치 시 바로전화</span></a>`;
+        } else {
+          phoneEl.textContent = rawPhone || '전화번호 미등록';
+        }
+      }
       document.getElementById('detailDistance').textContent = `현 위치에서 약 ${formatDistanceText(selectedRestroom.distance || 0)}`;
 
       const facWrap = document.getElementById('detailFacilities');
