@@ -1869,6 +1869,54 @@
     }
 
     // 11) 브랜드별 커피숍 · 편의점 · 다이소 및 화장실 데이터 탐색 & 렌더링
+    function searchKakaoKeywordAllPages(ps, kw, lat, lng, radiusMeters, maxPages = 3) {
+      return new Promise((resolve) => {
+        const items = [];
+        ps.keywordSearch(
+          kw,
+          (data, status, pagination) => {
+            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+              items.push(...data);
+              if (pagination && pagination.hasNextPage && pagination.current < maxPages) {
+                pagination.nextPage();
+                return;
+              }
+            }
+            resolve(items);
+          },
+          {
+            location: new kakao.maps.LatLng(lat, lng),
+            radius: radiusMeters,
+            sort: kakao.maps.services.SortBy.DISTANCE
+          }
+        );
+      });
+    }
+
+    function searchKakaoCategoryAllPages(ps, catCode, lat, lng, radiusMeters, maxPages = 3) {
+      return new Promise((resolve) => {
+        const items = [];
+        ps.categorySearch(
+          catCode,
+          (data, status, pagination) => {
+            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+              items.push(...data);
+              if (pagination && pagination.hasNextPage && pagination.current < maxPages) {
+                pagination.nextPage();
+                return;
+              }
+            }
+            resolve(items);
+          },
+          {
+            location: new kakao.maps.LatLng(lat, lng),
+            radius: radiusMeters,
+            sort: kakao.maps.services.SortBy.DISTANCE
+          }
+        );
+      });
+    }
+
     function getCoffeeBrandStyle(name) {
       const n = (name || '').toLowerCase();
       if (n.includes('스타벅스') || n.includes('starbucks')) return { bg: '#00704A', fg: '#ffffff', badge: '★', brand: '스타벅스' };
@@ -1896,75 +1944,74 @@
       return { bg: '#0D9488', fg: '#ffffff', badge: '24', brand: '편의점' };
     }
 
-    // 실시간 주변 공중·개방화장실 + 민간 눈치ZERO 건물 탐색
+    // 실시간 주변 공중·개방화장실 + 민간 눈치ZERO 건물 대량 탐색 (1~3페이지 전수 수집)
     async function fetchRealtimeNearbyRestrooms(lat, lng) {
       const collected = [];
-      const radiusMeters = Math.min(searchRadius, 10000);
+      const radiusMeters = Math.min(searchRadius, 15000);
 
       if (window.kakao?.maps?.services) {
         const ps = new kakao.maps.services.Places();
-        const searchKeyword = (kw, isPrivate = false, defaultCat = '공중화장실') =>
-          new Promise((resolve) => {
-            ps.keywordSearch(
-              kw,
-              (data, status) => {
-                if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
-                  data.forEach((item, idx) => {
-                    const name = item.place_name || '';
-                    if (
-                      name.includes('편의점') ||
-                      name.includes('GS25') ||
-                      name.includes('CU ') ||
-                      name.includes('세븐일레븐') ||
-                      name.includes('이마트24')
-                    ) {
-                      return;
-                    }
-                    let cat = defaultCat;
-                    if (name.includes('공원')) cat = '공원 공중화장실';
-                    else if (name.includes('행정복지센터') || name.includes('주민센터') || name.includes('구청') || name.includes('시청') || name.includes('도서관')) {
-                      cat = '관공서 · 공공기관';
-                    } else if (isPrivate) {
-                      cat = `민간 눈치ZERO · ${defaultCat}`;
-                    }
-                    collected.push({
-                      id: `kakao_rest_${item.id || `${kw}_${idx}`}`,
-                      name,
-                      category: cat,
-                      address: item.road_address_name || item.address_name || '',
-                      lat: parseFloat(item.y),
-                      lng: parseFloat(item.x),
-                      open24: name.includes('24') || name.includes('병원') || name.includes('공원') || name.includes('주유소'),
-                      disabled: true,
-                      diaper: name.includes('마트') || name.includes('백화점') || name.includes('행정복지센터') || name.includes('공원'),
-                      bell: true,
-                      hours: isPrivate ? '매장·시설 운영시간 내 개방' : '상시 또는 운영시간 내 개방',
-                      phone: item.phone || '관할 지자체 문의',
-                      isPrivate
-                    });
-                  });
-                }
-                resolve();
-              },
-              {
-                location: new kakao.maps.LatLng(lat, lng),
-                radius: radiusMeters,
-                sort: kakao.maps.services.SortBy.DISTANCE
-              }
-            );
+        const runKeywordGroup = async (kw, isPrivate = false, defaultCat = '공중화장실', pages = 3) => {
+          const rows = await searchKakaoKeywordAllPages(ps, kw, lat, lng, radiusMeters, pages);
+          rows.forEach((item, idx) => {
+            const name = item.place_name || '';
+            if (
+              name.includes('편의점') ||
+              name.includes('GS25') ||
+              name.includes('CU ') ||
+              name.includes('세븐일레븐') ||
+              name.includes('이마트24')
+            ) {
+              return;
+            }
+            let cat = defaultCat;
+            if (name.includes('공원')) cat = '공원 공중화장실';
+            else if (
+              name.includes('행정복지센터') ||
+              name.includes('주민센터') ||
+              name.includes('구청') ||
+              name.includes('시청') ||
+              name.includes('도서관') ||
+              name.includes('우체국') ||
+              name.includes('문화센터')
+            ) {
+              cat = '관공서 · 공공기관';
+            } else if (isPrivate) {
+              cat = `민간 눈치ZERO · ${defaultCat}`;
+            }
+            collected.push({
+              id: `kakao_rest_${item.id || `${kw}_${idx}`}`,
+              name,
+              category: cat,
+              address: item.road_address_name || item.address_name || '',
+              lat: parseFloat(item.y),
+              lng: parseFloat(item.x),
+              open24: name.includes('24') || name.includes('병원') || name.includes('공원') || name.includes('주유소'),
+              disabled: true,
+              diaper: name.includes('마트') || name.includes('백화점') || name.includes('행정복지센터') || name.includes('공원') || name.includes('도서관'),
+              bell: true,
+              hours: isPrivate ? '매장·시설 운영시간 내 개방' : '상시 또는 운영시간 내 개방',
+              phone: item.phone || '관할 지자체 문의',
+              isPrivate
+            });
           });
+        };
 
         const tasks = [
-          searchKeyword('공중화장실', false, '공중화장실'),
-          searchKeyword('개방화장실', false, '개방화장실'),
-          searchKeyword('행정복지센터', false, '관공서 · 공공기관'),
-          searchKeyword('공원 화장실', false, '공원 공중화장실')
+          runKeywordGroup('공중화장실', false, '공중화장실', 3),
+          runKeywordGroup('개방화장실', false, '개방화장실', 3),
+          runKeywordGroup('행정복지센터', false, '관공서 · 공공기관', 2),
+          runKeywordGroup('공원 화장실', false, '공원 공중화장실', 2),
+          runKeywordGroup('도서관', false, '관공서 · 공공기관', 2),
+          runKeywordGroup('지하철역', false, '역사 공중화장실', 2),
+          runKeywordGroup('공영주차장', false, '공영주차장 화장실', 2)
         ];
         if (includeEmergencyBuildings) {
           tasks.push(
-            searchKeyword('대형마트', true, '대형마트'),
-            searchKeyword('종합병원', true, '병원'),
-            searchKeyword('주유소', true, '주유소')
+            runKeywordGroup('대형마트', true, '대형마트', 2),
+            runKeywordGroup('종합병원', true, '병원', 2),
+            runKeywordGroup('백화점', true, '백화점', 2),
+            runKeywordGroup('주유소', true, '주유소', 3)
           );
         }
         await Promise.all(tasks);
@@ -1972,8 +2019,8 @@
 
       // OpenStreetMap Overpass 공중화장실 보완
       try {
-        const span = Math.max(0.015, radiusMeters / 111000);
-        const query = `[out:json][timeout:6];node["amenity"="toilets"](${lat - span},${lng - span},${lat + span},${lng + span});out body;`;
+        const span = Math.max(0.02, radiusMeters / 111000);
+        const query = `[out:json][timeout:8];node["amenity"="toilets"](${lat - span},${lng - span},${lat + span},${lng + span});out body;`;
         const res = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: query });
         if (res.ok) {
           const data = await res.json();
@@ -2002,7 +2049,7 @@
       collected.forEach((item) => {
         if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
         const isDup = merged.some(
-          (m) => m.name === item.name || calcDistanceMeters(m.lat, m.lng, item.lat, item.lng) < 25
+          (m) => m.name === item.name || calcDistanceMeters(m.lat, m.lng, item.lat, item.lng) < 20
         );
         if (!isDup) merged.push(item);
       });
@@ -2032,32 +2079,31 @@
 
     async function fetchRealtimeNearbyCoffeeShops(lat, lng) {
       const collected = [];
+      const radiusMeters = Math.min(searchRadius, 10000);
       if (window.kakao?.maps?.services) {
-        await new Promise((resolve) => {
-          const ps = new kakao.maps.services.Places();
-          ps.categorySearch(
-            'CE7',
-            (data, status) => {
-              if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
-                data.forEach((item, idx) => {
-                  const style = getCoffeeBrandStyle(item.place_name);
-                  collected.push({
-                    id: `coffee_${item.id || idx}`,
-                    name: item.place_name,
-                    category: `${style.brand} · 커피숍`,
-                    address: item.road_address_name || item.address_name || '',
-                    lat: parseFloat(item.y),
-                    lng: parseFloat(item.x),
-                    hours: '매장 영업시간 내 이용',
-                    phone: item.phone || '전화번호 미등록',
-                    brandStyle: style
-                  });
-                });
-              }
-              resolve();
-            },
-            { location: new kakao.maps.LatLng(lat, lng), radius: Math.min(searchRadius, 5000), sort: kakao.maps.services.SortBy.DISTANCE }
-          );
+        const ps = new kakao.maps.services.Places();
+        const [catRows, kwCoffeeRows, kwCafeRows] = await Promise.all([
+          searchKakaoCategoryAllPages(ps, 'CE7', lat, lng, radiusMeters, 3),
+          searchKakaoKeywordAllPages(ps, '커피', lat, lng, radiusMeters, 2),
+          searchKakaoKeywordAllPages(ps, '카페', lat, lng, radiusMeters, 2)
+        ]);
+        const seenIds = new Set();
+        [...catRows, ...kwCoffeeRows, ...kwCafeRows].forEach((item, idx) => {
+          const uid = item.id || `${item.place_name}_${item.y}_${item.x}`;
+          if (seenIds.has(uid)) return;
+          seenIds.add(uid);
+          const style = getCoffeeBrandStyle(item.place_name);
+          collected.push({
+            id: `coffee_${item.id || idx}`,
+            name: item.place_name,
+            category: `${style.brand} · 커피숍`,
+            address: item.road_address_name || item.address_name || '',
+            lat: parseFloat(item.y),
+            lng: parseFloat(item.x),
+            hours: '매장 영업시간 내 이용',
+            phone: item.phone || '전화번호 미등록',
+            brandStyle: style
+          });
         });
       }
       allCoffeeShops = collected;
@@ -2066,32 +2112,33 @@
 
     async function fetchRealtimeNearbyConvenienceStores(lat, lng) {
       const collected = [];
+      const radiusMeters = Math.min(searchRadius, 10000);
       if (window.kakao?.maps?.services) {
-        await new Promise((resolve) => {
-          const ps = new kakao.maps.services.Places();
-          ps.categorySearch(
-            'CS2',
-            (data, status) => {
-              if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
-                data.forEach((item, idx) => {
-                  const style = getConvenienceBrandStyle(item.place_name);
-                  collected.push({
-                    id: `conv_${item.id || idx}`,
-                    name: item.place_name,
-                    category: `${style.brand} · 편의점`,
-                    address: item.road_address_name || item.address_name || '',
-                    lat: parseFloat(item.y),
-                    lng: parseFloat(item.x),
-                    hours: '24시간 연중무휴 (점포별 상이)',
-                    phone: item.phone || '전화번호 미등록',
-                    brandStyle: style
-                  });
-                });
-              }
-              resolve();
-            },
-            { location: new kakao.maps.LatLng(lat, lng), radius: Math.min(searchRadius, 5000), sort: kakao.maps.services.SortBy.DISTANCE }
-          );
+        const ps = new kakao.maps.services.Places();
+        const [catRows, gsRows, cuRows, sevenRows, emartRows] = await Promise.all([
+          searchKakaoCategoryAllPages(ps, 'CS2', lat, lng, radiusMeters, 3),
+          searchKakaoKeywordAllPages(ps, 'GS25', lat, lng, radiusMeters, 2),
+          searchKakaoKeywordAllPages(ps, 'CU', lat, lng, radiusMeters, 2),
+          searchKakaoKeywordAllPages(ps, '세븐일레븐', lat, lng, radiusMeters, 2),
+          searchKakaoKeywordAllPages(ps, '이마트24', lat, lng, radiusMeters, 2)
+        ]);
+        const seenIds = new Set();
+        [...catRows, ...gsRows, ...cuRows, ...sevenRows, ...emartRows].forEach((item, idx) => {
+          const uid = item.id || `${item.place_name}_${item.y}_${item.x}`;
+          if (seenIds.has(uid)) return;
+          seenIds.add(uid);
+          const style = getConvenienceBrandStyle(item.place_name);
+          collected.push({
+            id: `conv_${item.id || idx}`,
+            name: item.place_name,
+            category: `${style.brand} · 편의점`,
+            address: item.road_address_name || item.address_name || '',
+            lat: parseFloat(item.y),
+            lng: parseFloat(item.x),
+            hours: '24시간 연중무휴 (점포별 상이)',
+            phone: item.phone || '전화번호 미등록',
+            brandStyle: style
+          });
         });
       }
       allConvenienceStores = collected;
@@ -2100,32 +2147,27 @@
 
     async function fetchRealtimeNearbyDaisoStores(lat, lng) {
       const collected = [];
+      const radiusMeters = Math.min(searchRadius, 15000);
       if (window.kakao?.maps?.services) {
-        await new Promise((resolve) => {
-          const ps = new kakao.maps.services.Places();
-          ps.keywordSearch(
-            '다이소',
-            (data, status) => {
-              if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
-                data.forEach((item, idx) => {
-                  if (!(item.place_name || '').includes('다이소')) return;
-                  collected.push({
-                    id: `daiso_${item.id || idx}`,
-                    name: item.place_name,
-                    category: '아성다이소 매장',
-                    address: item.road_address_name || item.address_name || '',
-                    lat: parseFloat(item.y),
-                    lng: parseFloat(item.x),
-                    hours: '10:00 ~ 22:00 (매장별 상이)',
-                    phone: item.phone || '1522-4400',
-                    brandStyle: { bg: '#E11D48', fg: '#ffffff', badge: '🛍️', brand: '다이소' }
-                  });
-                });
-              }
-              resolve();
-            },
-            { location: new kakao.maps.LatLng(lat, lng), radius: Math.min(searchRadius, 10000), sort: kakao.maps.services.SortBy.DISTANCE }
-          );
+        const ps = new kakao.maps.services.Places();
+        const rows = await searchKakaoKeywordAllPages(ps, '다이소', lat, lng, radiusMeters, 3);
+        const seenIds = new Set();
+        rows.forEach((item, idx) => {
+          if (!(item.place_name || '').includes('다이소')) return;
+          const uid = item.id || `${item.place_name}_${item.y}_${item.x}`;
+          if (seenIds.has(uid)) return;
+          seenIds.add(uid);
+          collected.push({
+            id: `daiso_${item.id || idx}`,
+            name: item.place_name,
+            category: '아성다이소 매장',
+            address: item.road_address_name || item.address_name || '',
+            lat: parseFloat(item.y),
+            lng: parseFloat(item.x),
+            hours: '10:00 ~ 22:00 (매장별 상이)',
+            phone: item.phone || '1522-4400',
+            brandStyle: { bg: '#E11D48', fg: '#ffffff', badge: '🛍️', brand: '다이소' }
+          });
         });
       }
       allDaisoStores = collected;
@@ -2268,7 +2310,7 @@
 
     function renderMapMarkers() {
       clearMapMarkers();
-      filteredRestrooms.slice(0, 60).forEach((item) => {
+      filteredRestrooms.slice(0, 250).forEach((item) => {
         const isPriv = item.isPrivate;
         const isGov = (item.category || '').includes('관공서');
         const bg = item.brandStyle ? item.brandStyle.bg : isPriv ? '#f97316' : isGov ? '#2563eb' : '#16a34a';
@@ -2507,6 +2549,258 @@
     }
 
     // 14) 필터 / 상세 모달 / 평점 / 공유 / 가짜전화 / 관리자 설정 핸들러
+    let currentReviewDraft = { clean: 5, taste: 5, mood: 5 };
+
+    function selectRestroomById(id, openModal = false) {
+      const target =
+        filteredRestrooms.find((r) => r.id === id) ||
+        allRestrooms.find((r) => r.id === id) ||
+        allCoffeeShops.find((r) => r.id === id) ||
+        allConvenienceStores.find((r) => r.id === id) ||
+        allDaisoStores.find((r) => r.id === id);
+      if (!target) return;
+
+      selectedRestroom = {
+        ...target,
+        distance: calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, target.lat, target.lng)
+      };
+
+      updateMobileSpotlightCard();
+      toggleMobileListDrawer(false);
+
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao?.maps) {
+        kakaoMap.panTo(new kakao.maps.LatLng(target.lat, target.lng));
+      } else if (leafletMap) {
+        leafletMap.panTo([target.lat, target.lng]);
+      }
+
+      if (openModal) {
+        openSelectedDetailModal();
+      }
+    }
+
+    function cycleSelectedRestroom() {
+      if (!filteredRestrooms.length) return;
+      const idx = filteredRestrooms.findIndex((r) => selectedRestroom && r.id === selectedRestroom.id);
+      const next = filteredRestrooms[(idx + 1) % filteredRestrooms.length];
+      if (next) selectRestroomById(next.id, false);
+    }
+
+    function openSelectedDetailModal() {
+      if (!selectedRestroom) return;
+      const item = selectedRestroom;
+      const dist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
+      const walkMin = Math.max(1, Math.round(dist / 67));
+
+      const catEl = document.getElementById('detailCategory');
+      const nameEl = document.getElementById('detailName');
+      const addrEl = document.getElementById('detailAddress');
+      const hoursEl = document.getElementById('detailHours');
+      const phoneEl = document.getElementById('detailPhone');
+      const distEl = document.getElementById('detailDistance');
+      const facEl = document.getElementById('detailFacilities');
+      const kakaoLink = document.getElementById('kakaoExternalLink');
+
+      if (catEl) catEl.textContent = item.category || '생활 편의시설';
+      if (nameEl) nameEl.textContent = item.name || '상세 정보';
+      if (addrEl) addrEl.textContent = item.address || '주소 정보 없음';
+      if (hoursEl) hoursEl.textContent = item.hours || '운영시간 정보 없음';
+      if (phoneEl) phoneEl.textContent = item.phone || '전화번호 미등록';
+      if (distEl) distEl.textContent = `현재 위치에서 ${formatDistanceText(dist)} (도보 약 ${walkMin}분)`;
+      if (kakaoLink) {
+        kakaoLink.href = `https://map.kakao.com/link/map/${encodeURIComponent(item.name)},${item.lat},${item.lng}`;
+      }
+
+      if (facEl) {
+        const tags = [];
+        if (item.open24) tags.push('🌙 24시간 개방');
+        if (item.disabled) tags.push('♿ 장애인 화장실');
+        if (item.diaper) tags.push('👶 기저귀 교환대');
+        if (item.bell) tags.push('🚨 안심 비상벨');
+        if (item.isPrivate) tags.push('🏢 민간 눈치ZERO');
+        facEl.innerHTML = tags
+          .map((t) => `<span class="text-[11px] font-bold bg-blue-50 text-blue-700 px-2.5 py-1 rounded-lg">${t}</span>`)
+          .join('');
+      }
+
+      // 장소 유형별 별점 폼 전환 (화장실: 청결 / 커피숍: 맛·분위기)
+      const isCoffee = (item.id || '').startsWith('coffee_') || (item.category || '').includes('커피');
+      const isConvOrDaiso = (item.id || '').startsWith('conv_') || (item.id || '').startsWith('daiso_');
+      const reviewSec = document.getElementById('detailReviewSection');
+      const formRest = document.getElementById('reviewFormRestroom');
+      const formCoffee = document.getElementById('reviewFormCoffee');
+
+      if (reviewSec) {
+        reviewSec.classList.toggle('hidden', isConvOrDaiso);
+      }
+      if (formRest && formCoffee) {
+        formRest.classList.toggle('hidden', isCoffee);
+        formCoffee.classList.toggle('hidden', !isCoffee);
+      }
+
+      currentReviewDraft = { clean: 5, taste: 5, mood: 5 };
+      renderReviewStarButtons();
+      renderPlaceReviewsInModal(item.id, isCoffee);
+
+      document.getElementById('detailModal')?.classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal')?.classList.add('hidden');
+    }
+
+    function setReviewStar(type, val) {
+      currentReviewDraft[type] = val;
+      renderReviewStarButtons();
+    }
+
+    function renderReviewStarButtons() {
+      const map = [
+        ['starsCleanliness', currentReviewDraft.clean],
+        ['starsTaste', currentReviewDraft.taste],
+        ['starsMood', currentReviewDraft.mood]
+      ];
+      map.forEach(([elId, score]) => {
+        const wrap = document.getElementById(elId);
+        if (!wrap) return;
+        wrap.querySelectorAll('.star-btn').forEach((btn, idx) => {
+          btn.classList.toggle('text-amber-400', idx < score);
+          btn.classList.toggle('text-slate-300', idx >= score);
+        });
+      });
+    }
+
+    function submitPlaceReview() {
+      if (!selectedRestroom) return;
+      const isCoffee =
+        (selectedRestroom.id || '').startsWith('coffee_') || (selectedRestroom.category || '').includes('커피');
+      const comment = (document.getElementById('reviewCommentInput')?.value || '').trim();
+      const score = isCoffee
+        ? (currentReviewDraft.taste + currentReviewDraft.mood) / 2
+        : currentReviewDraft.clean;
+
+      const list = getPlaceReviews(selectedRestroom.id);
+      list.unshift({
+        score,
+        clean: currentReviewDraft.clean,
+        taste: currentReviewDraft.taste,
+        mood: currentReviewDraft.mood,
+        comment,
+        createdAt: new Date().toLocaleDateString('ko-KR')
+      });
+      try {
+        localStorage.setItem(`spoton_reviews_${selectedRestroom.id}`, JSON.stringify(list.slice(0, 50)));
+      } catch (e) {}
+
+      const inp = document.getElementById('reviewCommentInput');
+      if (inp) inp.value = '';
+      renderPlaceReviewsInModal(selectedRestroom.id, isCoffee);
+      renderRestroomLists();
+      updateMobileSpotlightCard();
+      showToast('⭐ 소중한 평점이 등록되었습니다!');
+    }
+
+    function renderPlaceReviewsInModal(placeId, isCoffee) {
+      const list = getPlaceReviews(placeId);
+      const badge = document.getElementById('detailAvgRatingBadge');
+      const subAvg = document.getElementById('detailRatingSubAvg');
+      const listEl = document.getElementById('recentReviewsList');
+
+      if (!list.length) {
+        if (badge) badge.textContent = '★ 0.0 (0명)';
+        if (subAvg) subAvg.textContent = '첫 평가를 남겨주세요!';
+        if (listEl) listEl.innerHTML = '';
+        return;
+      }
+
+      const avg = list.reduce((a, b) => a + (Number(b.score) || 0), 0) / list.length;
+      if (badge) badge.textContent = `★ ${avg.toFixed(1)} (${list.length}명)`;
+
+      if (subAvg) {
+        if (isCoffee) {
+          const avgTaste = list.reduce((a, b) => a + (Number(b.taste) || b.score || 0), 0) / list.length;
+          const avgMood = list.reduce((a, b) => a + (Number(b.mood) || b.score || 0), 0) / list.length;
+          subAvg.textContent = `맛 ★${avgTaste.toFixed(1)} · 분위기 ★${avgMood.toFixed(1)}`;
+        } else {
+          subAvg.textContent = `청결도 평균 ★${avg.toFixed(1)}`;
+        }
+      }
+
+      if (listEl) {
+        listEl.innerHTML = list
+          .slice(0, 5)
+          .map(
+            (r) =>
+              `<div class="bg-white/80 px-2.5 py-1.5 rounded-lg border border-amber-100 flex items-center justify-between gap-2"><span class="truncate">${r.comment || (isCoffee ? '맛과 분위기가 좋아요!' : '깔끔하고 이용하기 편해요!')}</span><span class="font-black text-amber-600 shrink-0">★${Number(r.score).toFixed(1)}</span></div>`
+          )
+          .join('');
+      }
+    }
+
+    function startNavFromDetail(mode = 'walk') {
+      if (!selectedRestroom) return;
+      const target = { ...selectedRestroom };
+      closeDetailModal();
+      startWalkingNavigation(target, mode);
+    }
+
+    function startSelectedWalkingNav(mode = 'walk') {
+      if (!selectedRestroom) {
+        showToast('안내할 장소를 먼저 선택해 주세요.');
+        return;
+      }
+      startWalkingNavigation(selectedRestroom, mode);
+    }
+
+    function startNavById(id, mode = 'walk') {
+      selectRestroomById(id, false);
+      if (selectedRestroom) {
+        startWalkingNavigation(selectedRestroom, mode);
+      }
+    }
+
+    function toggleMobileListDrawer(open) {
+      const drawer = document.getElementById('mobileListDrawer');
+      if (!drawer) return;
+      drawer.classList.toggle('hidden', !open);
+    }
+
+    function toggleOptionFilter(key) {
+      activeFilters[key] = !activeFilters[key];
+      const btn = document.getElementById(`filter_${key}`);
+      if (btn) {
+        btn.className = activeFilters[key]
+          ? 'opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-blue-600 border border-blue-600 text-white'
+          : 'opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600';
+      }
+      applyFiltersAndRender();
+    }
+
+    function toggleNearbyEmergencyBuildings() {
+      includeEmergencyBuildings = !includeEmergencyBuildings;
+      const btn = document.getElementById('nearbyPlacesBtn');
+      if (btn) {
+        btn.textContent = includeEmergencyBuildings ? '🏢 민간 눈치ZERO ON' : '🏢 민간 눈치ZERO OFF';
+        btn.className = includeEmergencyBuildings
+          ? 'restroom-only-filter shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-orange-500 border border-orange-500 text-white shadow-xs transition'
+          : 'restroom-only-filter shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600 transition';
+      }
+      fetchRealtimeNearbyRestrooms(currentUserPos.lat, currentUserPos.lng);
+    }
+
+    function findNearestEmergency() {
+      if (appMode !== 'restroom') switchAppMode('restroom');
+      const nearest = filteredRestrooms[0] || allRestrooms[0];
+      if (!nearest) {
+        showToast('주변 화장실을 찾고 있습니다. 잠시만 기다려 주세요.');
+        return;
+      }
+      selectedRestroom = nearest;
+      updateMobileSpotlightCard();
+      startWalkingNavigation(nearest, 'walk');
+      showToast(`🚨 가장 가까운 화장실(${nearest.name})로 즉시 안내합니다!`);
+    }
+
     function setSearchRadius(rad) {
       searchRadius = rad;
       [1000, 3000, 5000, 15000].forEach((r) => {
@@ -2653,4 +2947,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
