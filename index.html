@@ -2633,28 +2633,45 @@
     }
 
     function computeForwardHeadingDegrees(remainingPath) {
-      if (Array.isArray(remainingPath) && remainingPath.length >= 2) {
-        for (let i = 1; i < remainingPath.length; i++) {
+      // 직진 주행 중 GPS 미세 흔들림으로 지도가 빙빙 돌지 않도록
+      // 현재 주행 중인 실제 도로 세그먼트(navRouteCoords[i] -> navRouteCoords[i+1])의 고유 방위각을 사용
+      if (Array.isArray(navRouteCoords) && navRouteCoords.length >= 2) {
+        let bestIdx = 0;
+        let minDist = Infinity;
+        for (let i = 0; i < navRouteCoords.length - 1; i++) {
           const d = calcDistanceMeters(
-            remainingPath[0].lat,
-            remainingPath[0].lng,
-            remainingPath[i].lat,
-            remainingPath[i].lng
+            currentUserPos.lat,
+            currentUserPos.lng,
+            navRouteCoords[i].lat,
+            navRouteCoords[i].lng
           );
-          if (d >= 8) {
+          if (d < minDist) {
+            minDist = d;
+            bestIdx = i;
+          }
+        }
+        // 현재 포인트에서 최소 15m 이상 앞선 도로 방향 벡터 계산 (노이즈 차단)
+        for (let j = bestIdx + 1; j < navRouteCoords.length; j++) {
+          const segDist = calcDistanceMeters(
+            navRouteCoords[bestIdx].lat,
+            navRouteCoords[bestIdx].lng,
+            navRouteCoords[j].lat,
+            navRouteCoords[j].lng
+          );
+          if (segDist >= 15) {
             return calcBearingDegrees(
-              remainingPath[0].lat,
-              remainingPath[0].lng,
-              remainingPath[i].lat,
-              remainingPath[i].lng
+              navRouteCoords[bestIdx].lat,
+              navRouteCoords[bestIdx].lng,
+              navRouteCoords[j].lat,
+              navRouteCoords[j].lng
             );
           }
         }
         return calcBearingDegrees(
-          remainingPath[0].lat,
-          remainingPath[0].lng,
-          remainingPath[1].lat,
-          remainingPath[1].lng
+          navRouteCoords[bestIdx].lat,
+          navRouteCoords[bestIdx].lng,
+          navRouteCoords[navRouteCoords.length - 1].lat,
+          navRouteCoords[navRouteCoords.length - 1].lng
         );
       }
       if (activeNavTarget) {
@@ -2665,19 +2682,17 @@
           activeNavTarget.lng
         );
       }
-      return currentHeadingDeg || 0;
+      return smoothMapHeadingDeg || 0;
     }
 
     function updateSmoothMapRotation(targetHeadingDeg) {
       const rotateLayer = document.getElementById('mapRotateLayer');
       if (!rotateLayer || !activeNavTarget || !isHeadingUpEnabled) return;
       const target = ((targetHeadingDeg % 360) + 360) % 360;
-      let delta = ((target - smoothMapHeadingDeg + 540) % 360) - 180;
-      if (Math.abs(delta) < 1.5) {
-        smoothMapHeadingDeg = target;
-      } else {
-        smoothMapHeadingDeg = (smoothMapHeadingDeg + delta * 0.65 + 360) % 360;
-      }
+      const delta = ((target - smoothMapHeadingDeg + 540) % 360) - 180;
+      // 6도 미만 미세 각도 변화는 무시하여 직진 주행 중 지도가 흔들리거나 돌지 않게 고정
+      if (Math.abs(delta) < 6) return;
+      smoothMapHeadingDeg = (smoothMapHeadingDeg + delta * 0.45 + 360) % 360;
       rotateLayer.style.transform = `rotate(${-smoothMapHeadingDeg}deg)`;
     }
 
@@ -3043,6 +3058,9 @@
 
     function initPhoneCompassSensor() {
       const handleOrientation = (ev) => {
+        // 길안내(주행) 중에는 폰 흔들림에 의해 지도가 빙빙 돌지 않도록 나침반 센서 개입을 완전 차단
+        if (activeNavTarget) return;
+
         let heading = null;
         if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
           heading = ev.webkitCompassHeading;
@@ -3052,15 +3070,8 @@
         if (heading === null) return;
         const screenAngle = screen.orientation?.angle || window.orientation || 0;
         deviceCompassHeadingDeg = (heading + screenAngle + 360) % 360;
-
-        if (!activeNavTarget) {
-          currentHeadingDeg = deviceCompassHeadingDeg;
-          updateUserLocationMarker();
-        } else if (currentSpeedKmh < 4 && (!Array.isArray(navRouteCoords) || navRouteCoords.length < 2)) {
-          currentHeadingDeg = deviceCompassHeadingDeg;
-          updateSmoothMapRotation(currentHeadingDeg);
-          updateUserLocationMarker();
-        }
+        currentHeadingDeg = deviceCompassHeadingDeg;
+        updateUserLocationMarker();
       };
 
       try {
