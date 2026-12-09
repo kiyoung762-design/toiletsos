@@ -2514,37 +2514,55 @@
         { lat: startPos.lat, lng: startPos.lng },
         { lat: destPos.lat, lng: destPos.lng }
       ];
-      try {
-        const url = mode === 'walk'
-          ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`
-          : `https://router.project-osrm.org/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('route_fetch_failed');
-        const json = await res.json();
-        const route = json?.routes?.[0];
-        const rawCoords = route?.geometry?.coordinates;
-        if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
-          const mapped = rawCoords.map(([lng, lat]) => ({ lat, lng }));
-          const dist = Number(route.distance) || straightDist;
-          // 도보 모드에서 110m 이내 초근접이거나 직선거리 대비 비정상 우회 시 최단 직통 도보 보정
-          if (mode === 'walk' && (straightDist < 110 || dist > straightDist * 2.3)) {
-            return {
-              coords: fallbackCoords,
-              distance: straightDist,
-              durationSec: Math.max(45, Math.round(straightDist / 1.25))
-            };
+
+      // 인도(보행자 도로) 및 차량 도로 실제 경로 API 후보 목록 (가장 가까운 경로 우선 채택)
+      const candidateUrls = mode === 'walk'
+        ? [
+            `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`,
+            `https://router.project-osrm.org/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`
+          ]
+        : [
+            `https://router.project-osrm.org/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`,
+            `https://routing.openstreetmap.de/routed-car/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`
+          ];
+
+      for (const url of candidateUrls) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5000);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+
+          const json = await res.json();
+          const routes = Array.isArray(json?.routes) ? json.routes : [];
+          if (!routes.length) continue;
+
+          // 여러 대안 경로 중 거리가 가장 짧은 최단 인도 경로 선택
+          const shortestRoute = routes.reduce((best, cur) =>
+            (Number(cur.distance) || Infinity) < (Number(best.distance) || Infinity) ? cur : best
+          , routes[0]);
+
+          const rawCoords = shortestRoute?.geometry?.coordinates;
+          if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+            const mapped = [
+              { lat: startPos.lat, lng: startPos.lng },
+              ...rawCoords.map(([lng, lat]) => ({ lat, lng })),
+              { lat: destPos.lat, lng: destPos.lng }
+            ];
+            const dist = Math.max(10, Number(shortestRoute.distance) || straightDist);
+            const dur = mode === 'walk'
+              ? Math.max(40, Math.round(dist / 1.25))
+              : Math.max(45, Math.round(Number(shortestRoute.duration) || dist / 8.5));
+            return { coords: mapped, distance: dist, durationSec: dur, isRoadSnapped: true };
           }
-          const dur = mode === 'walk'
-            ? Math.max(60, Math.round(dist / 1.25))
-            : Math.max(60, Math.round(Number(route.duration) || dist / 8.5));
-          return { coords: mapped, distance: dist, durationSec: dur };
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       const fallbackDur = mode === 'walk'
         ? Math.max(45, Math.round(straightDist / 1.25))
         : Math.max(60, Math.round(straightDist / 8.0));
-      return { coords: fallbackCoords, distance: straightDist, durationSec: fallbackDur };
+      return { coords: fallbackCoords, distance: straightDist, durationSec: fallbackDur, isRoadSnapped: false };
     }
 
     async function startInAppRoute(mode = 'walk') {
@@ -2557,6 +2575,87 @@
 
       // 안내 시작 즉시 주위 검색된 마커들을 지우고 경로선과 목적지만 깔끔하게 집중 표시
       activeInAppRoute = { mode, dest, coords: [] };
+      clearInAppRouteGraphics();
+      renderMapMarkers();
+
+      const banner = document.getElementById('inAppRouteBanner');
+      const walkBtn = document.getElementById('routeModeBtn_walk');
+      const driveBtn = document.getElementById('routeModeBtn_drive');
+      const destNameEl = document.getElementById('inAppRouteDestName');
+      const subInfoEl = document.getElementById('inAppRouteSubInfo');
+      const durEl = document.getElementById('inAppRouteDuration');
+      const distEl = document.getElementById('inAppRouteDistance');
+
+      if (banner) banner.classList.remove('hidden');
+      if (walkBtn && driveBtn) {
+        walkBtn.className = isWalk
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
+        driveBtn.className = !isWalk
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
+      }
+      // 인도(보행자 도로) 및 차량 도로(차도) 실제 경로 API 후보 목록
+      const candidateUrls = mode === 'walk'
+        ? [
+            `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true&steps=true`,
+            `https://router.project-osrm.org/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true&steps=true`
+          ]
+        : [
+            `https://routing.openstreetmap.de/routed-car/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true&steps=true`,
+            `https://router.project-osrm.org/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true&steps=true`
+          ];
+
+      for (const url of candidateUrls) {
+        try {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 5500);
+          const res = await fetch(url, { signal: controller.signal });
+          clearTimeout(timer);
+          if (!res.ok) continue;
+
+          const json = await res.json();
+          const routes = Array.isArray(json?.routes) ? json.routes : [];
+          if (!routes.length) continue;
+
+          // 여러 대안 경로 중 거리가 가장 짧은 최단 인도/차도 경로 선택
+          const shortestRoute = routes.reduce((best, cur) =>
+            (Number(cur.distance) || Infinity) < (Number(best.distance) || Infinity) ? cur : best
+          , routes[0]);
+
+          const rawCoords = shortestRoute?.geometry?.coordinates;
+          if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+            const mapped = [
+              { lat: startPos.lat, lng: startPos.lng },
+              ...rawCoords.map(([lng, lat]) => ({ lat, lng })),
+              { lat: destPos.lat, lng: destPos.lng }
+            ];
+            const dist = Math.max(10, Number(shortestRoute.distance) || straightDist);
+            const dur = mode === 'walk'
+              ? Math.max(40, Math.round(dist / 1.25))
+              : Math.max(45, Math.round(Number(shortestRoute.duration) || dist / 8.5));
+            return { coords: mapped, distance: dist, durationSec: dur, isRoadSnapped: true };
+          }
+        } catch (e) {}
+      }
+
+      const fallbackDur = mode === 'walk'
+        ? Math.max(45, Math.round(straightDist / 1.25))
+        : Math.max(60, Math.round(straightDist / 8.0));
+      return { coords: fallbackCoords, distance: straightDist, durationSec: fallbackDur, isRoadSnapped: false };
+    }
+
+    async function startInAppRoute(mode = 'walk') {
+      if (!selectedRestroom) {
+        showToast('먼저 지도에서 목적지를 선택해 주세요.');
+        return;
+      }
+      const dest = { ...selectedRestroom };
+      const isWalk = mode === 'walk';
+
+      // 안내 시작 즉시 주위 검색된 마커들을 지우고 경로선과 목적지만 깔끔하게 집중 표시
+      activeInAppRoute = { mode, dest, coords: [] };
+      clearInAppRouteGraphics();
       renderMapMarkers();
 
       const banner = document.getElementById('inAppRouteBanner');
@@ -2577,22 +2676,19 @@
           : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
       }
       if (destNameEl) destNameEl.textContent = `${isWalk ? '🚶' : '🚗'} ${dest.name}`;
+      if (durEl) durEl.textContent = '탐색중';
+      if (distEl) distEl.textContent = formatDistanceText(calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, dest.lat, dest.lng));
       if (subInfoEl) {
         subInfoEl.className = isWalk
           ? 'text-[11px] font-bold text-emerald-700 truncate mt-0.5'
           : 'text-[11px] font-bold text-blue-700 truncate mt-0.5';
-        subInfoEl.textContent = isWalk ? '보행자 전용 경로 탐색 중...' : '자동차 도로 경로 탐색 중...';
+        subInfoEl.textContent = isWalk ? '인도(보행자 도로) 최단 경로 탐색 중...' : '차도(자동차 도로) 최단 경로 탐색 중...';
       }
 
-      // 즉시 직선 경로 먼저 표시 후 실제 도로/보행자 경로로 갱신
-      const initCoords = [
-        { lat: currentUserPos.lat, lng: currentUserPos.lng },
-        { lat: dest.lat, lng: dest.lng }
-      ];
-      drawInAppRouteOnMap(initCoords, mode);
-      fitMapToBounds(initCoords);
-
+      // 도보는 인도(foot), 자동차는 차도(driving) 실제 도로 경로 좌표를 받아온 뒤 렌더링
       const routeInfo = await fetchInAppRouteData(currentUserPos, dest, mode);
+      if (!activeInAppRoute || activeInAppRoute.dest.id !== dest.id) return;
+
       activeInAppRoute = { mode, dest, coords: routeInfo.coords };
 
       drawInAppRouteOnMap(routeInfo.coords, mode);
@@ -2605,14 +2701,14 @@
       if (subInfoEl) {
         if (isWalk) {
           const steps = Math.max(10, Math.round(routeInfo.distance / 0.72));
-          subInfoEl.textContent = `보행자 최단 경로 · 약 ${steps.toLocaleString()}걸음`;
+          subInfoEl.textContent = `${routeInfo.isRoadSnapped ? '인도(보행자 도로) 최단 경로' : '도보 안내'} · 약 ${steps.toLocaleString()}걸음`;
         } else {
-          subInfoEl.textContent = `자동차 도로 추천 경로 · ${dest.address || '도로 안내'}`;
+          subInfoEl.textContent = `${routeInfo.isRoadSnapped ? '차도(자동차 도로) 최단 경로' : '차량 안내'} · ${dest.address || '도로 안내'}`;
         }
       }
 
       playTmapChimeSound(false);
-      speakInAppGuide(`${dest.name}까지 ${isWalk ? '도보' : '자동차'} 경로 안내를 시작합니다. 거리는 약 ${distText}, 예상 시간은 ${mins}분입니다.`);
+      speakInAppGuide(`${dest.name}까지 ${isWalk ? '인도를 따라 도보' : '차도를 따라 자동차'} 경로 안내를 시작합니다. 거리는 약 ${distText}, 예상 시간은 ${mins}분입니다.`);
     }
 
     function refreshInAppRouteRemaining() {
