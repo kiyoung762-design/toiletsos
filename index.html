@@ -49,14 +49,8 @@
       width: 100%;
       flex: 1 1 auto;
       min-height: 360px;
-      height: calc(100vh - 96px);
-      height: calc(100dvh - 96px);
-    }
-    @media (min-width: 768px) {
-      #mapWrapper {
-        height: calc(100vh - 56px);
-        height: calc(100dvh - 56px);
-      }
+      height: calc(100vh - 56px);
+      height: calc(100dvh - 56px);
     }
     #mapSection, #mapInnerWrapper, #mapRotateLayer {
       position: relative;
@@ -106,57 +100,47 @@
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 1. 모바일 최적화 반응형 헤더 (모바일 2단 컴팩트 / PC 1줄 슬림) -->
+  <!-- 1. 초슬림 1줄 헤더 -->
   <!-- ===================================================================== -->
-  <header id="appHeader" class="bg-white border-b border-slate-200 px-3 py-2 md:h-14 md:py-0 md:px-4 flex flex-col md:flex-row md:items-center md:justify-between gap-1.5 md:gap-2 z-30 shrink-0 shadow-2xs">
-    <!-- 상단 1줄: 로고 + 현재 위치 + 가짜전화 + 최단거리 긴급안내 -->
-    <div class="flex items-center justify-between gap-2 w-full md:w-auto min-w-0">
-      <div class="flex items-center gap-2 min-w-0 flex-1">
-        <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0 active:scale-95 transition" title="급할땐">
-          <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 via-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-base shadow-xs">⚡</span>
-          <span class="font-black text-slate-900 text-sm tracking-tight">급할땐</span>
-        </button>
-        <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치를 지도 중심으로 고정" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold min-w-0 flex-1 md:flex-initial md:max-w-[240px] transition">
-          <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
-          <span id="currentLocationLabel" class="truncate">전남광주특별시 광산구</span>
-          <span id="trialStatusBadge" class="hidden shrink-0 text-[10px] font-black bg-amber-500 text-white px-1.5 py-0.5 rounded-md">체험중</span>
-        </button>
-      </div>
-
-      <!-- 우측 액션 버튼 (모바일 & PC 공용) -->
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button id="devConfigOpenBtn" onclick="openDevSettingsModal()" class="hidden items-center gap-1 bg-slate-800 text-white text-xs font-bold px-2.5 py-2 rounded-xl active:scale-95">
-          <i class="fa-solid fa-gear"></i>
-          <span class="hidden sm:inline">관리자</span>
-        </button>
-
-        <button onclick="triggerFakeCallShield()" title="급히 자리 피하기 (가짜 전화)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center active:scale-95 transition">
-          <i class="fa-solid fa-phone-volume text-xs"></i>
-        </button>
-
-        <button onclick="findNearestEmergency()" title="현재 선택한 카테고리에서 가장 가까운 곳 즉시 안내" class="h-9 px-2.5 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center gap-1 active:scale-95 transition sos-pulse">
-          <i class="fa-solid fa-bolt text-xs"></i>
-          <span class="text-[11px] font-black md:hidden">최단안내</span>
-        </button>
-      </div>
+  <header id="appHeader" class="bg-white border-b border-slate-200 px-3 h-14 flex items-center justify-between gap-2 z-30 shrink-0 shadow-2xs">
+    <div class="flex items-center gap-2 min-w-0">
+      <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0" title="급할땐">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 via-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-base shadow-xs">⚡</span>
+        <span class="font-black text-slate-900 text-sm tracking-tight hidden sm:inline">급할땐</span>
+      </button>
+      <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치를 지도 중심으로 고정" class="flex items-center gap-1.5 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold max-w-[175px] sm:max-w-[240px] transition">
+        <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
+        <span id="currentLocationLabel" class="truncate">전남광주특별시 광산구</span>
+        <span id="trialStatusBadge" class="hidden shrink-0 text-[10px] font-black bg-amber-500 text-white px-1.5 py-0.5 rounded-md">체험중</span>
+      </button>
     </div>
 
-    <!-- 모바일 2줄 / PC 중앙: 반경 및 필터 칩 -->
-    <div class="flex items-center justify-between md:justify-start gap-1.5 overflow-x-auto no-scrollbar w-full md:flex-1 min-w-0">
-      <div class="flex items-center gap-1 shrink-0">
-        <button onclick="setSearchRadius(1000)" id="rad_1000" class="rad-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-slate-100 text-slate-600 active:scale-95">1km</button>
-        <button onclick="setSearchRadius(3000)" id="rad_3000" class="rad-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white active:scale-95">3km</button>
-        <button onclick="setSearchRadius(5000)" id="rad_5000" class="rad-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-slate-100 text-slate-600 active:scale-95">5km</button>
-        <button onclick="setSearchRadius(15000)" id="rad_15000" class="rad-btn shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-slate-100 text-slate-600 active:scale-95">15km</button>
-      </div>
+    <!-- 반경 및 필터 칩 (가로 슬림 스크롤) -->
+    <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar py-1">
+      <button onclick="setSearchRadius(1000)" id="rad_1000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">1km</button>
+      <button onclick="setSearchRadius(3000)" id="rad_3000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-blue-600 text-white">3km</button>
+      <button onclick="setSearchRadius(5000)" id="rad_5000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">5km</button>
+      <button onclick="setSearchRadius(15000)" id="rad_15000" class="rad-btn shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-600">15km</button>
 
-      <div class="flex items-center gap-1.5 shrink-0">
-        <button onclick="toggleOptionFilter('open24')" id="filter_open24" class="opt-filter-btn restroom-only-filter shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-white border border-slate-200 text-slate-600 active:scale-95">24시간</button>
-        <button onclick="toggleMobileListDrawer(true)" class="md:hidden shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-black bg-slate-900 text-white flex items-center gap-1 active:scale-95">
-          <i class="fa-solid fa-list-ul text-[10px]"></i>
-          <span>목록 <span id="headerMobileListCount">0</span></span>
-        </button>
-      </div>
+      <span class="restroom-only-filter text-slate-300 text-xs shrink-0">|</span>
+
+      <button onclick="toggleOptionFilter('open24')" id="filter_open24" class="opt-filter-btn restroom-only-filter shrink-0 px-2 py-1 rounded-lg text-[11px] font-bold bg-white border border-slate-200 text-slate-600">24시간</button>
+    </div>
+
+    <!-- 우측 액션 버튼 (가짜 전화, 긴급 안내) -->
+    <div class="flex items-center gap-1.5 shrink-0">
+      <button id="devConfigOpenBtn" onclick="openDevSettingsModal()" class="hidden items-center gap-1 bg-slate-800 text-white text-xs font-bold px-2.5 py-2 rounded-xl">
+        <i class="fa-solid fa-gear"></i>
+        <span class="hidden md:inline">관리자</span>
+      </button>
+
+      <button onclick="triggerFakeCallShield()" title="급히 자리 피하기 (가짜 전화)" class="w-9 h-9 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl flex items-center justify-center active:scale-95 transition">
+        <i class="fa-solid fa-phone-volume text-xs"></i>
+      </button>
+
+      <button onclick="findNearestEmergency()" title="현재 선택한 카테고리에서 가장 가까운 곳 즉시 안내" class="w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center active:scale-95 transition sos-pulse">
+        <i class="fa-solid fa-bolt text-xs"></i>
+      </button>
     </div>
   </header>
 
@@ -210,30 +194,24 @@
 
           <!-- 지도 상단 통합 플로팅 컨트롤 영역 -->
           <div id="mapTopFloatingControls" class="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
-            <!-- 좌측 영역: PC 5대 모드 전환 버튼 + 약국 안내 배너 + 인앱 경로 안내 카드 -->
+            <!-- 좌측 영역: 5대 모드 전환 버튼 + 인앱 경로 안내 카드 -->
             <div class="flex flex-col items-start gap-2 min-w-0 flex-1 max-w-[calc(100%-52px)] sm:max-w-lg pointer-events-auto">
-              <div id="topModeSwitchBar" class="hidden md:flex items-center gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
-                <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
+              <div id="topModeSwitchBar" class="flex items-center gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
+                <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
                   🚻 화장실
                 </button>
-                <button onclick="switchAppMode('coffee')" id="modeBtn_coffee" class="mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                <button onclick="switchAppMode('coffee')" id="modeBtn_coffee" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   ☕ 커피숍
                 </button>
-                <button onclick="switchAppMode('convenience')" id="modeBtn_convenience" class="mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                <button onclick="switchAppMode('convenience')" id="modeBtn_convenience" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   🏪 편의점
                 </button>
-                <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   🛍️ 다이소
                 </button>
-                <button onclick="switchAppMode('pharmacy')" id="modeBtn_pharmacy" class="mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                <button onclick="switchAppMode('pharmacy')" id="modeBtn_pharmacy" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   💊 약국
                 </button>
-              </div>
-
-              <!-- 약국 탭 전용 방문 전 전화 확인 안내 배너 -->
-              <div id="pharmacyCallNoticeBanner" class="hidden w-full bg-emerald-950/92 backdrop-blur-md text-emerald-50 border border-emerald-400/40 rounded-2xl px-3 py-2 shadow-md flex items-center gap-1.5 text-[11px] font-bold leading-snug">
-                <span class="shrink-0">📞</span>
-                <span class="break-keep">약국 운영시간은 변동될 수 있으니 실제 영업 여부는 <b>전화 확인 후 내방</b>해 주세요.</span>
               </div>
 
               <!-- 약국 탭 전용 방문 전 전화 확인 안내 배너 -->
@@ -261,60 +239,68 @@
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0 flex-1">
                     <p id="inAppRouteDestName" class="text-xs font-black text-slate-900 truncate">목적지 안내</p>
-      <!-- 모바일 하단 엄지손가락 영역: 5대 카테고리 독 + 스포트라이트 액션 카드 -->
-      <div id="mobileBottomCardContainer" class="md:hidden absolute bottom-2.5 left-2.5 right-2.5 z-20 flex flex-col gap-2">
-        <!-- 한 손 엄지 터치용 5대 카테고리 세그먼트 독 -->
-        <div class="grid grid-cols-5 gap-1 bg-white/95 backdrop-blur-md p-1 rounded-2xl shadow-lg border border-slate-200/90">
-          <button onclick="switchAppMode('restroom')" id="mobModeBtn_restroom" class="py-2 rounded-xl text-[11px] font-black bg-blue-600 text-white shadow-xs flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
-            <span class="text-sm leading-none">🚻</span>
-            <span>화장실</span>
-          </button>
-          <button onclick="switchAppMode('coffee')" id="mobModeBtn_coffee" class="py-2 rounded-xl text-[11px] font-black text-slate-700 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
-            <span class="text-sm leading-none">☕</span>
-            <span>커피숍</span>
-          </button>
-          <button onclick="switchAppMode('convenience')" id="mobModeBtn_convenience" class="py-2 rounded-xl text-[11px] font-black text-slate-700 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
-            <span class="text-sm leading-none">🏪</span>
-            <span>편의점</span>
-          </button>
-          <button onclick="switchAppMode('daiso')" id="mobModeBtn_daiso" class="py-2 rounded-xl text-[11px] font-black text-slate-700 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
-            <span class="text-sm leading-none">🛍️</span>
-            <span>다이소</span>
-          </button>
-          <button onclick="switchAppMode('pharmacy')" id="mobModeBtn_pharmacy" class="py-2 rounded-xl text-[11px] font-black text-slate-700 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition">
-            <span class="text-sm leading-none">💊</span>
-            <span>약국</span>
-          </button>
-        </div>
+                    <p id="inAppRouteSubInfo" class="text-[11px] font-bold text-emerald-700 truncate mt-0.5">보행자 최단 경로 계산 중...</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <p id="inAppRouteDuration" class="text-sm font-black text-slate-900">-</p>
+                    <p id="inAppRouteDistance" class="text-[11px] font-bold text-slate-500">-</p>
+                  </div>
+                </div>
+              </div>
+            </div>
 
-        <!-- 선택된 장소 스포트라이트 카드 (2단 레이아웃으로 장소명 시인성 & 버튼 터치 면적 극대화) -->
-        <div id="mobileSpotlightCard" class="bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-xl border border-slate-200/90 space-y-2.5">
-          <div class="flex items-start justify-between gap-2">
+            <!-- 우측 지도 제어 버튼 스택 -->
+            <div class="flex flex-col gap-2 shrink-0 pointer-events-auto">
+              <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치로 이동" class="w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-blue-600 flex items-center justify-center active:scale-95">
+                <i class="fa-solid fa-location-crosshairs"></i>
+              </button>
+              <button onclick="searchAtCurrentMapCenter()" title="현재 지도 중심 재검색" class="w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-slate-700 flex items-center justify-center active:scale-95">
+                <i class="fa-solid fa-rotate-right text-xs"></i>
+              </button>
+              <button onclick="forceReloadMapTiles()" title="지도 화면 새로고침" class="w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-emerald-600 flex items-center justify-center active:scale-95">
+                <i class="fa-solid fa-layer-group text-xs"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 모바일 하단 플로팅 스포트라이트 액션 카드 -->
+      <div id="mobileBottomCardContainer" class="md:hidden absolute bottom-3 left-3 right-3 z-20 space-y-2">
+        <div id="mobileSpotlightCard" class="bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-xl border border-slate-200/80">
+          <div class="flex items-center justify-between gap-2">
             <div onclick="openSelectedDetailModal()" class="min-w-0 flex-1 cursor-pointer">
-              <div class="flex items-center gap-1.5 flex-wrap">
+              <div class="flex items-center gap-1.5">
                 <span id="spotDistanceBadge" class="text-[11px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">0m</span>
-                <span id="spotCategoryBadge" class="text-[11px] font-bold text-slate-600 truncate">공중화장실</span>
+                <span id="spotCategoryBadge" class="text-[11px] font-bold text-slate-500 truncate">공중화장실</span>
                 <span id="spotClosedBadge" class="hidden text-[10px] font-black bg-slate-600 text-white px-1.5 py-0.5 rounded">문닫음</span>
               </div>
-              <h3 id="spotName" class="text-[15px] font-black text-slate-900 truncate mt-1">주변 화장실 탐색 중...</h3>
-              <p id="spotAddress" class="text-[11px] text-slate-500 truncate mt-0.5">잠시만 기다려 주세요</p>
+              <h3 id="spotName" class="text-sm font-black text-slate-900 truncate mt-1">주변 화장실 탐색 중...</h3>
+              <p id="spotAddress" class="text-[11px] text-slate-500 truncate">잠시만 기다려 주세요</p>
             </div>
-            <button onclick="openSelectedDetailModal()" class="shrink-0 px-2.5 py-1.5 rounded-xl bg-slate-100 text-slate-700 text-[11px] font-black active:scale-95">
-              상세정보
-            </button>
+
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="w-9 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-95">
+                <i class="fa-solid fa-forward-step text-xs"></i>
+              </button>
+              <button onclick="startInAppRoute('walk')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-2.5 h-10 rounded-xl shadow flex items-center gap-1 active:scale-95">
+                <span>🚶</span>
+                <span>도보</span>
+              </button>
+              <button onclick="startInAppRoute('drive')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-2.5 h-10 rounded-xl shadow flex items-center gap-1 active:scale-95">
+                <span>🚗</span>
+                <span>자동차</span>
+              </button>
+            </div>
           </div>
 
-          <div class="grid grid-cols-12 gap-1.5">
-            <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="col-span-2 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-95">
-              <i class="fa-solid fa-forward-step text-xs"></i>
+          <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
+            <button onclick="toggleMobileListDrawer(true)" class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
+              <i class="fa-solid fa-list-ul text-blue-600"></i>
+              <span><span id="mobileListTitle">주변 화장실 목록 전체보기</span> (<span id="mobileListCount">0</span>곳)</span>
             </button>
-            <button onclick="startInAppRoute('walk')" class="col-span-5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black py-2.5 rounded-xl shadow-xs flex items-center justify-center gap-1 active:scale-95">
-              <span>🚶</span>
-              <span>도보경로</span>
-            </button>
-            <button onclick="startInAppRoute('drive')" class="col-span-5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-black py-2.5 rounded-xl shadow-xs flex items-center justify-center gap-1 active:scale-95">
-              <span>🚗</span>
-              <span>자동차경로</span>
+            <button onclick="openSelectedDetailModal()" class="text-[11px] font-bold text-blue-600">
+              상세정보 &gt;
             </button>
           </div>
         </div>
@@ -627,11 +613,9 @@
     function syncViewportHeightForInAppBrowser(forceRelayout = false) {
       try {
         const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
-        const headerEl = document.getElementById('appHeader');
         const mapWrapper = document.getElementById('mapWrapper');
-        const headerH = headerEl ? headerEl.offsetHeight : (window.innerWidth < 768 ? 96 : 56);
         if (mapWrapper && vh > 0) {
-          mapWrapper.style.height = `${Math.max(320, Math.round(vh - headerH))}px`;
+          mapWrapper.style.height = `${Math.max(320, Math.round(vh - 56))}px`;
         }
         if (forceRelayout) {
           if (typeof kakaoMap !== 'undefined' && kakaoMap && typeof kakaoMap.relayout === 'function') {
@@ -782,14 +766,8 @@
         const btn = document.getElementById(`modeBtn_${m}`);
         if (btn) {
           btn.className = m === mode
-            ? 'mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95'
-            : 'mode-switch-btn shrink-0 px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95';
-        }
-        const mobBtn = document.getElementById(`mobModeBtn_${m}`);
-        if (mobBtn) {
-          mobBtn.className = m === mode
-            ? 'py-2 rounded-xl text-[11px] font-black bg-blue-600 text-white shadow-xs flex flex-col items-center justify-center gap-0.5 active:scale-95 transition'
-            : 'py-2 rounded-xl text-[11px] font-black text-slate-700 flex flex-col items-center justify-center gap-0.5 active:scale-95 transition';
+            ? 'mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95'
+            : 'mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95';
         }
       });
 
