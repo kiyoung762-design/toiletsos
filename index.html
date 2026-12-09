@@ -936,7 +936,7 @@
     let walkingNavArrowMarkers = [];
     let lastRenderedRouteSignature = '';
     let isVoiceGuideEnabled = false;
-    let isHeadingUpEnabled = true;
+    let isHeadingUpEnabled = false;
     let smoothMapHeadingDeg = 0;
     let speedCamerasOnRoute = [];
     let alertedCameraIds = new Set();
@@ -1418,7 +1418,7 @@
 
       lockPortraitOrientationForNavi();
       isCenterLockOnUser = true;
-      isHeadingUpEnabled = true;
+      isHeadingUpEnabled = false;
 
       // 주행 줌 레벨 확대
       if (mapEngine === 'kakao' && kakaoMap) kakaoMap.setLevel(2);
@@ -2188,13 +2188,13 @@
 
     function updateUserLocationMarker() {
       const isDriving = Boolean(activeNavTarget);
-      const relativeArrowDeg = isDriving && isHeadingUpEnabled
+      const arrowDeg = isDriving && isHeadingUpEnabled
         ? Math.round(((currentHeadingDeg - smoothMapHeadingDeg) % 360 + 360) % 360)
         : Math.round(currentHeadingDeg || 0);
 
       const markerHtml = isDriving
         ? `<div style="width:46px;height:46px;border-radius:9999px;background:#ffffff;border:2px solid #cbd5e1;box-shadow:0 6px 18px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;pointer-events:none;">
-             <div style="transform:rotate(${relativeArrowDeg}deg);display:flex;align-items:center;justify-content:center;">
+             <div style="transform:rotate(${arrowDeg}deg);transition:transform 0.35s ease-out;display:flex;align-items:center;justify-content:center;">
                <svg width="24" height="24" viewBox="0 0 24 24" fill="#2563eb"><path d="M12 2L20 20L12 16L4 20L12 2Z"/></svg>
              </div>
            </div>`
@@ -2373,7 +2373,7 @@
       isHeadingUpEnabled = !isHeadingUpEnabled;
       applyNaviDrivingVisualState(Boolean(activeNavTarget), currentHeadingDeg);
       updateUserLocationMarker();
-      showToast(isHeadingUpEnabled ? '🧭 진행방향 고정 모드로 전환했습니다.' : '🗺️ 북쪽 고정 모드로 전환했습니다.');
+      showToast(isHeadingUpEnabled ? '🧭 진행방향 회전 뷰로 전환했습니다.' : '🗺️ 2D 정북 고정 뷰로 전환했습니다.');
     }
 
     function computeForwardHeadingDegrees(remainingPath) {
