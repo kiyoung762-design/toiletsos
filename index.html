@@ -632,6 +632,7 @@
     let isFetchingNavRoute = false;
     let navPolyline = null;
     let navOutlinePolyline = null;
+    let navArrowOverlays = [];
     let isVoiceGuideEnabled = false;
 
     let fakeCallInterval = null;
@@ -1924,55 +1925,249 @@
     async function fetchWalkingRouteCoords(startLat, startLng, endLat, endLng, targetId) {
       if (isFetchingNavRoute) return;
       isFetchingNavRoute = true;
-      const endpoints = [
-        `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`,
-        `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`
+
+      // 1) 상세 보행자 도로/골목/횡단보도 경로 서버 순차 조회 (steps=true&geometries=geojson)
+      const osrmEndpoints = [
+        `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`,
+        `https://router.project-osrm.org/route/v1/foot/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson&steps=true`
       ];
+
       try {
-        for (const url of endpoints) {
+        for (const url of osrmEndpoints) {
           try {
             const resp = await fetch(url);
             if (!resp.ok) continue;
             const data = await resp.json();
-            const coords = data?.routes?.[0]?.geometry?.coordinates;
+            const route = data?.routes?.[0];
+            let coords = route?.geometry?.coordinates;
+
+            // overview geometry가 짧으면 step별 세부 도로 좌표를 모두 결합
+            if (Array.isArray(route?.legs)) {
+              const stepCoords = [];
+              route.legs.forEach((leg) => {
+                (leg.steps || []).forEach((st) => {
+                  const sc = st?.geometry?.coordinates;
+                  if (Array.isArray(sc)) {
+                    sc.forEach((pt) => {
+                      const prev = stepCoords[stepCoords.length - 1];
+                      if (!prev || prev[0] !== pt[0] || prev[1] !== pt[1]) stepCoords.push(pt);
+                    });
+                  }
+                });
+              });
+              if (stepCoords.length > (coords?.length || 0)) coords = stepCoords;
+            }
+
             if (Array.isArray(coords) && coords.length >= 2) {
               navRouteCoords = coords.map(([lng, lat]) => ({ lat, lng }));
               navRouteTargetId = targetId;
-              break;
+              return;
             }
           } catch (e) {}
         }
+
+        // 2) 예비 보행자 도로 엔진 (Valhalla pedestrian)
+        try {
+          const valhallaUrl = `https://valhalla1.openstreetmap.de/route?json=${encodeURIComponent(
+            JSON.stringify({
+              locations: [
+                { lat: startLat, lon: startLng },
+                { lat: endLat, lon: endLng }
+              ],
+              costing: 'pedestrian',
+              directions_options: { units: 'kilometers' }
+            })
+          )}`;
+          const vResp = await fetch(valhallaUrl);
+          if (vResp.ok) {
+            const vData = await vResp.json();
+            const encoded = vData?.trip?.legs?.[0]?.shape;
+            if (typeof encoded === 'string' && encoded.length > 0) {
+              const decoded = decodeValhallaPolyline6(encoded);
+              if (decoded.length >= 2) {
+                navRouteCoords = decoded;
+                navRouteTargetId = targetId;
+              }
+            }
+          }
+        } catch (e) {}
       } finally {
         isFetchingNavRoute = false;
       }
+    }
+
+    // Valhalla 6자리 정밀도 폴리라인 디코더
+    function decodeValhallaPolyline6(str) {
+      let index = 0;
+      let lat = 0;
+      let lng = 0;
+      const coordinates = [];
+      while (index < str.length) {
+        let shift = 0;
+        let result = 0;
+        let byte = null;
+        do {
+          byte = str.charCodeAt(index++) - 63;
+          result |= (byte & 0x1f) << shift;
+          shift += 5;
+        } while (byte >= 0x20);
+        lat += result & 1 ? ~(result >> 1) : result >> 1;
+
+        shift = 0;
+        result = 0;
+        do {
+          byte = str.charCodeAt(index++) - 63;
+          result |= (byte & 0x1f) << shift;
+          shift += 5;
+        } while (byte >= 0x20);
+        lng += result & 1 ? ~(result >> 1) : result >> 1;
+
+        coordinates.push({ lat: lat / 1e6, lng: lng / 1e6 });
+      }
+      return coordinates;
+    }
+
+    // 도로 꺾임 모서리를 부드럽게 보간(Chaikin Corner-Cutting)
+    function smoothRoutePoints(points) {
+      if (!Array.isArray(points) || points.length < 3) return points || [];
+      const smoothed = [points[0]];
+      for (let i = 0; i < points.length - 1; i++) {
+        const p0 = points[i];
+        const p1 = points[i + 1];
+        const segLen = calcDistanceMeters(p0.lat, p0.lng, p1.lat, p1.lng);
+        if (segLen > 8 && segLen < 160) {
+          smoothed.push({
+            lat: p0.lat * 0.75 + p1.lat * 0.25,
+            lng: p0.lng * 0.75 + p1.lng * 0.25
+          });
+          smoothed.push({
+            lat: p0.lat * 0.25 + p1.lat * 0.75,
+            lng: p0.lng * 0.25 + p1.lng * 0.75
+          });
+        } else {
+          smoothed.push(p1);
+        }
+      }
+      const last = points[points.length - 1];
+      const tail = smoothed[smoothed.length - 1];
+      if (!tail || tail.lat !== last.lat || tail.lng !== last.lng) {
+        smoothed.push(last);
+      }
+      return smoothed;
+    }
+
+    // 경로선 위 일정 간격(약 28m)마다 진행 방향 화살표 좌표·각도 추출
+    function buildRouteArrowMarkersData(points, stepMeters = 28) {
+      const arrows = [];
+      if (!Array.isArray(points) || points.length < 2) return arrows;
+      let accDist = stepMeters * 0.45;
+      for (let i = 0; i < points.length - 1; i++) {
+        const p1 = points[i];
+        const p2 = points[i + 1];
+        const segDist = calcDistanceMeters(p1.lat, p1.lng, p2.lat, p2.lng);
+        if (segDist < 1) continue;
+        const bearing = calcBearingDegrees(p1.lat, p1.lng, p2.lat, p2.lng);
+        let walked = 0;
+        while (walked + (stepMeters - accDist) <= segDist) {
+          walked += stepMeters - accDist;
+          accDist = 0;
+          const ratio = walked / segDist;
+          arrows.push({
+            lat: p1.lat + (p2.lat - p1.lat) * ratio,
+            lng: p1.lng + (p2.lng - p1.lng) * ratio,
+            bearing
+          });
+        }
+        accDist += segDist - walked;
+      }
+      return arrows.slice(0, 60);
     }
 
     function clearWalkingNavPolylines() {
       if (mapEngine === 'kakao') {
         if (navPolyline) navPolyline.setMap(null);
         if (navOutlinePolyline) navOutlinePolyline.setMap(null);
+        navArrowOverlays.forEach((ov) => ov.setMap(null));
       } else if (leafletMap) {
         if (navPolyline) leafletMap.removeLayer(navPolyline);
         if (navOutlinePolyline) leafletMap.removeLayer(navOutlinePolyline);
+        navArrowOverlays.forEach((ov) => leafletMap.removeLayer(ov));
       }
       navPolyline = null;
       navOutlinePolyline = null;
+      navArrowOverlays = [];
     }
 
     function drawWalkingNavPath(pathPoints) {
       clearWalkingNavPolylines();
       if (!Array.isArray(pathPoints) || pathPoints.length < 2) return;
 
+      const smoothPoints = smoothRoutePoints(pathPoints);
+      const arrowPoints = buildRouteArrowMarkersData(smoothPoints, 28);
+
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
-        const linePath = pathPoints.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
-        navOutlinePolyline = new kakao.maps.Polyline({ path: linePath, strokeWeight: 9, strokeColor: '#ffffff', strokeOpacity: 0.9 });
+        const linePath = smoothPoints.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
+        navOutlinePolyline = new kakao.maps.Polyline({
+          path: linePath,
+          strokeWeight: 13,
+          strokeColor: '#ffffff',
+          strokeOpacity: 0.95,
+          strokeStyle: 'solid'
+        });
         navOutlinePolyline.setMap(kakaoMap);
-        navPolyline = new kakao.maps.Polyline({ path: linePath, strokeWeight: 5, strokeColor: '#2563eb', strokeOpacity: 0.95 });
+
+        navPolyline = new kakao.maps.Polyline({
+          path: linePath,
+          strokeWeight: 8,
+          strokeColor: '#2563eb',
+          strokeOpacity: 0.96,
+          strokeStyle: 'solid'
+        });
         navPolyline.setMap(kakaoMap);
+
+        arrowPoints.forEach((ap) => {
+          const arrowEl = document.createElement('div');
+          arrowEl.style.cssText = `width:16px;height:16px;display:flex;align-items:center;justify-content:center;pointer-events:none;transform:rotate(${ap.bearing}deg);`;
+          arrowEl.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 19L12 15.2L4 19L12 3Z" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" stroke-linejoin="round"/></svg>`;
+          const ov = new kakao.maps.CustomOverlay({
+            position: new kakao.maps.LatLng(ap.lat, ap.lng),
+            content: arrowEl,
+            yAnchor: 0.5,
+            zIndex: 45
+          });
+          ov.setMap(kakaoMap);
+          navArrowOverlays.push(ov);
+        });
       } else if (mapEngine === 'leaflet' && leafletMap && typeof L !== 'undefined') {
-        const latLngs = pathPoints.map((p) => [p.lat, p.lng]);
-        navOutlinePolyline = L.polyline(latLngs, { color: '#ffffff', weight: 9, opacity: 0.9 }).addTo(leafletMap);
-        navPolyline = L.polyline(latLngs, { color: '#2563eb', weight: 5, opacity: 0.95 }).addTo(leafletMap);
+        const latLngs = smoothPoints.map((p) => [p.lat, p.lng]);
+        navOutlinePolyline = L.polyline(latLngs, {
+          color: '#ffffff',
+          weight: 13,
+          opacity: 0.95,
+          lineCap: 'round',
+          lineJoin: 'round',
+          smoothFactor: 1.5
+        }).addTo(leafletMap);
+
+        navPolyline = L.polyline(latLngs, {
+          color: '#2563eb',
+          weight: 8,
+          opacity: 0.96,
+          lineCap: 'round',
+          lineJoin: 'round',
+          smoothFactor: 1.5
+        }).addTo(leafletMap);
+
+        arrowPoints.forEach((ap) => {
+          const arrowIcon = L.divIcon({
+            className: '',
+            html: `<div style="width:16px;height:16px;display:flex;align-items:center;justify-content:center;pointer-events:none;transform:rotate(${ap.bearing}deg);"><svg width="14" height="14" viewBox="0 0 24 24" fill="none"><path d="M12 3L20 19L12 15.2L4 19L12 3Z" fill="#ffffff" stroke="#1d4ed8" stroke-width="1.5" stroke-linejoin="round"/></svg></div>`,
+            iconSize: [16, 16],
+            iconAnchor: [8, 8]
+          });
+          const mk = L.marker([ap.lat, ap.lng], { icon: arrowIcon, interactive: false, zIndexOffset: 600 }).addTo(leafletMap);
+          navArrowOverlays.push(mk);
+        });
       }
     }
 
@@ -2387,4 +2582,4 @@
     });
   </script>
 </body>
-  </html>
+</html>
