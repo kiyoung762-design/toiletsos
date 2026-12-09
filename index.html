@@ -260,114 +260,128 @@
           <!-- 지도 렌더링 컨테이너 -->
           <div id="mapContainer"></div>
 
-          <!-- 지도 위 플로팅 모드 전환 버튼 (화장실 / 커피숍 / 편의점 / 다이소) + 범례 -->
-          <div class="absolute top-3 left-3 z-20 flex flex-col items-start gap-1.5 max-w-[calc(100%-72px)]">
-            <div class="flex items-center gap-0.5 sm:gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200">
-              <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
-                🚻 화장실
-              </button>
-              <button onclick="switchAppMode('coffee')" id="modeBtn_coffee" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
-                ☕ 커피숍
-              </button>
-              <button onclick="switchAppMode('convenience')" id="modeBtn_convenience" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
-                🏪 편의점
-              </button>
-              <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
-                🛍️ 다이소
-              </button>
-            </div>
-
-            <!-- 내비게이션 목적지·주소 위치 검색 바 -->
-            <div class="relative w-full sm:w-80">
-              <form onsubmit="handleNavDestinationSearch(event)" class="flex items-center bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 px-2.5 py-1.5 gap-1.5">
-                <i class="fa-solid fa-magnifying-glass text-blue-600 text-xs shrink-0"></i>
-                <input
-                  id="navDestSearchInput"
-                  type="text"
-                  oninput="onNavDestInputChanged(this.value)"
-                  onfocus="onNavDestInputFocus()"
-                  placeholder="내비 목적지·주소·역·건물 검색"
-                  autocomplete="off"
-                  class="w-full bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
-                />
-                <button
-                  type="button"
-                  id="navDestClearBtn"
-                  onclick="clearNavDestSearch()"
-                  class="hidden w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] items-center justify-center shrink-0"
-                >
-                  <i class="fa-solid fa-xmark"></i>
+          <!-- 지도 상단 통합 플로팅 컨트롤 영역 (좌측 모드/검색/길안내 + 우측 지도컨트롤 겹침 방지) -->
+          <div class="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
+            <!-- 좌측 영역: 모드 전환 버튼 + 내비 검색창 + 범례 + 길안내 배너 (세로 스택으로 겹침 원천 차단) -->
+            <div class="flex flex-col items-start gap-1.5 min-w-0 flex-1 max-w-[calc(100%-54px)] sm:max-w-md pointer-events-auto">
+              <!-- 1줄: 4대 모드 전환 버튼 -->
+              <div class="flex items-center gap-0.5 sm:gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
+                <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="shrink-0 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
+                  🚻 화장실
                 </button>
-                <button
-                  type="submit"
-                  class="bg-slate-900 hover:bg-blue-600 text-white text-[11px] font-black px-2.5 py-1 rounded-xl shrink-0 transition active:scale-95"
-                >
-                  검색
+                <button onclick="switchAppMode('coffee')" id="modeBtn_coffee" class="shrink-0 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                  ☕ 커피숍
                 </button>
-              </form>
+                <button onclick="switchAppMode('convenience')" id="modeBtn_convenience" class="shrink-0 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                  🏪 편의점
+                </button>
+                <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="shrink-0 px-2 sm:px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                  🛍️ 다이소
+                </button>
+              </div>
 
-              <!-- 목적지 검색 결과 드롭다운 -->
-              <div
-                id="navDestResultsDropdown"
-                class="hidden mt-1.5 w-full bg-white/98 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 max-h-64 overflow-y-auto divide-y divide-slate-100 z-30"
-              ></div>
-            </div>
+              <!-- 2줄: 내비게이션 목적지·주소 위치 검색 바 -->
+              <div class="relative w-full">
+                <form onsubmit="handleNavDestinationSearch(event)" class="flex items-center bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 px-2.5 py-1.5 gap-1.5">
+                  <i class="fa-solid fa-magnifying-glass text-blue-600 text-xs shrink-0"></i>
+                  <input
+                    id="navDestSearchInput"
+                    type="text"
+                    oninput="onNavDestInputChanged(this.value)"
+                    onfocus="onNavDestInputFocus()"
+                    placeholder="내비 목적지·주소·역·건물 검색"
+                    autocomplete="off"
+                    class="w-full bg-transparent text-xs font-bold text-slate-800 placeholder:text-slate-400 focus:outline-none min-w-0"
+                  />
+                  <button
+                    type="button"
+                    id="navDestClearBtn"
+                    onclick="clearNavDestSearch()"
+                    class="hidden w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] items-center justify-center shrink-0"
+                  >
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                  <button
+                    type="submit"
+                    class="bg-slate-900 hover:bg-blue-600 text-white text-[11px] font-black px-2.5 py-1 rounded-xl shrink-0 transition active:scale-95"
+                  >
+                    검색
+                  </button>
+                </form>
 
-            <div id="mobileLegendRestroom" class="md:hidden flex items-center gap-1 bg-white/90 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-slate-200 text-[10px] font-black">
-              <span class="text-green-600">●공원</span>
-              <span class="text-blue-600">●관공서</span>
-              <span class="text-orange-500">●민간</span>
-              <span class="text-slate-500">●문닫음</span>
-            </div>
-            <div id="mobileLegendCoffee" class="hidden md:hidden items-center gap-1 bg-amber-900/90 text-amber-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-amber-700 text-[10px] font-black">
-              <span>☕ 프랜차이즈 + 개인 커피숍 전체</span>
-            </div>
-        <!-- 도보 / 차량 길안내 상단 진행 배너 -->
-        <div id="walkingNavBanner" class="hidden absolute top-3 left-3 right-16 z-20 bg-blue-600/95 backdrop-blur text-white p-3 rounded-2xl shadow-xl border border-blue-400/50 flex items-center justify-between gap-2">
-          <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-black text-blue-100">
-              <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
-              <span id="navModeStatusLabel">🚶 도보 길안내 중 (20m 이탈 시 재탐색)</span>
-              <div class="inline-flex items-center bg-black/25 rounded-lg p-0.5 ml-1">
-                <button type="button" id="navSwitchWalkBtn" onclick="switchActiveNavMode('walk')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-white text-blue-700 transition">🚶도보</button>
-                <button type="button" id="navSwitchDriveBtn" onclick="switchActiveNavMode('drive')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black text-white/90 hover:text-white transition">🚗차량</button>
+                <!-- 목적지 검색 결과 드롭다운 -->
+                <div
+                  id="navDestResultsDropdown"
+                  class="hidden mt-1.5 w-full bg-white/98 backdrop-blur rounded-2xl shadow-2xl border border-slate-200 max-h-60 overflow-y-auto divide-y divide-slate-100 z-30"
+                ></div>
+              </div>
+
+              <!-- 3줄: 모바일 모드별 범례 -->
+              <div id="mobileLegendRestroom" class="md:hidden flex items-center gap-1 bg-white/90 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-slate-200 text-[10px] font-black">
+                <span class="text-green-600">●공원</span>
+                <span class="text-blue-600">●관공서</span>
+                <span class="text-orange-500">●민간</span>
+                <span class="text-slate-500">●문닫음</span>
+              </div>
+              <div id="mobileLegendCoffee" class="hidden md:hidden items-center gap-1 bg-amber-900/90 text-amber-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-amber-700 text-[10px] font-black">
+                <span>☕ 프랜차이즈 + 개인 커피숍 전체</span>
+              </div>
+              <div id="mobileLegendConvenience" class="hidden md:hidden items-center gap-1 bg-teal-900/90 text-teal-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-teal-700 text-[10px] font-black">
+                <span>🏪 GS25 · CU · 세븐일레븐 · 이마트24</span>
+              </div>
+              <div id="mobileLegendDaiso" class="hidden md:hidden items-center gap-1 bg-rose-900/90 text-rose-100 backdrop-blur px-2.5 py-1 rounded-xl shadow border border-rose-700 text-[10px] font-black">
+                <span>🛍️ 주변 다이소 매장 전체</span>
+              </div>
+
+              <!-- 4줄: 도보 / 차량 길안내 진행 배너 (다른 버튼과 겹치지 않게 아래에 자연 배치) -->
+              <div id="walkingNavBanner" class="hidden w-full bg-blue-600/95 backdrop-blur text-white p-2.5 sm:p-3 rounded-2xl shadow-xl border border-blue-400/50 flex items-center justify-between gap-2">
+                <div class="min-w-0 flex-1">
+                  <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-black text-blue-100">
+                    <span class="w-2 h-2 rounded-full bg-white animate-ping"></span>
+                    <span id="navModeStatusLabel">🚶 도보 길안내 중</span>
+                    <div class="inline-flex items-center bg-black/25 rounded-lg p-0.5 ml-0.5">
+                      <button type="button" id="navSwitchWalkBtn" onclick="switchActiveNavMode('walk')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black bg-white text-blue-700 transition">🚶도보</button>
+                      <button type="button" id="navSwitchDriveBtn" onclick="switchActiveNavMode('drive')" class="px-1.5 py-0.5 rounded-md text-[10px] font-black text-white/90 hover:text-white transition">🚗차량</button>
+                    </div>
+                  </div>
+                  <p id="navTargetName" class="text-xs sm:text-sm font-black truncate mt-0.5">목적지 스팟</p>
+                  <p id="navRemainDist" class="text-[11px] font-bold text-blue-100 truncate">경로 계산 중...</p>
+                  <div id="speedCameraAlertBanner" class="hidden mt-1.5 bg-red-600 text-white px-2.5 py-1 rounded-xl border border-red-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse shadow">
+                    <span>📷</span>
+                    <span id="speedCameraAlertText">전방 250m 신호·과속 단속카메라 주의!</span>
+                  </div>
+                </div>
+                <div class="flex items-center gap-1 shrink-0">
+                  <a id="navExternalCarLink" href="#" target="_blank" rel="noopener" title="카카오맵 차량 길찾기 열기" class="hidden sm:flex items-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-black px-2 py-2 rounded-xl shadow-xs active:scale-95">
+                    <i class="fa-solid fa-car"></i>
+                    <span>외부내비</span>
+                  </a>
+                  <button id="voiceToggleBtn" onclick="toggleVoiceGuidance()" title="음성 안내 켜기/끄기" class="w-8 h-8 sm:w-9 sm:h-9 bg-white/20 hover:bg-white/30 text-white rounded-xl flex items-center justify-center active:scale-95">
+                    <i id="voiceToggleIcon" class="fa-solid fa-volume-xmark text-xs"></i>
+                  </button>
+                  <button onclick="stopWalkingNavigation()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-2.5 py-2 rounded-xl active:scale-95">
+                    종료
+                  </button>
+                </div>
               </div>
             </div>
-            <p id="navTargetName" class="text-sm font-black truncate mt-0.5">목적지 스팟</p>
-            <p id="navRemainDist" class="text-[11px] font-bold text-blue-100 truncate">경로 계산 중...</p>
-            <div id="speedCameraAlertBanner" class="hidden mt-1.5 bg-red-600 text-white px-2.5 py-1 rounded-xl border border-red-300 text-[11px] font-black flex items-center gap-1.5 animate-pulse shadow">
-              <span>📷</span>
-              <span id="speedCameraAlertText">전방 250m 신호·과속 단속카메라 주의!</span>
+
+            <!-- 우측 영역: 지도 우측 상단 컨트롤 버튼 (좌측 블록과 독립 배치) -->
+            <div class="flex flex-col gap-2 shrink-0 pointer-events-auto">
+              <button onclick="moveToMyCurrentLocation(true)" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-blue-600 active:scale-95 transition" title="내 현재 위치 지도 중심 고정">
+                <i class="fa-solid fa-location-crosshairs text-sm"></i>
+                <span class="text-[9px] font-black leading-none mt-0.5">내위치</span>
+              </button>
+              <button onclick="searchAtCurrentMapCenter()" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-slate-700 active:scale-95 transition" title="현재 지도 중심에서 재검색">
+                <i class="fa-solid fa-magnifying-glass-location text-sm text-indigo-600"></i>
+                <span class="text-[9px] font-black leading-none mt-0.5">재검색</span>
+              </button>
+              <button onclick="forceReloadMapTiles()" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-slate-700 active:scale-95 transition" title="지도 화면 새로고침">
+                <i class="fa-solid fa-rotate-right text-sm text-emerald-600"></i>
+                <span class="text-[9px] font-black leading-none mt-0.5">지도복구</span>
+              </button>
             </div>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <a id="navExternalCarLink" href="#" target="_blank" rel="noopener" title="카카오맵 차량 길찾기 열기" class="hidden sm:flex items-center gap-1 bg-amber-400 hover:bg-amber-300 text-slate-900 text-[11px] font-black px-2.5 py-2 rounded-xl shadow-xs active:scale-95">
-              <i class="fa-solid fa-car"></i>
-              <span>외부내비</span>
-            </a>
-            <button id="voiceToggleBtn" onclick="toggleVoiceGuidance()" title="음성 안내 켜기/끄기" class="w-9 h-9 bg-white/20 hover:bg-white/30 text-white rounded-xl flex items-center justify-center active:scale-95">
-              <i id="voiceToggleIcon" class="fa-solid fa-volume-xmark text-xs"></i>
-            </button>
-            <button onclick="stopWalkingNavigation()" class="bg-white/20 hover:bg-white/30 text-white text-xs font-black px-3 py-2 rounded-xl active:scale-95">
-              종료
-            </button>
-          </div>
-        </div>
-
-        <!-- 지도 우측 상단 컨트롤 버튼 -->
-        <div class="absolute top-3 right-3 z-20 flex flex-col gap-2">
-          <button onclick="moveToMyCurrentLocation(true)" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-blue-600 active:scale-95 transition" title="내 현재 위치 지도 중심 고정">
-            <i class="fa-solid fa-location-crosshairs text-sm"></i>
-            <span class="text-[9px] font-black leading-none mt-0.5">내위치</span>
-          </button>
-          <button onclick="searchAtCurrentMapCenter()" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-slate-700 active:scale-95 transition" title="현재 지도 중심에서 재검색">
-            <i class="fa-solid fa-magnifying-glass-location text-sm text-indigo-600"></i>
-            <span class="text-[9px] font-black leading-none mt-0.5">재검색</span>
-          </button>
-          <button onclick="forceReloadMapTiles()" class="w-11 h-11 rounded-2xl bg-white/95 backdrop-blur shadow-lg border border-slate-200 flex flex-col items-center justify-center text-slate-700 active:scale-95 transition" title="지도 화면 새로고침">
-            <i class="fa-solid fa-rotate-right text-sm text-emerald-600"></i>
-            <span class="text-[9px] font-black leading-none mt-0.5">지도복구</span>
-          </button>
         </div>
       </div>
 
@@ -3891,4 +3905,4 @@
     };
   </script>
 </body>
-  </html>
+</html>
