@@ -3,15 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>급똥 SOS - 전국 공중·개방화장실 긴급 안내</title>
+  <title>스팟온 (SpotOn) - 내 주변 화장실 · 커피숍 · 편의점 · 다이소</title>
 
   <!-- 모바일 네이티브 앱(PWA) 설정 메타 태그 -->
-  <meta name="application-name" content="급똥 SOS" />
+  <meta name="application-name" content="스팟온 SpotOn" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="급똥 SOS" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="스팟온" />
   <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="theme-color" content="#0c0a09" />
+  <meta name="theme-color" content="#ffffff" />
   <link rel="manifest" href="./manifest.json" />
 
   <!-- Tailwind CSS -->
@@ -94,55 +94,69 @@
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 0. 고급 샴페인 골드 인트로 화면 (5초 유지, 가로/세로 회전 시 재출현 차단) -->
+  <!-- 0. 화사한 순백색(퓨어 화이트) 프리미엄 인트로 표지 화면 (스팟온 SpotOn) -->
   <!-- ===================================================================== -->
   <div
     id="introSplashOverlay"
     onclick="dismissIntroSplash()"
-    style="background-image: url('https://images.unsplash.com/photo-1600566753190-17f0baa2a6c3?auto=format&fit=crop&w=1600&q=85'); background-size: cover; background-position: center;"
-    class="fixed inset-0 z-[100] bg-stone-950 text-white flex flex-col items-center justify-between cursor-pointer transition-opacity duration-500 overflow-hidden"
+    style="background-image: radial-gradient(circle at 18% 18%, rgba(59, 130, 246, 0.10), transparent 42%), radial-gradient(circle at 85% 22%, rgba(245, 158, 11, 0.10), transparent 40%), radial-gradient(circle at 50% 85%, rgba(20, 184, 166, 0.08), transparent 45%), radial-gradient(#cbd5e1 1px, transparent 1px); background-size: 100% 100%, 100% 100%, 100% 100%, 22px 22px;"
+    class="fixed inset-0 z-[100] bg-white text-slate-900 flex flex-col items-center justify-between cursor-pointer transition-opacity duration-500 overflow-hidden"
   >
-    <img
-      id="introSplashImg"
-      src="watermarked_img_831431913747003643.png"
-      onerror="this.onerror=null; this.src='https://images.unsplash.com/photo-1620626011761-996317b8d101?auto=format&fit=crop&w=1600&q=85';"
-      alt="급똥 SOS 프리미엄 컨시어지"
-      class="absolute inset-0 w-full h-full object-cover object-center scale-105"
-    />
-    <div class="absolute inset-0 bg-gradient-to-b from-black/55 via-black/25 to-black/85 pointer-events-none"></div>
-
-    <!-- 상단 배지 -->
-    <div class="relative z-10 mt-8 px-4 py-1.5 rounded-full bg-stone-950/75 backdrop-blur-md border border-amber-300/40 shadow-lg pointer-events-none">
-      <span class="text-[10px] sm:text-xs font-bold tracking-[0.28em] text-amber-200 uppercase">PRIVATE EMERGENCY CONCIERGE</span>
+    <!-- 상단 프리미엄 배지 -->
+    <div class="relative z-10 mt-8 px-4 py-1.5 rounded-full bg-white/95 backdrop-blur-md border border-blue-200/80 shadow-sm pointer-events-none">
+      <span class="text-[10px] sm:text-xs font-extrabold tracking-[0.26em] text-blue-600 uppercase">SMART LOCAL SPOT CONCIERGE</span>
     </div>
 
-    <!-- 중앙 샴페인 골드 메인 타이틀 -->
+    <!-- 중앙 퓨어 화이트 메인 타이틀 & 4대 스팟 아이콘 카드 -->
     <div class="relative z-10 flex flex-col items-center justify-center px-6 text-center pointer-events-none">
-      <h1 class="font-serif-kr text-6xl sm:text-8xl font-black tracking-[0.22em] pl-[0.22em] bg-gradient-to-b from-amber-50 via-amber-200 to-amber-500 bg-clip-text text-transparent drop-shadow-[0_8px_28px_rgba(0,0,0,0.9)]">
-        급 똥
-      </h1>
-      <div class="flex items-center gap-3 my-4 w-48 sm:w-64">
-        <span class="h-[1px] flex-1 bg-gradient-to-r from-transparent to-amber-300/80"></span>
-        <span class="w-2 h-2 rotate-45 bg-amber-300 shadow-[0_0_10px_#fcd34d]"></span>
-        <span class="h-[1px] flex-1 bg-gradient-to-l from-transparent to-amber-300/80"></span>
+      <!-- 입체 핀 심볼 -->
+      <div class="w-16 h-16 sm:w-20 sm:h-20 rounded-3xl bg-gradient-to-br from-blue-600 via-indigo-600 to-sky-500 text-white flex items-center justify-center text-3xl sm:text-4xl shadow-[0_14px_32px_rgba(37,99,235,0.28)] mb-4 border-4 border-white">
+        📍
       </div>
-      <p class="text-xs sm:text-sm font-medium tracking-[0.18em] text-amber-100/90">
-        가장 위급한 순간, 가장 품격 있는 긴급 안내
+
+      <span class="text-xs sm:text-sm font-black tracking-[0.35em] text-blue-600 mb-1.5">SPOT ON</span>
+      <h1 class="font-serif-kr text-5xl sm:text-7xl font-black tracking-[0.2em] pl-[0.2em] bg-gradient-to-br from-slate-900 via-blue-900 to-indigo-700 bg-clip-text text-transparent">
+        스 팟 온
+      </h1>
+
+      <div class="flex items-center gap-3 my-4 w-52 sm:w-72">
+        <span class="h-[1.5px] flex-1 bg-gradient-to-r from-transparent to-blue-300"></span>
+        <span class="w-2 h-2 rotate-45 bg-blue-600 shadow-[0_0_8px_rgba(37,99,235,0.45)]"></span>
+        <span class="h-[1.5px] flex-1 bg-gradient-to-l from-transparent to-blue-300"></span>
+      </div>
+
+      <p class="text-xs sm:text-sm font-bold tracking-[0.1em] text-slate-600 mb-5">
+        지금 내 주변 가장 가까운 필수 생활 스팟 가이드
       </p>
+
+      <div class="grid grid-cols-2 sm:flex items-center justify-center gap-2 sm:gap-2.5">
+        <span class="px-3.5 py-2 rounded-2xl bg-white border border-blue-100 text-xs font-black text-blue-700 shadow-[0_4px_14px_rgba(37,99,235,0.10)] flex items-center justify-center gap-1.5">
+          <span>🚻</span><span>화장실</span>
+        </span>
+        <span class="px-3.5 py-2 rounded-2xl bg-white border border-amber-200/80 text-xs font-black text-amber-800 shadow-[0_4px_14px_rgba(217,119,6,0.10)] flex items-center justify-center gap-1.5">
+          <span>☕</span><span>커피숍</span>
+        </span>
+        <span class="px-3.5 py-2 rounded-2xl bg-white border border-teal-200/80 text-xs font-black text-teal-800 shadow-[0_4px_14px_rgba(13,148,136,0.10)] flex items-center justify-center gap-1.5">
+          <span>🏪</span><span>편의점</span>
+        </span>
+        <span class="px-3.5 py-2 rounded-2xl bg-white border border-rose-200/80 text-xs font-black text-rose-700 shadow-[0_4px_14px_rgba(225,29,72,0.10)] flex items-center justify-center gap-1.5">
+          <span>🛍️</span><span>다이소</span>
+        </span>
+      </div>
     </div>
 
-    <!-- 하단 민간·상업시설 에티켓 카드 + 5초 안내 -->
+    <!-- 하단 이용 안내 카드 + 5초 자동 입장 배지 -->
     <div class="relative z-10 w-full max-w-md px-5 mb-7 flex flex-col items-center gap-3 pointer-events-none">
-      <div class="w-full bg-stone-950/80 backdrop-blur-md border border-amber-300/40 rounded-2xl px-4 py-3.5 text-center shadow-2xl">
-        <p class="text-[11px] font-black tracking-wider text-amber-300 mb-1">✦ 민간 · 대형 상업시설 이용 에티켓 안내</p>
-        <p class="text-[11px] text-stone-200 leading-relaxed break-keep">
-          백화점·대형마트·대형병원·대형 커피숍 등 민간시설은 의무 개방 시설이 아닙니다.<br/>
-          1층 로비 등 공용구역을 정중히 이용하시고, 매장 운영 정책을 꼭 준수해 주세요.
+      <div class="w-full bg-slate-50/95 backdrop-blur-md border border-slate-200/90 rounded-2xl px-4 py-3.5 text-center shadow-sm">
+        <p class="text-[11px] font-black tracking-wider text-blue-600 mb-1">✦ 스팟온(SpotOn) 이용 안내</p>
+        <p class="text-[11px] text-slate-600 leading-relaxed break-keep">
+          내 위치 기준 화장실·커피숍·편의점·다이소 위치와 브랜드 아이콘, 도보 길안내까지 한눈에 확인하세요.<br/>
+          민간·상업시설 이용 시에는 각 매장의 운영 정책과 에티켓을 준수해 주세요.
         </p>
       </div>
 
-      <div class="flex items-center gap-2 bg-stone-950/80 backdrop-blur-md border border-amber-300/40 px-4 py-2 rounded-full text-xs font-bold text-amber-100 shadow-xl">
-        <span class="w-2 h-2 rounded-full bg-amber-300 animate-ping"></span>
+      <div class="flex items-center gap-2 bg-slate-900 text-white px-4 py-2 rounded-full text-xs font-bold shadow-lg">
+        <span class="w-2 h-2 rounded-full bg-blue-400 animate-ping"></span>
         <span>5초 후 자동 입장 · 화면 터치 시 즉시 입장</span>
       </div>
     </div>
@@ -154,9 +168,9 @@
   <header id="appHeader" class="h-14 bg-white border-b border-slate-200 px-2.5 sm:px-4 flex items-center justify-between gap-2 z-30 shrink-0 shadow-2xs">
     <!-- 좌측: 로고 + 현재 위치 -->
     <div class="flex items-center gap-2 min-w-0">
-      <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0 active:scale-95 transition" title="급똥 SOS">
-        <span class="w-8 h-8 rounded-xl bg-red-600 text-white flex items-center justify-center font-black text-base shadow-xs">🆘</span>
-        <span class="font-black text-slate-900 text-sm tracking-tight hidden sm:inline">급똥 SOS</span>
+      <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0 active:scale-95 transition" title="스팟온 (SpotOn)">
+        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-base shadow-xs">📍</span>
+        <span class="font-black text-slate-900 text-sm tracking-tight hidden sm:inline">스팟온 <span class="text-[11px] font-bold text-blue-600">SpotOn</span></span>
       </button>
       <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치를 지도 중심으로 고정" class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2.5 py-1.5 rounded-xl text-xs font-bold min-w-0 max-w-[170px] sm:max-w-[260px] transition">
         <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
@@ -539,7 +553,7 @@
       <div class="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-400/50 text-amber-300 flex items-center justify-center mx-auto text-2xl">👑</div>
       <h3 class="text-lg font-black text-amber-200">3일 무료 체험 기간이 종료되었습니다</h3>
       <p class="text-xs text-stone-300 leading-relaxed">
-        급똥 SOS 프리미엄 이용권을 구독하시면 전국 공중·공원·관공서·대형 민간 개방화장실 실시간 탐색 및 도보 길안내를 무제한으로 이용하실 수 있습니다.
+        스팟온(SpotOn) 프리미엄 이용권을 구독하시면 전국 화장실·커피숍·편의점·다이소 실시간 탐색 및 도보 길안내를 무제한으로 이용하실 수 있습니다.
       </p>
       <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3.5 text-left space-y-1">
         <p class="text-xs font-black text-amber-300">월간 프리미엄 패스 · ₩1,900 / 월</p>
@@ -2845,7 +2859,7 @@
 
     function copyRestroomShareLink() {
       if (!selectedRestroom) return;
-      const text = `[급똥 SOS] ${selectedRestroom.name} (${formatDistanceText(selectedRestroom.distance)})\n주소: ${selectedRestroom.address}\n지도: https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
+      const text = `[스팟온 SpotOn] ${selectedRestroom.name} (${formatDistanceText(selectedRestroom.distance)})\n주소: ${selectedRestroom.address}\n지도: https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);
@@ -3320,4 +3334,4 @@
     };
   </script>
 </body>
-          </html>
+  </html>
