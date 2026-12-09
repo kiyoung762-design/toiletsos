@@ -946,7 +946,7 @@
       }
       const isActualUniversity =
         !isNonPublicCommercialPseudoKeyword(text) &&
-        /대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text);
+        /대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관|공학관|인문관|자연과학관|사회과학관|경상관|법학관|의학관|약학관|예술관|정보전산원/.test(text);
       if (isActualUniversity || /관공서|행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|문화예술회관|시민회관|구민회관|체육관|실내체육관|체육센터|국민체육센터|종합운동장|공설운동장|복지관|수련관|박물관|미술관|과학관|전시장|컨벤션|공단|공사|법원|검찰청|세무서|등기소|고용복지|경찰서|지구대|파출소|소방서|119안전센터|역|터미널|공공기관/.test(text)) {
         return { type: 'gov', label: isActualUniversity ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
       }
@@ -967,7 +967,7 @@
       const hour = now.getHours() + now.getMinutes() / 60;
 
       if (typeInfo.type === 'gov') {
-        if (/대학교|대학원|캠퍼스|학술정보관|대학도서관/.test(text)) {
+        if (/대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관|공학관|인문관|자연과학관|사회과학관|경상관|법학관|의학관|약학관|예술관|정보전산원/.test(text)) {
           return hour >= 7 && hour < 23 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
         if (/역|터미널|경찰서|지구대|파출소|소방서|119안전센터/.test(text)) {
@@ -1179,151 +1179,155 @@
         kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
       } else if (leafletMap) {
         leafletMap.invalidateSize(true);
-        leafletMap.eachLayer((l) => { if (typeof l.redraw === 'function') l.redraw(); });
         leafletMap.setView([currentUserPos.lat, currentUserPos.lng], leafletMap.getZoom());
       }
+      renderMapMarkers();
       showToast('지도 화면을 새로고침했습니다.');
     }
 
-    // 7) 실시간 장소 탐색 (공공·공원·관공서 전체 + 대형 민간시설 한정)
+    // 7) 실시간 장소 탐색 (공공·공원·관공서·대학교 건물별 전체 + 대형 민간시설 한정)
     function searchKakaoCategoryOnce(ps, categoryCode, lat, lng, radius, categoryLabel) {
       return new Promise((resolve) => {
+        const collected = [];
         try {
           ps.categorySearch(
             categoryCode,
-            (data, status) => {
+            (data, status, pagination) => {
               if (status === window.kakao.maps.services.Status.OK && Array.isArray(data)) {
-                const mapped = data
-                  .map((item) => {
-                    const name = item.place_name || categoryLabel;
-                    const address = item.road_address_name || item.address_name || '주소 정보 확인';
-                    if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
-                    return {
-                      id: `kakao_${item.id}`,
-                      name,
-                      category: categoryLabel,
-                      address,
-                      lat: parseFloat(item.y),
-                      lng: parseFloat(item.x),
-                      open24: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name),
-                      disabled: true,
-                      diaper: /행정복지센터|주민센터|구청|시청|군청|도서관|역|터미널|박물관|미술관|체육센터/.test(name),
-                      bell: true,
-                      hours: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name) ? '24시간 또는 상시 개방' : '평일 09:00 ~ 18:00 (시설별 상이)',
-                      phone: item.phone || '전화번호 미등록',
-                      isPrivate: false
-                    };
-                  })
-                  .filter(Boolean);
-                resolve(mapped);
-              } else {
-                resolve([]);
+                data.forEach((item) => {
+                  const name = item.place_name || categoryLabel;
+                  const address = item.road_address_name || item.address_name || '주소 정보 확인';
+                  if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return;
+                  collected.push({
+                    id: `kakao_${item.id}`,
+                    name,
+                    category: categoryLabel,
+                    address,
+                    lat: parseFloat(item.y),
+                    lng: parseFloat(item.x),
+                    open24: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name),
+                    disabled: true,
+                    diaper: /행정복지센터|주민센터|구청|시청|군청|도서관|역|터미널|박물관|미술관|체육센터/.test(name),
+                    bell: true,
+                    hours: /역$|터미널|경찰서|지구대|파출소|소방서/.test(name) ? '24시간 또는 상시 개방' : '평일 09:00 ~ 18:00 (시설별 상이)',
+                    phone: item.phone || '전화번호 미등록',
+                    isPrivate: false
+                  });
+                });
+                if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                  pagination.nextPage();
+                  return;
+                }
               }
+              resolve(collected);
             },
             {
               location: new window.kakao.maps.LatLng(lat, lng),
-              radius: Math.min(Math.max(radius, 1000), 15000),
+              radius: Math.min(Math.max(radius, 1000), 20000),
               sort: window.kakao.maps.services.SortBy.DISTANCE
             }
           );
         } catch (e) {
-          resolve([]);
+          resolve(collected);
         }
       });
     }
 
     function searchKakaoKeywordOnce(ps, keyword, lat, lng, radius, categoryLabel, isPrivate) {
       return new Promise((resolve) => {
+        const collected = [];
         try {
           ps.keywordSearch(
             keyword,
-            (data, status) => {
+            (data, status, pagination) => {
               if (status === window.kakao.maps.services.Status.OK && Array.isArray(data)) {
-                const mapped = data
-                  .map((item) => {
-                    const name = item.place_name || keyword;
-                    const address = item.road_address_name || item.address_name || '주소 정보 확인';
-                    const catGroup = item.category_group_code || '';
-                    const catName = item.category_name || '';
-                    if (catGroup === 'CS2' || /편의점/.test(catName)) return null;
-                    // 병원 검색 결과인데 의료기관(HP8)이 아닌 수선·상가 업종인 경우 즉시 제외
-                    if (categoryLabel.includes('병원') && catGroup && catGroup !== 'HP8') return null;
-                    if (catName && /수선|수리|세탁|열쇠|구두|가방|자동차정비/.test(catName)) return null;
-                    if (isNonPublicCommercialPseudoKeyword(`${name} ${catName}`)) return null;
-                    if (isHypermarketSubTenant(name, catName)) return null;
-                    if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return null;
-                    if (isPrivate && !isLargeAllowedPrivatePlace(name, categoryLabel)) return null;
-                    let displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
-                    if (categoryLabel.includes('대형마트')) {
-                      displayName = formatHypermarketCleanName(displayName);
-                    }
-                    const is24 = /대학병원|종합병원|응급|24시|역$|터미널|공원/.test(displayName + categoryLabel);
-                    return {
-                      id: `kakao_${item.id}`,
-                      name: displayName,
-                      category: categoryLabel,
-                      address,
-                      lat: parseFloat(item.y),
-                      lng: parseFloat(item.x),
-                      open24: is24,
-                      disabled: true,
-                      diaper: /마트|백화점|병원|주민센터|역|공원|도서관/.test(displayName + categoryLabel),
-                      bell: /공중화장실|공원|주민센터|역|도서관/.test(displayName + categoryLabel),
-                      hours: is24 ? '24시간 상시 개방' : '시설 운영시간 내 개방',
-                      phone: item.phone || '전화번호 미등록',
-                      isPrivate
-                    };
-                  })
-                  .filter(Boolean);
-                resolve(mapped);
-              } else {
-                resolve([]);
+                data.forEach((item) => {
+                  const name = item.place_name || keyword;
+                  const address = item.road_address_name || item.address_name || '주소 정보 확인';
+                  const catGroup = item.category_group_code || '';
+                  const catName = item.category_name || '';
+                  if (catGroup === 'CS2' || /편의점/.test(catName)) return;
+                  // 병원 검색 결과인데 의료기관(HP8)이 아닌 수선·상가 업종인 경우 즉시 제외
+                  if (categoryLabel.includes('병원') && catGroup && catGroup !== 'HP8') return;
+                  if (catName && /수선|수리|세탁|열쇠|구두|가방|자동차정비/.test(catName)) return;
+                  if (isNonPublicCommercialPseudoKeyword(`${name} ${catName}`)) return;
+                  if (isHypermarketSubTenant(name, catName)) return;
+                  if (isRestrictedApartmentFacility({ name, address, category: categoryLabel })) return;
+                  if (isPrivate && !isLargeAllowedPrivatePlace(name, categoryLabel)) return;
+                  let displayName = categoryLabel.includes('공원') && !name.includes('화장실') ? `${name} 공중화장실` : name;
+                  if (categoryLabel.includes('대형마트')) {
+                    displayName = formatHypermarketCleanName(displayName);
+                  }
+                  const is24 = /대학병원|종합병원|응급|24시|역$|터미널|공원/.test(displayName + categoryLabel);
+                  collected.push({
+                    id: `kakao_${item.id}`,
+                    name: displayName,
+                    category: categoryLabel,
+                    address,
+                    lat: parseFloat(item.y),
+                    lng: parseFloat(item.x),
+                    open24: is24,
+                    disabled: true,
+                    diaper: /마트|백화점|병원|주민센터|역|공원|도서관/.test(displayName + categoryLabel),
+                    bell: /공중화장실|공원|주민센터|역|도서관/.test(displayName + categoryLabel),
+                    hours: is24 ? '24시간 상시 개방' : '시설 운영시간 내 개방',
+                    phone: item.phone || '전화번호 미등록',
+                    isPrivate
+                  });
+                });
+                if (pagination && pagination.hasNextPage && pagination.current < 3) {
+                  pagination.nextPage();
+                  return;
+                }
               }
+              resolve(collected);
             },
             {
               location: new window.kakao.maps.LatLng(lat, lng),
-              radius: Math.min(Math.max(radius, 1000), 15000),
+              radius: Math.min(Math.max(radius, 1000), 20000),
               sort: window.kakao.maps.services.SortBy.DISTANCE
             }
           );
         } catch (e) {
-          resolve([]);
+          resolve(collected);
         }
       });
     }
 
     async function fetchOverpassSplitQueries(lat, lng) {
-      const r = Math.min(searchRadius, 4500);
+      const r = Math.min(Math.max(searchRadius, 1000), 15000);
       const endpoints = [
         'https://overpass-api.de/api/interpreter',
         'https://overpass.kumi.systems/api/interpreter'
       ];
 
-      const publicQuery = `[out:json][timeout:8];(
+      const publicQuery = `[out:json][timeout:12];(
         node["amenity"="toilets"](around:${r},${lat},${lng});
         way["amenity"="toilets"](around:${r},${lat},${lng});
         node["leisure"="park"]["name"](around:${r},${lat},${lng});
         way["leisure"="park"]["name"](around:${r},${lat},${lng});
         node["amenity"~"townhall|library|public_building|community_centre|post_office|university|college|courthouse|police|fire_station|social_facility|arts_centre"](around:${r},${lat},${lng});
         way["amenity"~"townhall|library|public_building|community_centre|post_office|university|college|courthouse|police|fire_station|social_facility|arts_centre"](around:${r},${lat},${lng});
+        way["building"="university"]["name"](around:${r},${lat},${lng});
+        node["building"="university"]["name"](around:${r},${lat},${lng});
         node["office"="government"](around:${r},${lat},${lng});
         way["office"="government"](around:${r},${lat},${lng});
-        node["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관"](around:${r},${lat},${lng});
-        way["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관"](around:${r},${lat},${lng});
+        node["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관|공학관|학생회관|학술정보관"](around:${r},${lat},${lng});
+        way["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관|공학관|학생회관|학술정보관"](around:${r},${lat},${lng});
         node["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
         way["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
         node["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
         way["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
-      );out center 120;`;
+      );out center 500;`;
 
       const privateQuery = includeEmergencyBuildings
-        ? `[out:json][timeout:8];(
+        ? `[out:json][timeout:12];(
             node["amenity"~"hospital|cinema"](around:${r},${lat},${lng});
             way["amenity"~"hospital|cinema"](around:${r},${lat},${lng});
             node["shop"~"department_store|mall|supermarket"](around:${r},${lat},${lng});
             way["shop"~"department_store|mall|supermarket"](around:${r},${lat},${lng});
             node["amenity"="cafe"]["name"~"스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야"](around:${r},${lat},${lng});
-          );out center 85;`
+          );out center 300;`
         : null;
 
       async function runOverpass(q) {
@@ -1346,15 +1350,20 @@
     async function fetchRealtimeNearbyPlaces(lat, lng) {
       const merged = new Map(allRestrooms.map((r) => [r.id, r]));
 
-      // 1) 카카오 장소 검색 (PO3 공공기관 전체 + 관공서·공원·공중화장실 키워드)
+      // 1) 카카오 장소 검색 (PO3 공공기관 전체 + 관공서·공원·대학교 건물별·공중화장실 키워드)
       if (window.kakao && window.kakao.maps && window.kakao.maps.services) {
         const ps = new window.kakao.maps.services.Places();
         const pubQueries = [
           { kw: '공중화장실', cat: '공중화장실', priv: false },
+          { kw: '개방화장실', cat: '개방화장실', priv: false },
           { kw: '근린공원', cat: '공원 공중화장실', priv: false },
           { kw: '호수공원', cat: '공원 공중화장실', priv: false },
-          { kw: '대학교', cat: '대학교 개방화장실', priv: false },
+          { kw: '대학교', cat: '대학교 건물별 화장실', priv: false },
+          { kw: '공학관', cat: '대학교 · 공학관', priv: false },
+          { kw: '학생회관', cat: '대학교 · 학생회관', priv: false },
           { kw: '대학도서관', cat: '대학교 · 도서관', priv: false },
+          { kw: '인문관', cat: '대학교 · 단과대건물', priv: false },
+          { kw: '자연과학관', cat: '대학교 · 단과대건물', priv: false },
           { kw: '행정복지센터', cat: '관공서 · 행정복지센터', priv: false },
           { kw: '주민센터', cat: '관공서 · 주민센터', priv: false },
           { kw: '동사무소', cat: '관공서 · 동사무소', priv: false },
@@ -1421,12 +1430,13 @@
           const tags = el.tags || {};
           const rawName = tags.name || tags['name:ko'] || '';
           const amenity = tags.amenity || '';
+          const building = tags.building || '';
           const office = tags.office || '';
           const leisure = tags.leisure || '';
           const tourism = tags.tourism || '';
           const shop = tags.shop || '';
           const isPark = leisure === 'park';
-          const isUniv = ['university', 'college'].includes(amenity);
+          const isUniv = ['university', 'college'].includes(amenity) || building === 'university';
           const isGov =
             office === 'government' ||
             ['townhall', 'library', 'public_building', 'community_centre', 'post_office', 'courthouse', 'police', 'fire_station', 'social_facility', 'arts_centre'].includes(amenity) ||
@@ -1442,8 +1452,8 @@
             category = '공원 공중화장실';
             name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 공중화장실`) : '근린공원 공중화장실';
           } else if (isUniv) {
-            category = '대학교 개방화장실';
-            name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 개방화장실`) : '대학교 개방화장실';
+            category = '대학교 건물별 화장실';
+            name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 화장실`) : '대학교 건물 화장실';
           } else if (isGov) {
             if (amenity === 'library') category = '관공서 · 도서관';
             else if (leisure === 'sports_centre') category = '관공서 · 체육관/체육센터';
@@ -1583,7 +1593,7 @@
         mapMarkers.forEach((m) => m.setMap(null));
         mapMarkers = [];
 
-        filteredRestrooms.slice(0, 85).forEach((r) => {
+        filteredRestrooms.slice(0, 350).forEach((r) => {
           const isSelected = selectedRestroom && selectedRestroom.id === r.id;
           // 공원=녹색, 관공서=파란색, 민간=주황색, 문닫음=회색
           const bg = r.openStatus.isClosed ? '#64748b' : r.typeInfo.badgeBg;
@@ -1610,7 +1620,7 @@
         mapMarkers.forEach((m) => leafletMap.removeLayer(m));
         mapMarkers = [];
 
-        filteredRestrooms.slice(0, 85).forEach((r) => {
+        filteredRestrooms.slice(0, 350).forEach((r) => {
           const isSelected = selectedRestroom && selectedRestroom.id === r.id;
           const bg = r.openStatus.isClosed ? '#64748b' : r.typeInfo.badgeBg;
           const border = isSelected ? '3px solid #fef08a' : '2px solid #ffffff';
@@ -1641,7 +1651,7 @@
 
       const html = filteredRestrooms.length
         ? filteredRestrooms
-            .slice(0, 60)
+            .slice(0, 300)
             .map((r) => {
               const badgeColor = r.openStatus.isClosed ? 'bg-slate-200 text-slate-600' : r.typeInfo.textClass;
               const closedBadge = r.openStatus.isClosed
@@ -2377,4 +2387,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
