@@ -1715,14 +1715,14 @@
           .map((item, i) => {
             const d = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
             return `
-              <div class="p-2.5 flex items-center justify-between gap-2 hover:bg-slate-800/80">
-                <div class="min-w-0 flex-1">
-                  <p class="text-xs font-black text-white truncate">${item.name}</p>
-                  <p class="text-[10px] text-slate-400 truncate">${item.address} · ${formatDistanceText(d)}</p>
+              <div class="p-2.5 flex items-center justify-between gap-2 bg-white hover:bg-blue-50/70 transition">
+                <div onclick='selectTmapSearchResult(${JSON.stringify(item)}, "drive")' class="min-w-0 flex-1 cursor-pointer">
+                  <p class="text-xs font-black text-slate-900 truncate">${item.name}</p>
+                  <p class="text-[11px] font-medium text-slate-600 truncate mt-0.5">${item.address} · <span class="font-bold text-blue-600">${formatDistanceText(d)}</span></p>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <button type="button" onclick='selectTmapSearchResult(${JSON.stringify(item)}, "walk")' class="px-2 py-1 rounded-lg bg-blue-600 text-white text-[10px] font-black">🚶도보</button>
-                  <button type="button" onclick='selectTmapSearchResult(${JSON.stringify(item)}, "drive")' class="px-2 py-1 rounded-lg bg-emerald-500 text-slate-950 text-[10px] font-black">🚗차량</button>
+                  <button type="button" onclick='selectTmapSearchResult(${JSON.stringify(item)}, "walk")' class="px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-[10px] font-black shadow-2xs">🚶도보</button>
+                  <button type="button" onclick='selectTmapSearchResult(${JSON.stringify(item)}, "drive")' class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-black shadow-2xs">🚗차량</button>
                 </div>
               </div>
             `;
@@ -2419,7 +2419,7 @@
       let delta = ((target - smoothMapHeadingDeg + 540) % 360) - 180;
       if (Math.abs(delta) < 3) return;
       smoothMapHeadingDeg = (smoothMapHeadingDeg + delta * 0.45 + 360) % 360;
-      rotateLayer.style.transform = `translateY(11.5%) rotate(${-smoothMapHeadingDeg}deg)`;
+      rotateLayer.style.transform = `rotate(${-smoothMapHeadingDeg}deg)`;
     }
 
     function centerMapWithForwardOffset() {
@@ -2444,14 +2444,14 @@
       if (rotateLayer) {
         if (isDriving && isHeadingUpEnabled) {
           smoothMapHeadingDeg = headingDeg || 0;
-          // 위쪽 빈 공간이 생기지 않도록 레이어를 상하좌우 확장(-20% ~ 140%)한 뒤 2/3 지점을 축으로 회전
+          // 회전 시 모서리나 상·하단 빈 공간이 생기지 않도록 -25% ~ 150% 확장 후 정중앙 기준 회전
           rotateLayer.style.position = 'absolute';
-          rotateLayer.style.top = '-20%';
-          rotateLayer.style.left = '-20%';
-          rotateLayer.style.width = '140%';
-          rotateLayer.style.height = '140%';
-          rotateLayer.style.transformOrigin = '50% 62%';
-          rotateLayer.style.transform = `translateY(11.5%) rotate(${-smoothMapHeadingDeg}deg)`;
+          rotateLayer.style.top = '-25%';
+          rotateLayer.style.left = '-25%';
+          rotateLayer.style.width = '150%';
+          rotateLayer.style.height = '150%';
+          rotateLayer.style.transformOrigin = '50% 50%';
+          rotateLayer.style.transform = `rotate(${-smoothMapHeadingDeg}deg)`;
         } else {
           smoothMapHeadingDeg = 0;
           rotateLayer.style.position = 'relative';
@@ -3249,4 +3249,4 @@
     });
   </script>
 </body>
-</html>
+  </html>
