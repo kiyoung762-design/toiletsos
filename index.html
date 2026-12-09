@@ -840,13 +840,206 @@
 
     function getFacilityTypeInfo(item) {
       if (item.isDaiso || appMode === 'daiso') {
-        return { type: 'daiso', label: '다이소', badgeBg: '#e11d48', textClass: 'text-rose-800 bg-rose-50' };
+        return {
+          type: 'daiso',
+          label: '다이소',
+          badgeBg: '#e11d48',
+          textColor: '#ffffff',
+          textClass: 'text-rose-800 bg-rose-50',
+          svgIcon: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none"><rect width="24" height="24" rx="12" fill="#fff"/><text x="12" y="16" text-anchor="middle" font-size="11" font-weight="900" fill="#e11d48">D</text></svg>`
+        };
       }
       if (item.isConvenience || appMode === 'convenience') {
-        return { type: 'convenience', label: '편의점', badgeBg: '#0d9488', textClass: 'text-teal-800 bg-teal-50' };
+        const n = `${item.name || ''} ${item.category || ''}`;
+        if (/gs\s*25/i.test(n)) {
+          return {
+            type: 'convenience',
+            label: 'GS25',
+            badgeBg: '#007cff',
+            textColor: '#ffffff',
+            textClass: 'text-sky-800 bg-sky-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#ffffff"/><text x="12" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#007cff">GS25</text></svg>`
+          };
+        }
+        if (/cu\b/i.test(n)) {
+          return {
+            type: 'convenience',
+            label: 'CU',
+            badgeBg: '#652d90',
+            textColor: '#ffffff',
+            textClass: 'text-purple-800 bg-purple-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#a3e635"/><text x="12" y="15.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#4c1d95">CU</text></svg>`
+          };
+        }
+        if (/세븐일레븐|7-eleven/i.test(n)) {
+          return {
+            type: 'convenience',
+            label: '세븐일레븐',
+            badgeBg: '#008061',
+            textColor: '#ffffff',
+            textClass: 'text-emerald-800 bg-emerald-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#ffffff"/><path d="M4 6h16v3H4z" fill="#f97316"/><path d="M4 15h16v3H4z" fill="#dc2626"/><text x="12" y="15.5" text-anchor="middle" font-size="11" font-weight="900" fill="#008061">7</text></svg>`
+          };
+        }
+        if (/이마트\s*24|emart24/i.test(n)) {
+          return {
+            type: 'convenience',
+            label: '이마트24',
+            badgeBg: '#ffb71b',
+            textColor: '#1e293b',
+            textClass: 'text-amber-900 bg-amber-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#1e293b"/><text x="12" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" fill="#ffb71b">e24</text></svg>`
+          };
+        }
+        if (/미니스톱/i.test(n)) {
+          return {
+            type: 'convenience',
+            label: '미니스톱',
+            badgeBg: '#1d4ed8',
+            textColor: '#ffffff',
+            textClass: 'text-blue-800 bg-blue-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#facc15"/><text x="12" y="15.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#1d4ed8">M</text></svg>`
+          };
+        }
+        return {
+          type: 'convenience',
+          label: '편의점',
+          badgeBg: '#0d9488',
+          textColor: '#ffffff',
+          textClass: 'text-teal-800 bg-teal-50',
+          svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><rect width="24" height="24" rx="12" fill="#ffffff"/><text x="12" y="15.5" text-anchor="middle" font-size="9" font-weight="900" fill="#0d9488">24</text></svg>`
+        };
       }
       if (item.isCoffee || appMode === 'coffee') {
-        return { type: 'coffee', label: '커피숍', badgeBg: '#78350f', textClass: 'text-amber-900 bg-amber-100' };
+        const n = `${item.name || ''} ${item.category || ''}`;
+        if (/스타벅스|starbucks/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '스타벅스',
+            badgeBg: '#00704a',
+            textColor: '#ffffff',
+            textClass: 'text-emerald-900 bg-emerald-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><circle cx="12" cy="12" r="8.5" fill="#00704a"/><polygon points="12,6 13.6,10.2 18,10.4 14.5,13.1 15.7,17.4 12,14.9 8.3,17.4 9.5,13.1 6,10.4 10.4,10.2" fill="#ffffff"/></svg>`
+          };
+        }
+        if (/투썸/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '투썸플레이스',
+            badgeBg: '#b91c1c',
+            textColor: '#ffffff',
+            textClass: 'text-red-900 bg-red-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#18181b"/><text x="12" y="15.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#ef4444">A</text></svg>`
+          };
+        }
+        if (/메가mgc|메가커피/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '메가커피',
+            badgeBg: '#facc15',
+            textColor: '#18181b',
+            textClass: 'text-yellow-900 bg-yellow-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#18181b"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#facc15">M</text></svg>`
+          };
+        }
+        if (/컴포즈/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '컴포즈커피',
+            badgeBg: '#eab308',
+            textColor: '#18181b',
+            textClass: 'text-amber-900 bg-amber-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#27272a"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#fde047">C</text></svg>`
+          };
+        }
+        if (/이디야/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '이디야커피',
+            badgeBg: '#1d3557',
+            textColor: '#ffffff',
+            textClass: 'text-blue-900 bg-blue-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#1d3557">E</text></svg>`
+          };
+        }
+        if (/빽다방/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '빽다방',
+            badgeBg: '#0284c7',
+            textColor: '#ffffff',
+            textClass: 'text-sky-900 bg-sky-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#facc15"/><text x="12" y="15.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#0369a1">빽</text></svg>`
+          };
+        }
+        if (/폴바셋/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '폴바셋',
+            badgeBg: '#9f1239',
+            textColor: '#ffffff',
+            textClass: 'text-rose-900 bg-rose-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><text x="12" y="15" text-anchor="middle" font-size="8.5" font-weight="900" fill="#9f1239">PB</text></svg>`
+          };
+        }
+        if (/할리스/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '할리스',
+            badgeBg: '#dc2626',
+            textColor: '#ffffff',
+            textClass: 'text-red-900 bg-red-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#dc2626">H</text></svg>`
+          };
+        }
+        if (/커피빈/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '커피빈',
+            badgeBg: '#581c87',
+            textColor: '#ffffff',
+            textClass: 'text-purple-900 bg-purple-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><text x="12" y="15" text-anchor="middle" font-size="8.5" font-weight="900" fill="#581c87">CB</text></svg>`
+          };
+        }
+        if (/파스쿠찌/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '파스쿠찌',
+            badgeBg: '#be123c',
+            textColor: '#ffffff',
+            textClass: 'text-rose-900 bg-rose-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#18181b"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#fb7185">P</text></svg>`
+          };
+        }
+        if (/엔제리너스/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '엔제리너스',
+            badgeBg: '#92400e',
+            textColor: '#ffffff',
+            textClass: 'text-amber-900 bg-amber-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fef3c7"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#92400e">A</text></svg>`
+          };
+        }
+        if (/더벤티/i.test(n)) {
+          return {
+            type: 'coffee',
+            label: '더벤티',
+            badgeBg: '#6d28d9',
+            textColor: '#ffffff',
+            textClass: 'text-violet-900 bg-violet-100',
+            svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#ffffff"/><text x="12" y="15.5" text-anchor="middle" font-size="10" font-weight="900" fill="#6d28d9">V</text></svg>`
+          };
+        }
+        return {
+          type: 'coffee',
+          label: '개인커피숍',
+          badgeBg: '#78350f',
+          textColor: '#ffffff',
+          textClass: 'text-amber-900 bg-amber-100',
+          svgIcon: `<svg width="16" height="16" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#fef3c7"/><path d="M7 9h8v4a4 4 0 0 1-8 0V9zm8 1h1.5a1.5 1.5 0 0 1 0 3H15" stroke="#78350f" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`
+        };
       }
       const text = `${item.name || ''} ${item.category || ''}`;
       if (/대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text) && !/와플대학|커피대학/.test(text)) {
@@ -2155,34 +2348,28 @@
         const typeInfo = getFacilityTypeInfo(item);
         const openStatus = getFacilityOpenStatus(item);
         const bgColor = openStatus.isClosed ? '#64748b' : typeInfo.badgeBg;
-        const iconEmoji =
-          typeInfo.type === 'daiso'
-            ? openStatus.isClosed
-              ? '🔒'
-              : '🛍️'
-            : typeInfo.type === 'convenience'
-            ? '🏪'
-            : typeInfo.type === 'coffee'
-            ? openStatus.isClosed
-              ? '🔒'
-              : '☕'
-            : openStatus.isClosed
-            ? '🔒'
-            : typeInfo.type === 'park'
-            ? '🌳'
-            : typeInfo.type === 'gov'
-            ? '🏛️'
-            : typeInfo.type === 'private'
-            ? '🏢'
-            : '🚻';
+        const txtColor = openStatus.isClosed ? '#ffffff' : typeInfo.textColor || '#ffffff';
+        const badgeVisual = typeInfo.svgIcon
+          ? `<span style="display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;">${typeInfo.svgIcon}</span>`
+          : `<span>${
+              openStatus.isClosed
+                ? '🔒'
+                : typeInfo.type === 'park'
+                ? '🌳'
+                : typeInfo.type === 'gov'
+                ? '🏛️'
+                : typeInfo.type === 'private'
+                ? '🏢'
+                : '🚻'
+            }</span>`;
         const distLabel = formatShortDistanceLabel(item.distance);
         const isSelected = selectedRestroom && selectedRestroom.id === item.id;
         const borderStyle = isSelected ? '2.5px solid #facc15' : '2px solid #ffffff';
         const scaleStyle = isSelected ? 'transform:scale(1.14);z-index:15;' : '';
 
         const markerHtml = `
-          <div style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:${bgColor};color:#ffffff;font-weight:900;font-size:11px;padding:4px 8px;border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px rgba(0,0,0,0.28);white-space:nowrap;${scaleStyle}">
-            <span>${iconEmoji}</span>
+          <div style="cursor:pointer;display:inline-flex;align-items:center;gap:4px;background:${bgColor};color:${txtColor};font-weight:900;font-size:11px;padding:3.5px 8px 3.5px 4.5px;border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px rgba(0,0,0,0.28);white-space:nowrap;${scaleStyle}">
+            ${badgeVisual}
             <span>${distLabel}</span>
           </div>
         `;
@@ -2912,4 +3099,4 @@
     };
   </script>
 </body>
-</html>
+  </html>
