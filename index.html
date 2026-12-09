@@ -567,7 +567,9 @@
 
     const BUILTIN_RESTROOMS = [
       { id: 'builtin_gj_1', name: '쌍암공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 광산구 첨단중앙로 182번길', lat: 35.2215, lng: 126.8475, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-960-8114' },
-      { id: 'builtin_gj_gov_1', name: '첨단2동 행정복지센터', category: '관공서 개방화장실', address: '전남광주특별시 광산구 첨단중앙로 170번길 33', lat: 35.2229, lng: 126.8489, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7911' },
+      { id: 'builtin_gj_gov_1', name: '첨단2동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단중앙로 170번길 33', lat: 35.2229, lng: 126.8489, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7911' },
+      { id: 'builtin_gj_gov_bia', name: '비아동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 비아중앙로 49', lat: 35.2256, lng: 126.8247, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7811' },
+      { id: 'builtin_gj_gov_cheomdan1', name: '첨단1동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단내촌로 70', lat: 35.2143, lng: 126.8415, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7891' },
       { id: 'builtin_gj_priv_1', name: '롯데마트 첨단점', category: '민간 눈치ZERO · 대형마트', address: '전남광주특별시 광산구 첨단중앙로 104', lat: 35.2155, lng: 126.8438, open24: false, disabled: true, diaper: true, bell: false, hours: '10:00 ~ 23:00', phone: '062-970-2500', isPrivate: true },
       { id: 'builtin_gj_priv_2', name: '광주첨단종합병원', category: '민간 눈치ZERO · 대형병원', address: '전남광주특별시 광산구 첨단중앙로 170번길 59', lat: 35.2238, lng: 126.8505, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 응급실·로비 개방', phone: '062-601-8000', isPrivate: true },
       { id: 'builtin_gj_park_3', name: '상무시민공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 서구 치평동 1162', lat: 35.1589, lng: 126.8453, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-360-7114' },
@@ -1013,33 +1015,44 @@
       // 2. 대형 영화관 (멀티플렉스)
       const isMajorCinema = /cgv|롯데시네마|메가박스|씨네q|씨네큐|영화관|멀티플렉스/i.test(combined);
       // 3. 진짜 대형마트 (이마트24·에브리데이 및 마트 내부 입점 매장 제외)
-      const isMajorHypermarket = !isHypermarketSubTenant(n, category) && ((/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n));
-      // 4. 대형병원 (실제 대학병원·종합병원·의료원만 허용, 구두종합병원 및 작은 의원/요양/한방/전문병원 제외)
-      const isSmallOrFakeHospital = /(구두|가방|신발|시계|컴퓨터|폰|자동차|열쇠|수선|수리|요양|한방|치과|동물|의원|클리닉|성형|피부|안과|이비인후과|소아|정형|내과|산부인과)/.test(n);
-      const isMajorHospital = !isSmallOrFakeHospital && /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원|기독병원|적십자병원|보훈병원|산재병원/.test(n);
-      // 5. 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
-      const isMajorCafe = /스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(n);
+      const isMajorMart = !/이마트\s*24|이마트\s*에브리데이/i.test(combined) &&
+        !isHypermarketSubTenant(n, category) &&
+        /(이마트|롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트)/.test(combined);
+      // 4. 대형 종합병원·대학병원·의료원 (수선·수리점 및 동네 의원 제외)
+      const isMajorHospital = /(대학병원|종합병원|의료원|병원본관|응급의료센터)/.test(combined);
+      // 5. 대형 프랜차이즈 커피숍
+      const isMajorCoffee = /(스타벅스|투썸플레이스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야|메가mgc커피|메가커피|컴포즈커피|빽다방)/i.test(combined);
 
-      return isMajorDeptOrComplex || isMajorCinema || isMajorHypermarket || isMajorHospital || isMajorCafe;
+      return isMajorDeptOrComplex || isMajorCinema || isMajorMart || isMajorHospital || isMajorCoffee;
     }
 
-    // 외부인 출입 불가 아파트 단지 및 아파트 내 도서관·문고 제외 판별
+    // 외부인 출입 불가 아파트 단지 및 아파트 내 도서관·문고·놀이터·상가 제외 판별
     function isRestrictedApartmentFacility(item) {
-      const name = String(item?.name || '');
-      const address = String(item?.address || '');
-      const category = String(item?.category || '');
+      const name = String(item?.name || '').trim();
+      const address = String(item?.address || '').trim();
+      const category = String(item?.category || '').trim();
       const combined = `${name} ${address} ${category}`;
 
-      // 1. 주거단지(아파트/오피스텔/빌라/관리사무소/입주민시설) 키워드
-      const aptRegex = /아파트|주공|휴먼시아|래미안|자이|푸르지오|힐스테이트|아이파크|e편한세상|더샵|롯데캐슬|호반|중흥|대광로제비앙|부영|우미린|모아미래도|골드클래스|오피스텔|맨션|빌라|연립|다세대|관리사무소|경비실|입주민|단지내/;
-      if (aptRegex.test(combined)) {
+      // 실제 국가·지자체 공공기관(행정복지센터·주민센터·구청·시청·보건소·우체국·경찰서·소방서·시립도서관 등)은 주소에 아파트명이 있어도 보호
+      const isTruePublicOffice = /^(?:[가-힣0-9]+)?(행정복지센터|주민센터|동사무소|면사무소|읍사무소|시청|구청|군청|도청|보건소|우체국|법원|검찰청|세무서|경찰서|지구대|파출소|소방서|119안전센터)/.test(name) ||
+        /(시립|구립|군립|도립|국립|공공|교육청|대학)도서관/.test(name);
+      if (isTruePublicOffice) return false;
+
+      // 1. 아파트·주거단지 브랜드 및 단지 표기 (이름 또는 주소에 포함된 경우 철저 제외)
+      const aptBrandRegex = /아파트|APT|주공|휴먼시아|래미안|자이|푸르지오|힐스테이트|아이파크|e편한세상|이편한세상|더샵|롯데캐슬|호반|써밋|중흥|S-클래스|대광로제비앙|부영|우미린|모아미래도|골드클래스|라인|동부센트레빌|벽산|현대홈타운|삼성래미안|대우푸르지오|금호어울림|한라비발디|코아루|엘리프|리슈빌|스위첸|포레나|아너스빌|오피스텔|맨션|빌라|연립|다세대|관리사무소|경비실|입주민|입주자|경로당|노인정|단지내|단지\s*내/i;
+      if (aptBrandRegex.test(name) || aptBrandRegex.test(address)) {
         return true;
       }
 
-      // 2. 도서관 중 아파트 단지 안 작은도서관·문고 제외 (시립/구립/군립/도립/국립/공공/대학도서관만 허용)
+      // 2. 'OO1차', 'OO2차', 'OO1단지', 'OO2단지' 등 아파트 단지 표기 제외
+      if (/(\d+\s*단지|\d+\s*차\b)/.test(name) || /(\d+\s*단지)/.test(address)) {
+        return true;
+      }
+
+      // 3. 도서관·문고·독서실 중 공공/대학도서관이 아닌 작은도서관·문고는 전부 아파트 단지 내 시설로 간주하여 제외
       if (/도서관|문고|독서실/.test(name)) {
-        const isPublicOrUnivLib = /대학|시립|구립|군립|도립|국립|공공|교육청|평생학습|어린이도서관|정보도서관|학술정보|중앙도서관/.test(name);
-        if (!isPublicOrUnivLib && (/작은도서관|마을도서관|문고|동대표|입주자/.test(name) || /\d+단지|\d+차/.test(combined))) {
+        const isPublicOrUnivLib = /대학|시립|구립|군립|도립|국립|공공|교육청|평생학습|정보도서관|학술정보|중앙도서관/.test(name);
+        if (!isPublicOrUnivLib) {
           return true;
         }
       }
@@ -1295,11 +1308,13 @@
         way["amenity"~"townhall|library|public_building|community_centre|post_office|university|college|courthouse|police|fire_station|social_facility|arts_centre"](around:${r},${lat},${lng});
         node["office"="government"](around:${r},${lat},${lng});
         way["office"="government"](around:${r},${lat},${lng});
+        node["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관"](around:${r},${lat},${lng});
+        way["name"~"행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|보건소|우체국|국민체육센터|실내체육관|문화회관|복지관"](around:${r},${lat},${lng});
         node["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
         way["leisure"="sports_centre"]["name"](around:${r},${lat},${lng});
         node["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
         way["tourism"~"museum|gallery"]["name"](around:${r},${lat},${lng});
-      );out center 110;`;
+      );out center 120;`;
 
       const privateQuery = includeEmergencyBuildings
         ? `[out:json][timeout:8];(
