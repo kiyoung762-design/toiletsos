@@ -858,13 +858,13 @@
       // 비쇼핑 자재·공구·가구·도매 백화점
       if (/(자재|건축|공구|타일|조명|가구|철물|전기|배관|인테리어|원단|한복|꽃|도매|상사)백화점/.test(t)) return true;
       // 관공서·공공기관·공공시설은 소기업 필터에서 무조건 보호
-      if (/행정복지센터|주민센터|동사무소|면사무소|읍사무소|시청|구청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|수련관|박물관|미술관|공단|공사|법원|세무서|등기소|경찰서|지구대|파출소|소방서|역$|터미널/.test(t)) {
+      if (/행정복지센터|주민센터|동사무소|면사무소|읍사무소|시청|구청|군청|도청|보건소|우체국|도서관|문화회관|문화예술회관|시민회관|구민회관|체육관|실내체육관|체육센터|국민체육센터|종합운동장|공설운동장|수영장|복지관|수련관|박물관|미술관|과학관|전시장|컨벤션|공단|공사|법원|검찰청|세무서|등기소|고용복지|경찰서|지구대|파출소|소방서|119안전센터|역$|터미널/.test(t)) {
         return false;
       }
       // 민간 소기업·사무실·공장·창고
       if (/\(주\)|주식회사|유한회사|물산|상사|통상|개발|건설|엔지니어링|테크|솔루션|시스템즈|정밀|공업|산업|제조|물류|창고/.test(t)) {
-        // 단, 대형 백화점/대형마트/종합병원은 예외 보호
-        if (!/(롯데|신세계|현대|갤러리아)백화점|이마트|롯데마트|홈플러스|코스트코|대학병원|종합병원|의료원/.test(t)) {
+        // 단, 대형 백화점/대형마트/종합병원/영화관/대형복합건물은 예외 보호
+        if (!/(롯데|신세계|현대|갤러리아)백화점|이마트|롯데마트|홈플러스|코스트코|대학병원|종합병원|의료원|cgv|롯데시네마|메가박스|영화관|스타필드|코엑스|타임스퀘어|아이파크몰|롯데몰/i.test(t)) {
           return true;
         }
       }
@@ -945,10 +945,10 @@
       const isActualUniversity =
         !isNonPublicCommercialPseudoKeyword(text) &&
         /대학교|대학원|캠퍼스|학생회관|학술정보관|대학도서관/.test(text);
-      if (isActualUniversity || /관공서|행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|체육센터|국민체육센터|복지관|수련관|박물관|미술관|공단|공사|법원|세무서|등기소|경찰서|지구대|파출소|소방서|역|터미널|공공기관/.test(text)) {
+      if (isActualUniversity || /관공서|행정복지센터|주민센터|동사무소|면사무소|읍사무소|구청|시청|군청|도청|보건소|우체국|도서관|문화회관|문화예술회관|시민회관|구민회관|체육관|실내체육관|체육센터|국민체육센터|종합운동장|공설운동장|복지관|수련관|박물관|미술관|과학관|전시장|컨벤션|공단|공사|법원|검찰청|세무서|등기소|고용복지|경찰서|지구대|파출소|소방서|119안전센터|역|터미널|공공기관/.test(text)) {
         return { type: 'gov', label: isActualUniversity ? '대학교' : '관공서', badgeBg: '#2563eb', textClass: 'text-blue-700 bg-blue-50' };
       }
-      if (item.isPrivate || /민간|백화점|마트|이마트|롯데마트|홈플러스|코스트코|아웃렛|쇼핑몰|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(text)) {
+      if (item.isPrivate || /민간|백화점|마트|이마트|롯데마트|홈플러스|코스트코|아웃렛|아울렛|쇼핑몰|복합|타워|스퀘어|영화관|cgv|롯데시네마|메가박스|씨네q|병원|스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/i.test(text)) {
         return { type: 'private', label: '민간', badgeBg: '#f97316', textClass: 'text-orange-700 bg-orange-50' };
       }
       return { type: 'public', label: '공중', badgeBg: '#0284c7', textClass: 'text-sky-700 bg-sky-50' };
@@ -968,11 +968,11 @@
         if (/대학교|대학원|캠퍼스|학술정보관|대학도서관/.test(text)) {
           return hour >= 7 && hour < 23 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
-        if (/역|터미널/.test(text)) {
+        if (/역|터미널|경찰서|지구대|파출소|소방서|119안전센터/.test(text)) {
           return hour >= 5 && hour < 24 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
-        if (/도서관/.test(text)) {
-          return hour >= 9 && hour < 22 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
+        if (/도서관|체육관|체육센터|종합운동장|문화회관/.test(text)) {
+          return hour >= 8 && hour < 22 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
         if (day === 0 || day === 6 || hour < 9 || hour >= 18) {
           return { isClosed: true, label: '문닫음' };
@@ -987,8 +987,11 @@
           }
           return { isClosed: false, label: '개방중' };
         }
-        if (/백화점|아웃렛|쇼핑몰/.test(text)) {
-          return hour >= 10.5 && hour < 20.5 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
+        if (/영화관|cgv|롯데시네마|메가박스|씨네q/i.test(text)) {
+          return hour >= 9 && hour < 24 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
+        }
+        if (/백화점|아웃렛|아울렛|쇼핑몰|복합|타워|스퀘어/.test(text)) {
+          return hour >= 10.5 && hour < 21.5 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
         }
         if (/마트|이마트|롯데마트|홈플러스|코스트코/.test(text)) {
           return hour >= 10 && hour < 23 ? { isClosed: false, label: '개방중' } : { isClosed: true, label: '문닫음' };
@@ -1005,17 +1008,19 @@
       const combined = `${n} ${category || ''}`;
       if (isNonPublicCommercialPseudoKeyword(combined)) return false;
 
-      // 진짜 대형 백화점·쇼핑몰
-      const isMajorDeptOrMall = /(롯데|신세계|현대|갤러리아|ak|nc|뉴코아|동아|대구)백화점|백화점본점|백화점\s*[가-힣]+점|아웃렛|아울렛|스타필드|타임스퀘어|코엑스몰|아이파크몰|ifc몰|롯데몰/.test(n.toLowerCase());
-      // 진짜 대형마트 (이마트24·에브리데이 및 마트 내부 입점 매장 제외)
+      // 1. 대형 백화점·복합쇼핑몰·기타 복합 대형건물
+      const isMajorDeptOrComplex = /(롯데|신세계|현대|갤러리아|ak|nc|뉴코아|동아|대구)백화점|백화점본점|백화점\s*[가-힣]+점|아웃렛|아울렛|스타필드|타임스퀘어|코엑스|아이파크몰|ifc몰|롯데몰|롯데월드몰|복합쇼핑몰|복합몰|복합터미널|복합빌딩|트윈타워|센트럴시티|파르나스몰|디큐브시티|엔터식스|스퀘어원|라페스타|웨스턴돔|유스퀘어|터미널|컨벤션|전시장/i.test(combined);
+      // 2. 대형 영화관 (멀티플렉스)
+      const isMajorCinema = /cgv|롯데시네마|메가박스|씨네q|씨네큐|영화관|멀티플렉스/i.test(combined);
+      // 3. 진짜 대형마트 (이마트24·에브리데이 및 마트 내부 입점 매장 제외)
       const isMajorHypermarket = !isHypermarketSubTenant(n, category) && ((/이마트/.test(n) && !/이마트\s*24|이마트\s*에브리데이/i.test(n)) || /롯데마트|홈플러스|코스트코|트레이더스|메가마트|하나로마트/.test(n));
-      // 대형병원 (실제 대학병원·종합병원·의료원만 허용, 구두종합병원 및 작은 의원/요양/한방/전문병원 제외)
+      // 4. 대형병원 (실제 대학병원·종합병원·의료원만 허용, 구두종합병원 및 작은 의원/요양/한방/전문병원 제외)
       const isSmallOrFakeHospital = /(구두|가방|신발|시계|컴퓨터|폰|자동차|열쇠|수선|수리|요양|한방|치과|동물|의원|클리닉|성형|피부|안과|이비인후과|소아|정형|내과|산부인과)/.test(n);
       const isMajorHospital = !isSmallOrFakeHospital && /대학병원|종합병원|의료원|성모병원|백병원|세브란스|아산병원|삼성병원|기독병원|적십자병원|보훈병원|산재병원/.test(n);
-      // 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
+      // 5. 대형 프랜차이즈 커피숍 (와플대학 등 소형 테이크아웃 제외)
       const isMajorCafe = /스타벅스|투썸플레이스|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야/.test(n);
 
-      return isMajorDeptOrMall || isMajorHypermarket || isMajorHospital || isMajorCafe;
+      return isMajorDeptOrComplex || isMajorCinema || isMajorHypermarket || isMajorHospital || isMajorCafe;
     }
 
     // 외부인 출입 불가 아파트 단지 및 아파트 내 도서관·문고 제외 판별
@@ -1298,12 +1303,12 @@
 
       const privateQuery = includeEmergencyBuildings
         ? `[out:json][timeout:8];(
-            node["amenity"="hospital"](around:${r},${lat},${lng});
-            way["amenity"="hospital"](around:${r},${lat},${lng});
+            node["amenity"~"hospital|cinema"](around:${r},${lat},${lng});
+            way["amenity"~"hospital|cinema"](around:${r},${lat},${lng});
             node["shop"~"department_store|mall|supermarket"](around:${r},${lat},${lng});
             way["shop"~"department_store|mall|supermarket"](around:${r},${lat},${lng});
             node["amenity"="cafe"]["name"~"스타벅스|투썸|폴바셋|할리스|커피빈|엔제리너스|파스쿠찌|탐앤탐스|이디야"](around:${r},${lat},${lng});
-          );out center 70;`
+          );out center 85;`
         : null;
 
       async function runOverpass(q) {
@@ -1342,17 +1347,31 @@
           { kw: '시청', cat: '관공서 · 시청', priv: false },
           { kw: '군청', cat: '관공서 · 군청', priv: false },
           { kw: '도서관', cat: '관공서 · 도서관', priv: false },
+          { kw: '체육관', cat: '관공서 · 체육관', priv: false },
+          { kw: '국민체육센터', cat: '관공서 · 체육센터', priv: false },
+          { kw: '종합운동장', cat: '관공서 · 종합운동장', priv: false },
           { kw: '보건소', cat: '관공서 · 보건소', priv: false },
           { kw: '우체국', cat: '관공서 · 우체국', priv: false },
-          { kw: '국민체육센터', cat: '관공서 · 체육센터', priv: false },
           { kw: '문화회관', cat: '관공서 · 문화회관', priv: false },
           { kw: '복지관', cat: '관공서 · 복지관', priv: false },
           { kw: '박물관', cat: '관공서 · 박물관', priv: false },
+          { kw: '미술관', cat: '관공서 · 미술관', priv: false },
+          { kw: '법원', cat: '관공서 · 법원', priv: false },
+          { kw: '세무서', cat: '관공서 · 세무서', priv: false },
+          { kw: '경찰서', cat: '관공서 · 경찰서', priv: false },
+          { kw: '소방서', cat: '관공서 · 소방서', priv: false },
+          { kw: '버스터미널', cat: '관공서 · 터미널', priv: false },
           { kw: '지하철역', cat: '관공서 · 역사', priv: false }
         ];
         const privQueries = includeEmergencyBuildings
           ? [
               { kw: '백화점', cat: '민간 눈치ZERO · 백화점', priv: true },
+              { kw: '복합쇼핑몰', cat: '민간 눈치ZERO · 복합대형건물', priv: true },
+              { kw: '아웃렛', cat: '민간 눈치ZERO · 복합대형건물', priv: true },
+              { kw: '영화관', cat: '민간 눈치ZERO · 영화관', priv: true },
+              { kw: 'CGV', cat: '민간 눈치ZERO · 영화관', priv: true },
+              { kw: '롯데시네마', cat: '민간 눈치ZERO · 영화관', priv: true },
+              { kw: '메가박스', cat: '민간 눈치ZERO · 영화관', priv: true },
               { kw: '이마트', cat: '민간 눈치ZERO · 대형마트', priv: true },
               { kw: '롯데마트', cat: '민간 눈치ZERO · 대형마트', priv: true },
               { kw: '홈플러스', cat: '민간 눈치ZERO · 대형마트', priv: true },
@@ -1395,10 +1414,10 @@
           const isUniv = ['university', 'college'].includes(amenity);
           const isGov =
             office === 'government' ||
+            ['townhall', 'library', 'public_building', 'community_centre', 'post_office', 'courthouse', 'police', 'fire_station', 'social_facility', 'arts_centre'].includes(amenity) ||
             leisure === 'sports_centre' ||
-            ['museum', 'gallery'].includes(tourism) ||
-            ['townhall', 'library', 'public_building', 'community_centre', 'post_office', 'courthouse', 'police', 'fire_station', 'social_facility', 'arts_centre'].includes(amenity);
-          const isPriv = amenity === 'hospital' || amenity === 'cafe' || ['department_store', 'mall', 'supermarket'].includes(shop);
+            ['museum', 'gallery'].includes(tourism);
+          const isPriv = amenity === 'hospital' || amenity === 'cinema' || amenity === 'cafe' || ['department_store', 'mall', 'supermarket'].includes(shop);
 
           if (isPriv && !rawName && amenity === 'cafe') return;
 
@@ -1412,7 +1431,7 @@
             name = rawName ? (rawName.includes('화장실') ? rawName : `${rawName} 개방화장실`) : '대학교 개방화장실';
           } else if (isGov) {
             if (amenity === 'library') category = '관공서 · 도서관';
-            else if (leisure === 'sports_centre') category = '관공서 · 체육센터';
+            else if (leisure === 'sports_centre') category = '관공서 · 체육관/체육센터';
             else if (['museum', 'gallery'].includes(tourism)) category = '관공서 · 박물관/미술관';
             else category = '관공서 개방화장실';
             name = rawName || '관공서 개방화장실';
@@ -1420,9 +1439,12 @@
             if (amenity === 'hospital') {
               category = '민간 눈치ZERO · 대형병원';
               name = rawName || '종합병원 개방화장실';
+            } else if (amenity === 'cinema') {
+              category = '민간 눈치ZERO · 영화관';
+              name = rawName || '영화관 개방화장실';
             } else if (shop === 'department_store' || shop === 'mall') {
-              category = '민간 눈치ZERO · 백화점';
-              name = rawName || '백화점·쇼핑몰 화장실';
+              category = '민간 눈치ZERO · 복합대형건물';
+              name = rawName || '백화점·복합쇼핑몰 화장실';
             } else if (shop === 'supermarket') {
               if (isHypermarketSubTenant(rawName)) return;
               category = '민간 눈치ZERO · 대형마트';
