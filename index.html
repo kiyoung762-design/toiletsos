@@ -412,14 +412,29 @@
           </div>
         </div>
 
+        <!-- 약국 전용: 몇 시에 닫는지 방문자 영업시간 제보 & 리뷰 -->
+        <div id="reviewFormPharmacy" class="hidden bg-white rounded-xl p-2.5 border border-emerald-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-emerald-900">💊 몇 시에 문 닫나요? 영업시간 제보</span>
+            <span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">방문자 공유</span>
+          </div>
+          <div class="flex flex-wrap gap-1">
+            <button type="button" onclick="appendPharmacyQuickNote('평일 19시 마감')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg transition">+ 평일 19시 마감</button>
+            <button type="button" onclick="appendPharmacyQuickNote('평일 21시 야간영업')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg transition">+ 평일 21시 야간</button>
+            <button type="button" onclick="appendPharmacyQuickNote('토요일 14시 마감')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg transition">+ 토요일 14시</button>
+            <button type="button" onclick="appendPharmacyQuickNote('일요일 휴무')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg transition">+ 일요일 휴무</button>
+            <button type="button" onclick="appendPharmacyQuickNote('새벽 2시까지 심야영업')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-1 rounded-lg transition">+ 새벽 2시 심야</button>
+          </div>
+        </div>
+
         <div class="flex gap-1.5">
-          <input id="reviewCommentInput" type="text" maxlength="60" placeholder="다녀온 한줄 소감 (선택)" class="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500" />
-          <button type="button" onclick="submitPlaceReview()" class="bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95">
+          <input id="reviewCommentInput" type="text" maxlength="80" placeholder="다녀온 한줄 소감 (선택)" class="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500" />
+          <button type="button" id="submitReviewBtn" onclick="submitPlaceReview()" class="bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95">
             평점 등록
           </button>
         </div>
 
-        <div id="recentReviewsList" class="space-y-1 max-h-24 overflow-y-auto text-[11px] text-slate-600"></div>
+        <div id="recentReviewsList" class="space-y-1 max-h-28 overflow-y-auto text-[11px] text-slate-600"></div>
       </div>
 
       <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
@@ -1687,12 +1702,35 @@
 
       const formRr = document.getElementById('reviewFormRestroom');
       const formCf = document.getElementById('reviewFormCoffee');
-      if (appMode === 'coffee') {
-        if (formRr) formRr.classList.add('hidden');
+      const formPh = document.getElementById('reviewFormPharmacy');
+      const commentInp = document.getElementById('reviewCommentInput');
+      const submitBtn = document.getElementById('submitReviewBtn');
+
+      if (formRr) formRr.classList.add('hidden');
+      if (formCf) formCf.classList.add('hidden');
+      if (formPh) formPh.classList.add('hidden');
+
+      if (appMode === 'pharmacy') {
+        if (formPh) formPh.classList.remove('hidden');
+        if (commentInp) commentInp.placeholder = '예: 오늘 전화해보니 평일 19시에 문 닫는다고 하네요!';
+        if (submitBtn) {
+          submitBtn.textContent = '리뷰 등록';
+          submitBtn.className = 'bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95';
+        }
+      } else if (appMode === 'coffee') {
         if (formCf) formCf.classList.remove('hidden');
+        if (commentInp) commentInp.placeholder = '다녀온 한줄 소감 (선택)';
+        if (submitBtn) {
+          submitBtn.textContent = '평점 등록';
+          submitBtn.className = 'bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95';
+        }
       } else {
         if (formRr) formRr.classList.remove('hidden');
-        if (formCf) formCf.classList.add('hidden');
+        if (commentInp) commentInp.placeholder = '다녀온 한줄 소감 (선택)';
+        if (submitBtn) {
+          submitBtn.textContent = '평점 등록';
+          submitBtn.className = 'bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95';
+        }
       }
       renderPlaceReviews(selectedRestroom.id);
       modal.classList.remove('hidden');
@@ -1772,44 +1810,28 @@
         distance: calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng)
       })).sort((a, b) => a.distance - b.distance));
 
-      // 약국/화장실 모드에서 긴급(⚡) 버튼 클릭 시 현재 영업중인 곳을 최우선으로 매칭
-      const nearest =
-        sortedCandidates.find((item) => {
-          if (appMode === 'pharmacy') return !getPharmacyOperatingInfo(item).closed;
-          if (appMode === 'restroom') return !isRestroomCurrentlyClosed(item);
-          return true;
-        }) || sortedCandidates[0];
-
-      if (!nearest) {
-        showToast(`주변 ${label} 정보를 탐색 중입니다...`);
+      if (!sortedCandidates.length) {
+        showToast(`반경 내 이용 가능한 ${label}이(가) 없습니다. 반경을 넓혀보세요.`);
         return;
       }
-      selectRestroomById(nearest.id, false);
+
+      // 약국/화장실 모드에서 긴급(⚡) 버튼 클릭 시 현재 영업중인 곳을 최우선으로 매칭
+      const openCandidate = sortedCandidates.find((item) => {
+        if (appMode === 'pharmacy') return !getPharmacyOperatingInfo(item).closed;
+        if (appMode === 'restroom') return !isRestroomCurrentlyClosed(item);
+        return true;
+      });
+      const target = openCandidate || sortedCandidates[0];
+      selectRestroomById(target.id, false);
       startInAppRoute('walk');
       if (appMode === 'pharmacy') {
-        showToast(`⚡ ${nearest.name} (${formatDistanceText(nearest.distance)}) · 📞 실제 영업 여부를 전화 확인 후 내방하세요!`);
+        showToast(`⚡ 가장 가까운 ${target.name} 안내 시작 · 전화 확인 후 내방해 주세요!`);
       } else {
-        showToast(`⚡ 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
+        showToast(`⚡ 가장 가까운 ${target.name}(${formatDistanceText(target.distance)}) 안내를 시작합니다!`);
       }
     }
 
-    function copyRestroomShareLink() {
-      if (!selectedRestroom) return;
-      const text = `[급할땐] ${selectedRestroom.name} (${selectedRestroom.address}) https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      try {
-        document.execCommand('copy');
-        showToast('📋 위치 안내 문구가 클립보드에 복사되었습니다!');
-      } catch (e) {
-        showToast('복사에 실패했습니다.');
-      }
-      document.body.removeChild(ta);
-    }
-
-    // 별점 평가 저장/표시
+    // 별점 평가 & 약국 마감시간 방문자 리뷰 저장/표시
     let draftStars = { clean: 0, taste: 0, mood: 0 };
 
     function setReviewStar(type, val) {
@@ -1822,23 +1844,45 @@
       });
     }
 
+    function appendPharmacyQuickNote(tagText) {
+      const inp = document.getElementById('reviewCommentInput');
+      if (!inp) return;
+      const cur = inp.value.trim();
+      if (!cur) {
+        inp.value = tagText;
+      } else if (!cur.includes(tagText)) {
+        inp.value = `${cur} · ${tagText}`;
+      }
+      inp.focus();
+    }
+
     function submitPlaceReview() {
       if (!selectedRestroom) return;
+      const comment = (document.getElementById('reviewCommentInput')?.value || '').trim();
+      if (appMode === 'pharmacy' && !comment) {
+        showToast('몇 시에 닫는지 영업시간이나 후기를 입력해 주세요!');
+        document.getElementById('reviewCommentInput')?.focus();
+        return;
+      }
       const score = appMode === 'coffee'
         ? Math.round(((draftStars.taste || 5) + (draftStars.mood || 5)) / 2)
         : (draftStars.clean || 5);
-      const comment = (document.getElementById('reviewCommentInput')?.value || '').trim();
       const key = `spoton_reviews_${selectedRestroom.id}`;
       let list = [];
       try {
         list = JSON.parse(localStorage.getItem(key) || '[]');
       } catch (e) {}
-      list.unshift({ score, comment, at: new Date().toLocaleDateString('ko-KR') });
+      list.unshift({
+        score,
+        comment,
+        isPharmacyNote: appMode === 'pharmacy',
+        at: new Date().toLocaleDateString('ko-KR')
+      });
       localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
       const inp = document.getElementById('reviewCommentInput');
       if (inp) inp.value = '';
       renderPlaceReviews(selectedRestroom.id);
-      showToast('⭐ 소중한 평점이 등록되었습니다!');
+      showToast(appMode === 'pharmacy' ? '💊 약국 영업시간 리뷰가 등록되었습니다!' : '⭐ 소중한 평점이 등록되었습니다!');
     }
 
     function renderPlaceReviews(placeId) {
@@ -1850,12 +1894,27 @@
       const badge = document.getElementById('detailAvgRatingBadge');
       const sub = document.getElementById('detailRatingSubAvg');
       const box = document.getElementById('recentReviewsList');
+      const isPharmacy = appMode === 'pharmacy';
+
       if (list.length === 0) {
-        if (badge) badge.textContent = '★ 0.0 (0명)';
-        if (sub) sub.textContent = '첫 평가를 남겨주세요!';
+        if (badge) badge.textContent = isPharmacy ? '💬 리뷰 0건' : '★ 0.0 (0명)';
+        if (sub) sub.textContent = isPharmacy ? '몇 시에 닫는지 첫 리뷰를 남겨주세요!' : '첫 평가를 남겨주세요!';
         if (box) box.innerHTML = '';
         return;
       }
+
+      if (isPharmacy) {
+        if (badge) badge.textContent = `💬 방문자 제보 ${list.length}건`;
+        if (sub) sub.textContent = `최근 제보: ${list[0].comment || '영업시간 공유'}`;
+        if (box) {
+          box.innerHTML = list
+            .slice(0, 6)
+            .map((r) => `<div class="bg-white rounded-lg px-2.5 py-1.5 border border-emerald-200/80 text-slate-800 font-medium">💊 <span class="font-bold text-emerald-950">${r.comment || '영업시간 확인'}</span> <span class="text-slate-400 text-[10px]">(${r.at})</span></div>`)
+            .join('');
+        }
+        return;
+      }
+
       const avg = (list.reduce((acc, cur) => acc + (cur.score || 5), 0) / list.length).toFixed(1);
       if (badge) badge.textContent = `★ ${avg} (${list.length}명)`;
       if (sub) sub.textContent = `최근 평가 ${list.length}건 반영`;
@@ -2515,86 +2574,6 @@
         { lat: destPos.lat, lng: destPos.lng }
       ];
 
-      // 인도(보행자 도로) 및 차량 도로 실제 경로 API 후보 목록 (가장 가까운 경로 우선 채택)
-      const candidateUrls = mode === 'walk'
-        ? [
-            `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`,
-            `https://router.project-osrm.org/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`
-          ]
-        : [
-            `https://router.project-osrm.org/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson&alternatives=true`,
-            `https://routing.openstreetmap.de/routed-car/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`
-          ];
-
-      for (const url of candidateUrls) {
-        try {
-          const controller = new AbortController();
-          const timer = setTimeout(() => controller.abort(), 5000);
-          const res = await fetch(url, { signal: controller.signal });
-          clearTimeout(timer);
-          if (!res.ok) continue;
-
-          const json = await res.json();
-          const routes = Array.isArray(json?.routes) ? json.routes : [];
-          if (!routes.length) continue;
-
-          // 여러 대안 경로 중 거리가 가장 짧은 최단 인도 경로 선택
-          const shortestRoute = routes.reduce((best, cur) =>
-            (Number(cur.distance) || Infinity) < (Number(best.distance) || Infinity) ? cur : best
-          , routes[0]);
-
-          const rawCoords = shortestRoute?.geometry?.coordinates;
-          if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
-            const mapped = [
-              { lat: startPos.lat, lng: startPos.lng },
-              ...rawCoords.map(([lng, lat]) => ({ lat, lng })),
-              { lat: destPos.lat, lng: destPos.lng }
-            ];
-            const dist = Math.max(10, Number(shortestRoute.distance) || straightDist);
-            const dur = mode === 'walk'
-              ? Math.max(40, Math.round(dist / 1.25))
-              : Math.max(45, Math.round(Number(shortestRoute.duration) || dist / 8.5));
-            return { coords: mapped, distance: dist, durationSec: dur, isRoadSnapped: true };
-          }
-        } catch (e) {}
-      }
-
-      const fallbackDur = mode === 'walk'
-        ? Math.max(45, Math.round(straightDist / 1.25))
-        : Math.max(60, Math.round(straightDist / 8.0));
-      return { coords: fallbackCoords, distance: straightDist, durationSec: fallbackDur, isRoadSnapped: false };
-    }
-
-    async function startInAppRoute(mode = 'walk') {
-      if (!selectedRestroom) {
-        showToast('먼저 지도에서 목적지를 선택해 주세요.');
-        return;
-      }
-      const dest = { ...selectedRestroom };
-      const isWalk = mode === 'walk';
-
-      // 안내 시작 즉시 주위 검색된 마커들을 지우고 경로선과 목적지만 깔끔하게 집중 표시
-      activeInAppRoute = { mode, dest, coords: [] };
-      clearInAppRouteGraphics();
-      renderMapMarkers();
-
-      const banner = document.getElementById('inAppRouteBanner');
-      const walkBtn = document.getElementById('routeModeBtn_walk');
-      const driveBtn = document.getElementById('routeModeBtn_drive');
-      const destNameEl = document.getElementById('inAppRouteDestName');
-      const subInfoEl = document.getElementById('inAppRouteSubInfo');
-      const durEl = document.getElementById('inAppRouteDuration');
-      const distEl = document.getElementById('inAppRouteDistance');
-
-      if (banner) banner.classList.remove('hidden');
-      if (walkBtn && driveBtn) {
-        walkBtn.className = isWalk
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
-        driveBtn.className = !isWalk
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white transition'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
-      }
       // 인도(보행자 도로) 및 차량 도로(차도) 실제 경로 API 후보 목록
       const candidateUrls = mode === 'walk'
         ? [
