@@ -1105,7 +1105,12 @@
         return `<div onclick="selectRestroomById('${item.id}', true)" style="cursor:pointer;display:inline-flex;align-items:center;gap:2px;background:#0f766e;color:#ffffff;padding:3px 7px;border-radius:7px;border:${borderStyle};box-shadow:0 3px 9px rgba(0,0,0,0.28);font-size:10px;font-weight:900;white-space:nowrap;${scaleStyle}">🏪 편의점</div>`;
       }
 
-      // 4) 다이소 등 기타 매장
+      // 4) 다이소: 시그니처 레드 상표 배지 ('다이소' 상호만 깔끔하게 표시)
+      if (appMode === 'daiso') {
+        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name}" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:#e11d48;color:#ffffff;padding:${isSel ? '4px 10px' : '3px 8px'};border-radius:7px;border:${borderStyle};box-shadow:0 3px 10px rgba(225,29,72,0.4);font-size:11px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;${scaleStyle}">다이소</div>`;
+      }
+
+      // 5) 기타 매장
       const st = getMarkerVisualStyle(item);
       return `<div onclick="selectRestroomById('${item.id}', true)" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:${st.bg};color:#fff;padding:${isSel ? '5px 9px' : '3px 7px'};border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px rgba(0,0,0,0.28);font-size:11px;font-weight:900;white-space:nowrap;${scaleStyle}">
         <span>${st.emoji}</span>
