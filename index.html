@@ -260,8 +260,8 @@
 
           <!-- 지도 상단 통합 플로팅 컨트롤 영역 -->
           <div id="mapTopFloatingControls" class="absolute top-3 left-3 right-3 z-20 flex items-start justify-between gap-2 pointer-events-none">
-            <!-- 좌측 영역: 4대 모드 전환 버튼 (화장실 · 커피숍 · 편의점 · 다이소) -->
-            <div class="flex flex-col items-start gap-1.5 min-w-0 flex-1 max-w-[calc(100%-54px)] sm:max-w-md pointer-events-auto">
+            <!-- 좌측 영역: 4대 모드 전환 버튼 + 인앱 경로 안내 카드 -->
+            <div class="flex flex-col items-start gap-2 min-w-0 flex-1 max-w-[calc(100%-54px)] sm:max-w-md pointer-events-auto">
               <div id="topModeSwitchBar" class="flex items-center gap-1 bg-white/95 backdrop-blur p-1 rounded-2xl shadow-lg border border-slate-200 max-w-full overflow-x-auto no-scrollbar">
                 <button onclick="switchAppMode('restroom')" id="modeBtn_restroom" class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black bg-blue-600 text-white shadow-xs transition active:scale-95">
                   🚻 화장실
@@ -275,6 +275,34 @@
                 <button onclick="switchAppMode('daiso')" id="modeBtn_daiso" class="shrink-0 px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   🛍️ 다이소
                 </button>
+              </div>
+
+              <!-- 인앱 도보 / 자동차 경로 안내 슬림 카드 -->
+              <div id="inAppRouteBanner" class="hidden w-full bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-xl border border-slate-200 space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-1 bg-slate-100 p-0.5 rounded-xl">
+                    <button id="routeModeBtn_walk" onclick="startInAppRoute('walk')" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white transition">
+                      🚶 도보경로
+                    </button>
+                    <button id="routeModeBtn_drive" onclick="startInAppRoute('drive')" class="px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition">
+                      🚗 자동차경로
+                    </button>
+                  </div>
+                  <button onclick="stopInAppRoute()" title="경로 안내 종료" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-black">
+                    <i class="fa-solid fa-xmark"></i>
+                  </button>
+                </div>
+
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0 flex-1">
+                    <p id="inAppRouteDestName" class="text-xs font-black text-slate-900 truncate">목적지 안내</p>
+                    <p id="inAppRouteSubInfo" class="text-[11px] font-bold text-emerald-700 truncate mt-0.5">경로 계산 중...</p>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <span id="inAppRouteDuration" class="text-base font-black text-slate-900">약 1분</span>
+                    <span id="inAppRouteDistance" class="block text-[11px] font-bold text-slate-500">0m</span>
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -308,14 +336,14 @@
               <p id="spotAddress" class="text-[11px] text-slate-500 truncate mt-0.5">잠시만 기다려 주세요</p>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="w-9 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center active:scale-95">
+              <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="w-8 h-9 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center active:scale-95">
                 <i class="fa-solid fa-forward-step text-xs"></i>
               </button>
-              <button onclick="openSelectedDetailModal()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-black px-2.5 py-2.5 rounded-xl active:scale-95">
-                상세
+              <button onclick="startInAppRoute('walk')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-black px-2.5 py-2.5 rounded-xl shadow active:scale-95">
+                🚶 도보경로
               </button>
-              <button onclick="openSelectedInKakaoMap()" class="bg-amber-400 hover:bg-amber-500 text-slate-900 text-xs font-black px-3 py-2.5 rounded-xl shadow active:scale-95">
-                길찾기
+              <button onclick="startInAppRoute('drive')" class="bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black px-2.5 py-2.5 rounded-xl shadow active:scale-95">
+                🚗 자동차경로
               </button>
             </div>
           </div>
@@ -967,7 +995,8 @@
                   <p class="text-[11px] text-slate-500 truncate">${item.address || ''}</p>
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
-                  <a href="https://map.kakao.com/link/to/${encodeURIComponent(item.name)},${item.lat},${item.lng}" target="_blank" rel="noopener" onclick="event.stopPropagation();" class="px-2.5 py-1.5 rounded-lg bg-amber-400 text-slate-900 text-[10px] font-black">길찾기</a>
+                  <button onclick="event.stopPropagation(); selectRestroomById('${item.id}', false); startInAppRoute('walk');" class="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black">🚶도보</button>
+                  <button onclick="event.stopPropagation(); selectRestroomById('${item.id}', false); startInAppRoute('drive');" class="px-2 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black">🚗차량</button>
                 </div>
               </div>
             `;
@@ -1328,11 +1357,6 @@
         if (selectedRestroom.diaper) badges.push('<span class="text-[11px] font-bold bg-amber-50 text-amber-700 px-2 py-0.5 rounded-lg">기저귀 교환대</span>');
         if (selectedRestroom.bell) badges.push('<span class="text-[11px] font-bold bg-rose-50 text-rose-700 px-2 py-0.5 rounded-lg">안심 비상벨</span>');
         facWrap.innerHTML = badges.join('');
-      }
-
-      const kakaoLink = document.getElementById('kakaoExternalLink');
-      if (kakaoLink) {
-        kakaoLink.href = `https://map.kakao.com/link/to/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       }
 
       const formRr = document.getElementById('reviewFormRestroom');
@@ -1836,10 +1860,357 @@
           };
           saveUserPos(currentUserPos);
           updateUserLocationMarker();
+          if (activeInAppRoute) {
+            refreshInAppRouteRemaining();
+          }
         },
         () => {},
         { enableHighAccuracy: true, maximumAge: 2000, timeout: 10000 }
       );
+    }
+
+    // 12) 인앱 도보경로 / 자동차경로 전용 안내 엔진
+    let activeInAppRoute = null; // { mode: 'walk' | 'drive', dest: Object, coords: Array }
+    let routeCasingPolylineObj = null;
+    let routePolylineObj = null;
+    let routeArrowOverlays = [];
+    let routeDestPinObj = null;
+    let routeStartPinObj = null;
+
+    function speakInAppGuide(text) {
+      try {
+        if (!('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = 'ko-KR';
+        utter.rate = 1.04;
+        window.speechSynthesis.speak(utter);
+      } catch (e) {}
+    }
+
+    function clearInAppRouteGraphics() {
+      try {
+        if (routeCasingPolylineObj) {
+          if (mapEngine === 'kakao' && routeCasingPolylineObj.setMap) routeCasingPolylineObj.setMap(null);
+          else if (routeCasingPolylineObj.remove) routeCasingPolylineObj.remove();
+          routeCasingPolylineObj = null;
+        }
+        if (routePolylineObj) {
+          if (mapEngine === 'kakao' && routePolylineObj.setMap) routePolylineObj.setMap(null);
+          else if (routePolylineObj.remove) routePolylineObj.remove();
+          routePolylineObj = null;
+        }
+        if (Array.isArray(routeArrowOverlays)) {
+          routeArrowOverlays.forEach((ov) => {
+            try {
+              if (mapEngine === 'kakao' && ov.setMap) ov.setMap(null);
+              else if (ov.remove) ov.remove();
+            } catch (e) {}
+          });
+          routeArrowOverlays = [];
+        }
+        if (routeDestPinObj) {
+          if (mapEngine === 'kakao' && routeDestPinObj.setMap) routeDestPinObj.setMap(null);
+          else if (routeDestPinObj.remove) routeDestPinObj.remove();
+          routeDestPinObj = null;
+        }
+        if (routeStartPinObj) {
+          if (mapEngine === 'kakao' && routeStartPinObj.setMap) routeStartPinObj.setMap(null);
+          else if (routeStartPinObj.remove) routeStartPinObj.remove();
+          routeStartPinObj = null;
+        }
+      } catch (e) {}
+    }
+
+    function computeSegmentBearingDeg(p1, p2) {
+      const lat1 = (p1.lat * Math.PI) / 180;
+      const lat2 = (p2.lat * Math.PI) / 180;
+      const dLng = ((p2.lng - p1.lng) * Math.PI) / 180;
+      const y = Math.sin(dLng) * Math.cos(lat2);
+      const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+      return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+    }
+
+    function buildRouteDirectionPoints(coords, stepMeters = 55) {
+      const points = [];
+      if (!Array.isArray(coords) || coords.length < 2) return points;
+      let accDist = stepMeters * 0.5;
+      for (let i = 0; i < coords.length - 1; i++) {
+        const a = coords[i];
+        const b = coords[i + 1];
+        const segLen = calcDistanceMeters(a.lat, a.lng, b.lat, b.lng);
+        if (segLen < 8) continue;
+        const deg = computeSegmentBearingDeg(a, b);
+        let cursor = accDist;
+        while (cursor < segLen - 12 && points.length < 18) {
+          const ratio = cursor / segLen;
+          points.push({
+            lat: a.lat + (b.lat - a.lat) * ratio,
+            lng: a.lng + (b.lng - a.lng) * ratio,
+            deg
+          });
+          cursor += stepMeters;
+        }
+        accDist = Math.max(12, cursor - segLen);
+      }
+      return points;
+    }
+
+    function drawInAppRouteOnMap(coords, mode) {
+      clearInAppRouteGraphics();
+      if (!Array.isArray(coords) || coords.length < 2) return;
+      const isWalk = mode === 'walk';
+      const casingColor = isWalk ? '#065f46' : '#1e3a8a';
+      const innerColor = isWalk ? '#10b981' : '#3b82f6';
+      const startPt = coords[0];
+      const endPt = coords[coords.length - 1];
+
+      const startBadge = `
+        <div style="display:inline-flex;align-items:center;gap:3px;background:linear-gradient(135deg,#ef4444,#dc2626);color:#fff;font-size:10px;font-weight:900;padding:4px 8px;border-radius:9999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(220,38,38,0.42);white-space:nowrap;">
+          <span style="width:6px;height:6px;border-radius:9999px;background:#fef08a;"></span>
+          <span>출발</span>
+        </div>`;
+
+      const endBadge = `
+        <div style="display:inline-flex;align-items:center;gap:4px;background:linear-gradient(135deg,${innerColor},${casingColor});color:#fff;font-size:11px;font-weight:900;padding:5px 10px;border-radius:9999px;border:2.5px solid #fff;box-shadow:0 6px 16px rgba(15,23,42,0.38);white-space:nowrap;">
+          <span>${isWalk ? '🚶' : '🚗'}</span>
+          <span>도착</span>
+        </div>`;
+
+      const arrowPoints = buildRouteDirectionPoints(coords, isWalk ? 48 : 85);
+
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        const path = coords.map((p) => new kakao.maps.LatLng(p.lat, p.lng));
+
+        // 1) 바깥 입체 테두리선 (Casing)
+        routeCasingPolylineObj = new kakao.maps.Polyline({
+          path,
+          strokeWeight: isWalk ? 11 : 12,
+          strokeColor: casingColor,
+          strokeOpacity: 0.9,
+          strokeStyle: 'solid'
+        });
+        routeCasingPolylineObj.setMap(kakaoMap);
+
+        // 2) 안쪽 선명한 메인 경로선
+        routePolylineObj = new kakao.maps.Polyline({
+          path,
+          strokeWeight: isWalk ? 6 : 7,
+          strokeColor: innerColor,
+          strokeOpacity: 1,
+          strokeStyle: 'solid'
+        });
+        routePolylineObj.setMap(kakaoMap);
+
+        // 3) 경로 위 진행 방향 화살표 도트
+        arrowPoints.forEach((pt) => {
+          const arrowHtml = `
+            <div style="width:16px;height:16px;border-radius:9999px;background:#ffffff;border:2px solid ${casingColor};box-shadow:0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);pointer-events:none;">
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
+                <path d="M6 1.5L10.5 10L6 8L1.5 10L6 1.5Z" fill="${casingColor}"/>
+              </svg>
+            </div>`;
+          const ov = new kakao.maps.CustomOverlay({
+            position: new kakao.maps.LatLng(pt.lat, pt.lng),
+            content: arrowHtml,
+            yAnchor: 0.5,
+            zIndex: 42
+          });
+          ov.setMap(kakaoMap);
+          routeArrowOverlays.push(ov);
+        });
+
+        routeStartPinObj = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(startPt.lat, startPt.lng),
+          content: startBadge,
+          yAnchor: 1.35,
+          zIndex: 45
+        });
+        routeStartPinObj.setMap(kakaoMap);
+
+        routeDestPinObj = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(endPt.lat, endPt.lng),
+          content: endBadge,
+          yAnchor: 1.35,
+          zIndex: 46
+        });
+        routeDestPinObj.setMap(kakaoMap);
+      } else if (leafletMap) {
+        const latLngs = coords.map((p) => [p.lat, p.lng]);
+
+        routeCasingPolylineObj = L.polyline(latLngs, {
+          color: casingColor,
+          weight: isWalk ? 11 : 12,
+          opacity: 0.9,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(leafletMap);
+
+        routePolylineObj = L.polyline(latLngs, {
+          color: innerColor,
+          weight: isWalk ? 6 : 7,
+          opacity: 1,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(leafletMap);
+
+        arrowPoints.forEach((pt) => {
+          const arrowHtml = `
+            <div style="width:16px;height:16px;border-radius:9999px;background:#ffffff;border:2px solid ${casingColor};box-shadow:0 2px 6px rgba(0,0,0,0.28);display:flex;align-items:center;justify-content:center;transform:rotate(${Math.round(pt.deg)}deg);">
+              <svg width="9" height="9" viewBox="0 0 12 12" fill="none">
+                <path d="M6 1.5L10.5 10L6 8L1.5 10L6 1.5Z" fill="${casingColor}"/>
+              </svg>
+            </div>`;
+          const mk = L.marker([pt.lat, pt.lng], {
+            interactive: false,
+            icon: L.divIcon({ html: arrowHtml, className: '', iconSize: [16, 16], iconAnchor: [8, 8] })
+          }).addTo(leafletMap);
+          routeArrowOverlays.push(mk);
+        });
+
+        routeStartPinObj = L.marker([startPt.lat, startPt.lng], {
+          icon: L.divIcon({ html: startBadge, className: '', iconAnchor: [20, 24] })
+        }).addTo(leafletMap);
+
+        routeDestPinObj = L.marker([endPt.lat, endPt.lng], {
+          icon: L.divIcon({ html: endBadge, className: '', iconAnchor: [24, 24] })
+        }).addTo(leafletMap);
+      }
+    }
+
+    async function fetchInAppRouteData(startPos, destPos, mode) {
+      const straightDist = calcDistanceMeters(startPos.lat, startPos.lng, destPos.lat, destPos.lng);
+      const fallbackCoords = [
+        { lat: startPos.lat, lng: startPos.lng },
+        { lat: destPos.lat, lng: destPos.lng }
+      ];
+      try {
+        const url = mode === 'walk'
+          ? `https://routing.openstreetmap.de/routed-foot/route/v1/foot/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`
+          : `https://router.project-osrm.org/route/v1/driving/${startPos.lng},${startPos.lat};${destPos.lng},${destPos.lat}?overview=full&geometries=geojson`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('route_fetch_failed');
+        const json = await res.json();
+        const route = json?.routes?.[0];
+        const rawCoords = route?.geometry?.coordinates;
+        if (Array.isArray(rawCoords) && rawCoords.length >= 2) {
+          const mapped = rawCoords.map(([lng, lat]) => ({ lat, lng }));
+          const dist = Number(route.distance) || straightDist;
+          // 도보 모드에서 110m 이내 초근접이거나 직선거리 대비 비정상 우회 시 최단 직통 도보 보정
+          if (mode === 'walk' && (straightDist < 110 || dist > straightDist * 2.3)) {
+            return {
+              coords: fallbackCoords,
+              distance: straightDist,
+              durationSec: Math.max(45, Math.round(straightDist / 1.25))
+            };
+          }
+          const dur = mode === 'walk'
+            ? Math.max(60, Math.round(dist / 1.25))
+            : Math.max(60, Math.round(Number(route.duration) || dist / 8.5));
+          return { coords: mapped, distance: dist, durationSec: dur };
+        }
+      } catch (e) {}
+
+      const fallbackDur = mode === 'walk'
+        ? Math.max(45, Math.round(straightDist / 1.25))
+        : Math.max(60, Math.round(straightDist / 8.0));
+      return { coords: fallbackCoords, distance: straightDist, durationSec: fallbackDur };
+    }
+
+    async function startInAppRoute(mode = 'walk') {
+      if (!selectedRestroom) {
+        showToast('먼저 지도에서 목적지를 선택해 주세요.');
+        return;
+      }
+      const dest = { ...selectedRestroom };
+      const isWalk = mode === 'walk';
+
+      const banner = document.getElementById('inAppRouteBanner');
+      const walkBtn = document.getElementById('routeModeBtn_walk');
+      const driveBtn = document.getElementById('routeModeBtn_drive');
+      const destNameEl = document.getElementById('inAppRouteDestName');
+      const subInfoEl = document.getElementById('inAppRouteSubInfo');
+      const durEl = document.getElementById('inAppRouteDuration');
+      const distEl = document.getElementById('inAppRouteDistance');
+
+      if (banner) banner.classList.remove('hidden');
+      if (walkBtn && driveBtn) {
+        walkBtn.className = isWalk
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
+        driveBtn.className = !isWalk
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-black bg-blue-600 text-white transition'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition';
+      }
+      if (destNameEl) destNameEl.textContent = `${isWalk ? '🚶' : '🚗'} ${dest.name}`;
+      if (subInfoEl) {
+        subInfoEl.className = isWalk
+          ? 'text-[11px] font-bold text-emerald-700 truncate mt-0.5'
+          : 'text-[11px] font-bold text-blue-700 truncate mt-0.5';
+        subInfoEl.textContent = isWalk ? '보행자 전용 경로 탐색 중...' : '자동차 도로 경로 탐색 중...';
+      }
+
+      // 즉시 직선 경로 먼저 표시 후 실제 도로/보행자 경로로 갱신
+      const initCoords = [
+        { lat: currentUserPos.lat, lng: currentUserPos.lng },
+        { lat: dest.lat, lng: dest.lng }
+      ];
+      drawInAppRouteOnMap(initCoords, mode);
+      fitMapToBounds(initCoords);
+
+      const routeInfo = await fetchInAppRouteData(currentUserPos, dest, mode);
+      activeInAppRoute = { mode, dest, coords: routeInfo.coords };
+
+      drawInAppRouteOnMap(routeInfo.coords, mode);
+      fitMapToBounds(routeInfo.coords);
+
+      const mins = Math.max(1, Math.round(routeInfo.durationSec / 60));
+      const distText = formatDistanceText(routeInfo.distance);
+      if (durEl) durEl.textContent = `약 ${mins}분`;
+      if (distEl) distEl.textContent = distText;
+      if (subInfoEl) {
+        if (isWalk) {
+          const steps = Math.max(10, Math.round(routeInfo.distance / 0.72));
+          subInfoEl.textContent = `보행자 최단 경로 · 약 ${steps.toLocaleString()}걸음`;
+        } else {
+          subInfoEl.textContent = `자동차 도로 추천 경로 · ${dest.address || '도로 안내'}`;
+        }
+      }
+
+      playTmapChimeSound(false);
+      speakInAppGuide(`${dest.name}까지 ${isWalk ? '도보' : '자동차'} 경로 안내를 시작합니다. 거리는 약 ${distText}, 예상 시간은 ${mins}분입니다.`);
+    }
+
+    function refreshInAppRouteRemaining() {
+      if (!activeInAppRoute || !activeInAppRoute.dest) return;
+      const remainDist = calcDistanceMeters(
+        currentUserPos.lat,
+        currentUserPos.lng,
+        activeInAppRoute.dest.lat,
+        activeInAppRoute.dest.lng
+      );
+      const distEl = document.getElementById('inAppRouteDistance');
+      const durEl = document.getElementById('inAppRouteDuration');
+      const speed = activeInAppRoute.mode === 'walk' ? 1.25 : 8.5;
+      const mins = Math.max(1, Math.round(remainDist / speed / 60));
+      if (distEl) distEl.textContent = formatDistanceText(remainDist);
+      if (durEl) durEl.textContent = remainDist <= 25 ? '도착' : `약 ${mins}분`;
+
+      if (remainDist <= 25) {
+        speakInAppGuide(`목적지 ${activeInAppRoute.dest.name} 부근에 도착했습니다.`);
+        showToast(`🎉 ${activeInAppRoute.dest.name} 부근에 도착했습니다!`);
+        stopInAppRoute();
+      }
+    }
+
+    function stopInAppRoute() {
+      activeInAppRoute = null;
+      clearInAppRouteGraphics();
+      const banner = document.getElementById('inAppRouteBanner');
+      if (banner) banner.classList.add('hidden');
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      } catch (e) {}
     }
 
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
