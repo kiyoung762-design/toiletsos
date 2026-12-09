@@ -1350,13 +1350,18 @@
         return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name}" style="cursor:pointer;display:inline-flex;align-items:center;justify-content:center;background:#e11d48;color:#ffffff;padding:${isSel ? '4px 10px' : '3px 8px'};border-radius:7px;border:${borderStyle};box-shadow:0 3px 10px rgba(225,29,72,0.4);font-size:11px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;${scaleStyle}">다이소</div>`;
       }
 
-      // 5) 약국: 이름 없이 깔끔한 십자(+) 원형 심볼만 표시 (영업중: 에메랄드 / 마감임박: 앰버 / 문닫음: 슬레이트)
+      // 5) 약국: 이름 없이 깔끔하고 두꺼운 녹색 십자(+) 심볼 배지 (영업중: 선명한 녹색 / 마감임박: 앰버 / 문닫음: 회색)
       if (appMode === 'pharmacy') {
         const ph = getPharmacyOperatingInfo(item);
-        const bg = ph.closed ? '#64748b' : ph.closingSoon ? '#d97706' : '#059669';
-        const size = isSel ? 34 : 28;
-        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name} (${ph.closeTimeText})" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};color:#ffffff;border:${borderStyle};box-shadow:0 3px 10px rgba(5,150,105,0.38);display:inline-flex;align-items:center;justify-content:center;${scaleStyle}">
-          <span style="display:inline-flex;align-items:center;justify-content:center;width:16px;height:16px;border-radius:9999px;background:#ffffff;color:${bg};font-size:14px;font-weight:900;line-height:1;">+</span>
+        const bg = ph.closed ? '#64748b' : ph.closingSoon ? '#d97706' : '#16a34a';
+        const shadowColor = ph.closed ? 'rgba(100,116,139,0.38)' : ph.closingSoon ? 'rgba(217,119,6,0.42)' : 'rgba(22,163,74,0.48)';
+        const size = isSel ? 36 : 30;
+        const iconSize = isSel ? 20 : 17;
+        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name} (${ph.closeTimeText})" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:${bg};color:#ffffff;border:${borderStyle};box-shadow:0 3px 10px ${shadowColor};display:inline-flex;align-items:center;justify-content:center;${scaleStyle}">
+          <svg width="${iconSize}" height="${iconSize}" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="9.2" y="2.5" width="5.6" height="19" rx="1.6" fill="#ffffff"/>
+            <rect x="2.5" y="9.2" width="19" height="5.6" rx="1.6" fill="#ffffff"/>
+          </svg>
         </div>`;
       }
 
