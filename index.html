@@ -352,19 +352,7 @@
         </div>
         <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-
-      <div class="mt-3 space-y-2 text-xs text-slate-600 bg-slate-50 p-3.5 rounded-2xl">
-        <p><i class="fa-solid fa-location-dot text-red-500 w-4"></i> <span id="detailAddress">주소 정보</span></p>
-        <p><i class="fa-solid fa-clock text-blue-500 w-4"></i> <span id="detailHours">개방시간 정보</span></p>
-        <p><i class="fa-solid fa-phone text-emerald-600 w-4"></i> <span id="detailPhone">전화번호 정보</span></p>
-        <p><i class="fa-solid fa-person-walking text-amber-600 w-4"></i> <span id="detailDistance">거리 정보</span></p>
-      </div>
-
-      <div id="detailFacilities" class="flex flex-wrap gap-1.5 mt-3"></div>
-
-      <!-- 다녀온 후 별점 평가 & 다른 사람들 평균 평점 섹션 (화장실: 청결 / 커피숍: 맛·분위기) -->
+      <!-- 다녀온 후 별점 평가 & 다른 사람들 평균 평점 섹션 (화장실: 청결+개방제보 / 커피숍: 맛·분위기) -->
       <div id="detailReviewSection" class="mt-3 bg-amber-50/60 border border-amber-200/80 rounded-2xl p-3.5 space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <div class="flex items-center gap-1.5">
@@ -374,8 +362,11 @@
           <span id="detailRatingSubAvg" class="text-[11px] font-bold text-slate-600">첫 평가를 남겨주세요!</span>
         </div>
 
-        <!-- 화장실 전용: 청결도 별 5개 -->
-        <div id="reviewFormRestroom" class="bg-white rounded-xl p-2.5 border border-slate-200/80 space-y-1.5">
+        <!-- 최근 개방시간/이용 제보 하이라이트 -->
+        <div id="detailLatestRestroomTip" class="hidden bg-blue-50 border border-blue-200 text-blue-900 rounded-xl px-2.5 py-1.5 text-[11px] font-bold"></div>
+
+        <!-- 화장실 전용: 청결도 별 5개 + 몇 시에 닫는지/개방여부 빠른 제보 -->
+        <div id="reviewFormRestroom" class="bg-white rounded-xl p-2.5 border border-slate-200/80 space-y-2">
           <div class="flex items-center justify-between">
             <span class="text-xs font-black text-slate-800">✨ 화장실 청결도</span>
             <div id="starsCleanliness" class="flex items-center gap-1 text-lg">
@@ -384,6 +375,15 @@
               <button type="button" onclick="setReviewStar('clean', 3)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
               <button type="button" onclick="setReviewStar('clean', 4)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
               <button type="button" onclick="setReviewStar('clean', 5)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+            </div>
+          </div>
+          <div class="border-t border-slate-100 pt-1.5 space-y-1">
+            <p class="text-[11px] font-black text-slate-700">🕒 몇 시에 닫나요? 실제 개방시간·이용 리뷰 제보</p>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="appendReviewQuickTag('24시간 열려있어요')" class="text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-lg">+ 24시간 개방</button>
+              <button type="button" onclick="appendReviewQuickTag('18시 이후 문닫음')" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-lg">+ 18시 마감</button>
+              <button type="button" onclick="appendReviewQuickTag('주말·공휴일 문닫음')" class="text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-lg">+ 주말 휴무</button>
+              <button type="button" onclick="appendReviewQuickTag('눈치 안 보고 이용 가능')" class="text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 px-2 py-0.5 rounded-lg">+ 눈치ZERO</button>
             </div>
           </div>
         </div>
@@ -412,17 +412,41 @@
           </div>
         </div>
 
+        <!-- 약국 전용: 친절·정확도 별점 + 마감시간 다수결 제보 -->
+        <div id="reviewFormPharmacy" class="hidden bg-white rounded-xl p-2.5 border border-emerald-200/90 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-slate-800">💊 약국 친절·안내 정확도</span>
+            <div id="starsPharmacy" class="flex items-center gap-1 text-lg">
+              <button type="button" onclick="setReviewStar('pharmacy', 1)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('pharmacy', 2)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('pharmacy', 3)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('pharmacy', 4)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+              <button type="button" onclick="setReviewStar('pharmacy', 5)" class="star-btn text-slate-300 hover:scale-110 transition">★</button>
+            </div>
+          </div>
+          <div class="border-t border-slate-100 pt-1.5 space-y-1">
+            <p class="text-[11px] font-black text-emerald-800">🕒 몇 시에 문 닫나요? (다수결 평균 반영)</p>
+            <div class="flex flex-wrap gap-1">
+              <button type="button" onclick="selectPharmacyVoteTag('평일 19:00 마감')" class="ph-vote-tag text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-lg">+ 평일 19시 마감</button>
+              <button type="button" onclick="selectPharmacyVoteTag('평일 21:00 야간')" class="ph-vote-tag text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 px-2 py-0.5 rounded-lg">+ 평일 21시 야간</button>
+              <button type="button" onclick="selectPharmacyVoteTag('새벽 02:00 심야')" class="ph-vote-tag text-[10px] font-bold bg-blue-50 hover:bg-blue-100 text-blue-800 border border-blue-200 px-2 py-0.5 rounded-lg">+ 새벽 2시 심야</button>
+              <button type="button" onclick="selectPharmacyVoteTag('토요일 14:00 마감')" class="ph-vote-tag text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-lg">+ 토요일 14시</button>
+              <button type="button" onclick="selectPharmacyVoteTag('일요일 휴무')" class="ph-vote-tag text-[10px] font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 px-2 py-0.5 rounded-lg">+ 일요일 휴무</button>
+            </div>
+          </div>
+        </div>
+
         <div class="flex gap-1.5">
-          <input id="reviewCommentInput" type="text" maxlength="60" placeholder="다녀온 한줄 소감 (선택)" class="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500" />
+          <input id="reviewCommentInput" type="text" maxlength="80" placeholder="몇 시에 문 닫는지, 청결·개방 후기를 남겨주세요" class="flex-1 bg-white border border-slate-200 rounded-xl px-2.5 py-1.5 text-xs focus:outline-none focus:border-amber-500" />
           <button type="button" onclick="submitPlaceReview()" class="bg-amber-500 hover:bg-amber-600 text-white font-black text-xs px-3 py-1.5 rounded-xl shadow-xs shrink-0 active:scale-95">
-            평점 등록
+            리뷰 등록
           </button>
         </div>
 
         <div id="recentReviewsList" class="space-y-1 max-h-24 overflow-y-auto text-[11px] text-slate-600"></div>
       </div>
 
-      <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
+      <div id="detailRestroomEtiquetteBox" class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
         <p class="font-bold text-amber-900">📌 시설 이용 에티켓 안내</p>
         <p>민간·상업시설(카페·편의점·백화점·주유소 등)은 의무 개방 시설이 아니므로 매장 운영 정책 및 이용 에티켓을 준수해 주세요.</p>
       </div>
@@ -1661,6 +1685,12 @@
         else phNoticeBox.classList.add('hidden');
       }
 
+      const etiquetteBox = document.getElementById('detailRestroomEtiquetteBox');
+      if (etiquetteBox) {
+        if (appMode === 'restroom') etiquetteBox.classList.remove('hidden');
+        else etiquetteBox.classList.add('hidden');
+      }
+
       const phVerifyBox = document.getElementById('detailPharmacyVerifyBox');
       if (phVerifyBox) {
         if (appMode === 'pharmacy') {
@@ -1687,12 +1717,29 @@
 
       const formRr = document.getElementById('reviewFormRestroom');
       const formCf = document.getElementById('reviewFormCoffee');
+      const formPh = document.getElementById('reviewFormPharmacy');
+      const commentInp = document.getElementById('reviewCommentInput');
+      selectedPharmacyClosingVote = '';
       if (appMode === 'coffee') {
         if (formRr) formRr.classList.add('hidden');
         if (formCf) formCf.classList.remove('hidden');
-      } else {
+        if (formPh) formPh.classList.add('hidden');
+        if (commentInp) commentInp.placeholder = '커피 맛·분위기 한줄 소감 (선택)';
+      } else if (appMode === 'pharmacy') {
+        if (formRr) formRr.classList.add('hidden');
+        if (formCf) formCf.classList.add('hidden');
+        if (formPh) formPh.classList.remove('hidden');
+        if (commentInp) commentInp.placeholder = '약국 몇 시에 문 닫는지·야간영업 여부 제보';
+      } else if (appMode === 'restroom') {
         if (formRr) formRr.classList.remove('hidden');
         if (formCf) formCf.classList.add('hidden');
+        if (formPh) formPh.classList.add('hidden');
+        if (commentInp) commentInp.placeholder = '몇 시에 닫는지·개방 여부·청결 후기를 적어주세요';
+      } else {
+        if (formRr) formRr.classList.add('hidden');
+        if (formCf) formCf.classList.add('hidden');
+        if (formPh) formPh.classList.add('hidden');
+        if (commentInp) commentInp.placeholder = '이용 후기 한줄 남겨주세요 (선택)';
       }
       renderPlaceReviews(selectedRestroom.id);
       modal.classList.remove('hidden');
@@ -1767,29 +1814,63 @@
       };
       const label = modeLabelMap[appMode] || '장소';
       const sourceList = getActiveSourceList();
+      const now = new Date();
+      const curHour = now.getHours() + now.getMinutes() / 60;
+
+      const isSpotCurrentlyOpenNow = (item) => {
+        if (!item) return false;
+        const name = (item.name || '').toString();
+        const cat = (item.category || '').toString();
+        const hours = (item.hours || '').toString();
+        const combined = `${name} ${cat} ${hours}`;
+
+        if (appMode === 'restroom') {
+          return !isRestroomCurrentlyClosed(item);
+        }
+        if (appMode === 'pharmacy') {
+          return !getPharmacyOperatingInfo(item).closed;
+        }
+        if (appMode === 'convenience') {
+          if (/24시|24시간/.test(combined)) return true;
+          // 일반 편의점은 대부분 24시간 운영, 특수점포(병원·학교·역사내)만 심야 마감 고려
+          if (/병원|학교|대학교|구청|시청/.test(combined)) return curHour >= 8 && curHour < 22;
+          return true;
+        }
+        if (appMode === 'daiso') {
+          if (/24시|24시간/.test(combined)) return true;
+          return curHour >= 10 && curHour < 22;
+        }
+        if (appMode === 'coffee') {
+          if (/24시|24시간/.test(combined)) return true;
+          return curHour >= 7.5 && curHour < 22.5;
+        }
+        return true;
+      };
+
       const sortedCandidates = (filteredRestrooms.length ? filteredRestrooms : [...sourceList].map((item) => ({
         ...item,
         distance: calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng)
       })).sort((a, b) => a.distance - b.distance));
 
-      // 약국/화장실 모드에서 긴급(⚡) 버튼 클릭 시 현재 영업중인 곳을 최우선으로 매칭
-      const nearest =
-        sortedCandidates.find((item) => {
-          if (appMode === 'pharmacy') return !getPharmacyOperatingInfo(item).closed;
-          if (appMode === 'restroom') return !isRestroomCurrentlyClosed(item);
-          return true;
-        }) || sortedCandidates[0];
+      // 지금 현재 실제로 열려 있는 곳만 필터링하여 최단거리 선택
+      const openCandidates = sortedCandidates.filter(isSpotCurrentlyOpenNow);
+      const nearest = openCandidates[0];
 
       if (!nearest) {
-        showToast(`주변 ${label} 정보를 탐색 중입니다...`);
+        if (sortedCandidates.length > 0) {
+          showToast(`⏰ 현재 시각 기준 반경 내 영업 중인 ${label}이 없습니다. 반경을 넓혀보세요!`);
+        } else {
+          showToast(`주변 ${label} 정보를 탐색 중입니다...`);
+        }
         return;
       }
       selectRestroomById(nearest.id, false);
       startInAppRoute('walk');
       if (appMode === 'pharmacy') {
-        showToast(`⚡ ${nearest.name} (${formatDistanceText(nearest.distance)}) · 📞 실제 영업 여부를 전화 확인 후 내방하세요!`);
+        const ph = getPharmacyOperatingInfo(nearest);
+        showToast(`⚡ 현재 영업중 약국: ${nearest.name} (${ph.statusLabel} · ${formatDistanceText(nearest.distance)}) · 📞 전화 확인 후 내방!`);
       } else {
-        showToast(`⚡ 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
+        showToast(`⚡ 지금 열려있는 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
       }
     }
 
@@ -1810,11 +1891,32 @@
     }
 
     // 별점 평가 저장/표시
-    let draftStars = { clean: 0, taste: 0, mood: 0 };
+    let draftStars = { clean: 0, taste: 0, mood: 0, pharmacy: 0 };
+    let selectedPharmacyClosingVote = '';
+
+    function selectPharmacyVoteTag(tagText) {
+      selectedPharmacyClosingVote = tagText;
+      appendReviewQuickTag(tagText);
+    }
+
+    function appendReviewQuickTag(tagText) {
+      const inp = document.getElementById('reviewCommentInput');
+      if (!inp) return;
+      const cur = inp.value.trim();
+      if (cur.includes(tagText)) return;
+      inp.value = cur ? `${cur} · ${tagText}` : tagText;
+      inp.focus();
+    }
 
     function setReviewStar(type, val) {
       draftStars[type] = val;
-      const containerId = type === 'clean' ? 'starsCleanliness' : type === 'taste' ? 'starsTaste' : 'starsMood';
+      const containerId = type === 'clean'
+        ? 'starsCleanliness'
+        : type === 'taste'
+          ? 'starsTaste'
+          : type === 'pharmacy'
+            ? 'starsPharmacy'
+            : 'starsMood';
       const wrap = document.getElementById(containerId);
       if (!wrap) return;
       wrap.querySelectorAll('.star-btn').forEach((btn, i) => {
@@ -1822,23 +1924,68 @@
       });
     }
 
+    function getMajorityClosingConsensus(list) {
+      if (!Array.isArray(list) || list.length === 0) return null;
+      const counts = new Map();
+      const patterns = [
+        { key: '평일 19:00 마감', regex: /19시|19:00|7시/ },
+        { key: '평일 21:00 야간', regex: /21시|21:00|9시|야간/ },
+        { key: '새벽 02:00 심야', regex: /새벽|02시|02:00|2시|심야/ },
+        { key: '토요일 14:00 마감', regex: /토요일|14시|14:00|2시 마감/ },
+        { key: '일요일 휴무', regex: /일요일|휴무/ },
+        { key: '24시간 개방', regex: /24시간|24시/ },
+        { key: '18시 이후 문닫음', regex: /18시|18:00|6시/ }
+      ];
+      list.forEach((r) => {
+        const vote = (r.voteTag || '').trim();
+        const text = `${vote} ${r.comment || ''}`;
+        if (vote) {
+          counts.set(vote, (counts.get(vote) || 0) + 1);
+          return;
+        }
+        patterns.forEach((p) => {
+          if (p.regex.test(text)) {
+            counts.set(p.key, (counts.get(p.key) || 0) + 1);
+          }
+        });
+      });
+      let topLabel = '';
+      let topCount = 0;
+      counts.forEach((cnt, label) => {
+        if (cnt > topCount) {
+          topCount = cnt;
+          topLabel = label;
+        }
+      });
+      if (!topLabel) return null;
+      return { label: topLabel, count: topCount, total: list.length };
+    }
+
     function submitPlaceReview() {
       if (!selectedRestroom) return;
       const score = appMode === 'coffee'
         ? Math.round(((draftStars.taste || 5) + (draftStars.mood || 5)) / 2)
-        : (draftStars.clean || 5);
+        : appMode === 'pharmacy'
+          ? (draftStars.pharmacy || 5)
+          : (draftStars.clean || 5);
       const comment = (document.getElementById('reviewCommentInput')?.value || '').trim();
       const key = `spoton_reviews_${selectedRestroom.id}`;
       let list = [];
       try {
         list = JSON.parse(localStorage.getItem(key) || '[]');
       } catch (e) {}
-      list.unshift({ score, comment, at: new Date().toLocaleDateString('ko-KR') });
+      list.unshift({
+        score,
+        comment,
+        voteTag: appMode === 'pharmacy' ? selectedPharmacyClosingVote : '',
+        at: new Date().toLocaleDateString('ko-KR')
+      });
       localStorage.setItem(key, JSON.stringify(list.slice(0, 30)));
+      selectedPharmacyClosingVote = '';
       const inp = document.getElementById('reviewCommentInput');
       if (inp) inp.value = '';
       renderPlaceReviews(selectedRestroom.id);
-      showToast('⭐ 소중한 평점이 등록되었습니다!');
+      showToast('⭐ 리뷰와 다수결 영업시간 평균이 반영되었습니다!');
     }
 
     function renderPlaceReviews(placeId) {
@@ -1850,19 +1997,37 @@
       const badge = document.getElementById('detailAvgRatingBadge');
       const sub = document.getElementById('detailRatingSubAvg');
       const box = document.getElementById('recentReviewsList');
+      const tipBox = document.getElementById('detailLatestRestroomTip');
       if (list.length === 0) {
         if (badge) badge.textContent = '★ 0.0 (0명)';
-        if (sub) sub.textContent = '첫 평가를 남겨주세요!';
+        if (sub) sub.textContent = '첫 리뷰를 남겨주세요!';
         if (box) box.innerHTML = '';
+        if (tipBox) tipBox.classList.add('hidden');
         return;
       }
       const avg = (list.reduce((acc, cur) => acc + (cur.score || 5), 0) / list.length).toFixed(1);
-      if (badge) badge.textContent = `★ ${avg} (${list.length}명)`;
-      if (sub) sub.textContent = `최근 평가 ${list.length}건 반영`;
+      const consensus = getMajorityClosingConsensus(list);
+      if (badge) badge.textContent = `★ ${avg} (${list.length}명 평균)`;
+      if (sub) {
+        sub.textContent = consensus
+          ? `다수결: ${consensus.label} (${consensus.count}/${consensus.total}명)`
+          : `최근 리뷰 ${list.length}건 평균`;
+      }
+      const latestWithComment = list.find((r) => (r.comment || '').trim().length > 0);
+      if (tipBox) {
+        if (consensus || latestWithComment) {
+          const majorityStr = consensus ? `📊 다수결 평균: [${consensus.label}] (${consensus.count}표)` : '';
+          const recentStr = latestWithComment ? ` · 최근 제보: "${latestWithComment.comment}"` : '';
+          tipBox.textContent = `${majorityStr}${recentStr}`.replace(/^ · /, '');
+          tipBox.classList.remove('hidden');
+        } else {
+          tipBox.classList.add('hidden');
+        }
+      }
       if (box) {
         box.innerHTML = list
-          .slice(0, 5)
-          .map((r) => `<div class="bg-white/80 rounded-lg px-2 py-1 border border-slate-100">★${r.score} ${r.comment || '깨끗하고 이용하기 좋아요'} <span class="text-slate-400">(${r.at})</span></div>`)
+          .slice(0, 6)
+          .map((r) => `<div class="bg-white/90 rounded-lg px-2.5 py-1.5 border border-slate-100">★${r.score} ${r.comment || (r.voteTag || '친절하고 정확하게 안내해 주셨어요')} <span class="text-slate-400">(${r.at})</span></div>`)
           .join('');
       }
     }
