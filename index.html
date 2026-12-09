@@ -1353,9 +1353,36 @@
         if (uName.includes('탐앤탐스') || uName.includes('TOM N TOMS')) {
           return `<div onclick="selectRestroomById('${item.id}', true)" title="${titleText}" style="cursor:pointer;display:inline-flex;align-items:center;background:#7f1d1d;color:#ffffff;padding:3px 7px;border-radius:7px;border:${borderStyle};box-shadow:0 3px 9px rgba(127,29,29,0.4);font-size:10px;font-weight:900;white-space:nowrap;${closedShade}${scaleStyle}">TOM N TOMS</div>`;
         }
-        // 엔제리너스 (브론즈 골드 + 다크 브라운)
-        if (uName.includes('엔제리너스') || uName.includes('ANGEL')) {
-          return `<div onclick="selectRestroomById('${item.id}', true)" title="${titleText}" style="cursor:pointer;display:inline-flex;align-items:center;background:#451a03;color:#fcd34d;padding:3px 7px;border-radius:9999px;border:${borderStyle};box-shadow:0 3px 9px rgba(69,26,3,0.4);font-size:10px;font-weight:900;white-space:nowrap;${closedShade}${scaleStyle}">ANGEL</div>`;
+        // 엔제리너스 / 엔젤리너스 (검정 원형 바탕 + 골드 테두리 & 아치형 Angel-in-us + 팔을 괸 하얀 아기천사 SVG 엠블럼)
+        if (uName.includes('엔제리너스') || uName.includes('엔젤리너스') || uName.includes('ANGEL')) {
+          const pinPx = isSel ? 38 : 34;
+          const uid = `angel_${String(item.id).replace(/[^a-zA-Z0-9]/g, '')}`;
+          return `<div onclick="selectRestroomById('${item.id}', true)" title="${titleText}" style="cursor:pointer;width:${pinPx}px;height:${pinPx}px;border-radius:9999px;background:#111111;border:2px solid #c9a86a;box-shadow:0 3px 10px rgba(0,0,0,0.45);display:inline-flex;align-items:center;justify-content:center;overflow:hidden;${closedShade}${scaleStyle}">
+            <svg width="${pinPx - 2}" height="${pinPx - 2}" viewBox="0 0 100 100" aria-hidden="true">
+              <defs>
+                <path id="${uid}_topArc" d="M 18,48 A 32,32 0 1,1 82,48" />
+              </defs>
+              <circle cx="50" cy="50" r="47" fill="#111111" stroke="#c9a86a" stroke-width="4" />
+              <text fill="#c9a86a" font-size="14.5" font-weight="900" font-family="Arial, sans-serif" letter-spacing="0.4">
+                <textPath href="#${uid}_topArc" startOffset="50%" text-anchor="middle">Angel-in-us</textPath>
+              </text>
+              <!-- 왼쪽 날개 -->
+              <path d="M40 53 C28 50, 15 47, 10 49 C12 54, 20 56, 28 57 C19 58, 14 59, 15 62 C21 63, 28 62, 35 61 C27 63, 23 65, 25 67 C31 67, 37 64, 42 61 Z" fill="#ffffff" />
+              <!-- 오른쪽 날개 -->
+              <path d="M60 53 C72 50, 85 47, 90 49 C88 54, 80 56, 72 57 C81 58, 86 59, 85 62 C79 63, 72 62, 65 61 C73 63, 77 65, 75 67 C69 67, 63 64, 58 61 Z" fill="#ffffff" />
+              <!-- 곱슬머리 실루엣 -->
+              <path d="M38 51 C35 46, 37 40, 41 38 C42 33, 47 31, 51 33 C54 30, 60 32, 61 37 C65 39, 66 45, 62 50 C60 44, 55 41, 50 41 C44 41, 40 45, 38 51 Z" fill="#ffffff" />
+              <!-- 아기천사 얼굴 -->
+              <ellipse cx="50" cy="51" rx="11.5" ry="10.2" fill="#ffffff" />
+              <circle cx="46" cy="49.5" r="1.7" fill="#111111" />
+              <circle cx="54" cy="49.5" r="1.7" fill="#111111" />
+              <path d="M45.5 54 Q50 57.5 54.5 54" stroke="#111111" stroke-width="1.8" fill="none" stroke-linecap="round" />
+              <!-- 턱을 괸 양팔 -->
+              <rect x="36" y="61" width="28" height="6.2" rx="3.1" fill="#ffffff" stroke="#111111" stroke-width="1.1" />
+              <rect x="38" y="66.2" width="24" height="5.5" rx="2.7" fill="#ffffff" stroke="#111111" stroke-width="1.1" />
+              <text x="50" y="86" fill="#c9a86a" font-size="8.2" font-weight="800" font-family="Arial, sans-serif" text-anchor="middle" letter-spacing="0.8">COFFEE &amp; TEA</text>
+            </svg>
+          </div>`;
         }
         // 기타 브랜드 카페: 브랜드명 앞 3글자 배지
         const shortBrand = rawName.replace(/\s+/g, '').slice(0, 3) || '브랜드';
@@ -1474,7 +1501,7 @@
         coffee: [
           '스타벅스', '메가커피', '메가MGC커피', '컴포즈커피', '투썸플레이스', '이디야커피',
           '빽다방', '할리스', '폴바셋', '텐퍼센트커피', '더벤티', '매머드커피',
-          '파스쿠찌', '커피빈', '탐앤탐스', '엔제리너스', '바나프레소', '감성커피',
+          '파스쿠찌', '커피빈', '탐앤탐스', '엔제리너스', '엔젤리너스', 'Angel-in-us', '바나프레소', '감성커피',
           '하삼동커피', '달콤커피', '만랩커피', '우지커피', '카페봄봄', '드롭탑', '요거프레소'
         ],
         convenience: ['GS25', 'CU', '세븐일레븐', '이마트24', '미니스톱', '편의점'],
@@ -1491,7 +1518,7 @@
       const collected = new Map();
       const radiusVal = Math.min(searchRadius, 15000);
 
-      const BRAND_COFFEE_REGEX = /스타벅스|STARBUCKS|메가MGC|메가커피|메가엠지씨|MEGA\s*COFFEE|컴포즈|COMPOSE|투썸플레이스|TWOSOME|이디야|EDIYA|빽다방|PAIK|할리스|HOLLYS|폴바셋|PAUL\s*BASSETT|텐퍼센트|TEN\s*PERCENT|10%|더벤티|VENTI|매머드|MAMMOTH|파스쿠찌|PASCUCCI|커피빈|COFFEE\s*BEAN|탐앤탐스|TOM\s*N\s*TOMS|엔제리너스|ANGEL|바나프레소|BANAPRESSO|감성커피|하삼동|달콤커피|DAL\.KOMM|만랩커피|우지커피|OOZY|카페봄봄|봄봄|드롭탑|DROPTOP|요거프레소|YOGERPRESSO|더리터|THE\s*LITER|블루보틀|BLUE\s*BOTTLE|테라로사|TERAROSA|커피베이|COFFEE\s*BAY|아마스빈|AMASVIN|공차|GONG\s*CHA|팔공티/i;
+      const BRAND_COFFEE_REGEX = /스타벅스|STARBUCKS|메가MGC|메가커피|메가엠지씨|MEGA\s*COFFEE|컴포즈|COMPOSE|투썸플레이스|TWOSOME|이디야|EDIYA|빽다방|PAIK|할리스|HOLLYS|폴바셋|PAUL\s*BASSETT|텐퍼센트|TEN\s*PERCENT|10%|더벤티|VENTI|매머드|MAMMOTH|파스쿠찌|PASCUCCI|커피빈|COFFEE\s*BEAN|탐앤탐스|TOM\s*N\s*TOMS|엔제리너스|엔젤리너스|ANGEL|바나프레소|BANAPRESSO|감성커피|하삼동|달콤커피|DAL\.KOMM|만랩커피|우지커피|OOZY|카페봄봄|봄봄|드롭탑|DROPTOP|요거프레소|YOGERPRESSO|더리터|THE\s*LITER|블루보틀|BLUE\s*BOTTLE|테라로사|TERAROSA|커피베이|COFFEE\s*BAY|아마스빈|AMASVIN|공차|GONG\s*CHA|팔공티/i;
 
       const addPlaceDoc = (d) => {
         const placeName = (d.place_name || '').trim();
