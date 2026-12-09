@@ -2282,12 +2282,22 @@
       const radiusVal = Math.min(searchRadius, 15000);
 
       const addPlaceDoc = (d) => {
+        const placeName = (d.place_name || '').trim();
+        const catName = (d.category_name || '').trim();
+
+        // 커피숍 검색 시 키즈카페·스터디카페·햄버거집 제외 필터링
+        if (type === 'coffee') {
+          const combinedText = `${placeName} ${catName}`;
+          const excludeRegex = /키즈카페|키즈\s*카페|스터디카페|스터디\s*카페|독서실|햄버거|버거킹|맥도날드|롯데리아|맘스터치|노브랜드버거|쉐이크쉑|프랭크버거|버거\b|패스트푸드/i;
+          if (excludeRegex.test(combinedText)) return;
+        }
+
         const id = `${type}_${d.id}`;
         if (!collected.has(id)) {
           collected.set(id, {
             id,
-            name: d.place_name,
-            category: d.category_name ? d.category_name.split('>').pop().trim() : (labelMap[type] || '매장'),
+            name: placeName,
+            category: catName ? catName.split('>').pop().trim() : (labelMap[type] || '매장'),
             address: d.road_address_name || d.address_name || '',
             lat: parseFloat(d.y),
             lng: parseFloat(d.x),
