@@ -288,6 +288,12 @@
                 </button>
               </div>
 
+              <!-- 약국 탭 전용 방문 전 전화 확인 안내 배너 -->
+              <div id="pharmacyCallNoticeBanner" class="hidden w-full bg-emerald-950/90 backdrop-blur-md text-emerald-50 border border-emerald-400/40 rounded-xl px-3 py-1.5 shadow-md flex items-center gap-1.5 text-[11px] font-bold">
+                <span class="shrink-0">📞</span>
+                <span class="truncate">약국 운영시간은 변동될 수 있으니 실제 영업 여부는 <b>전화 확인 후 내방</b>해 주세요.</span>
+              </div>
+
               <!-- 인앱 도보 / 자동차 경로 안내 슬림 카드 -->
               <div id="inAppRouteBanner" class="hidden w-full bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-xl border border-slate-200 space-y-2">
                 <div class="flex items-center justify-between gap-2">
@@ -485,6 +491,11 @@
       <div class="mt-3 text-[11px] text-slate-600 bg-amber-50/80 border border-amber-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
         <p class="font-bold text-amber-900">📌 시설 이용 에티켓 안내</p>
         <p>민간·상업시설(카페·편의점·백화점·주유소 등)은 의무 개방 시설이 아니므로 매장 운영 정책 및 이용 에티켓을 준수해 주세요.</p>
+      </div>
+
+      <div id="detailPharmacyNoticeBox" class="hidden mt-3 text-[11px] text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-xl px-3 py-2.5 leading-relaxed space-y-1">
+        <p class="font-black text-emerald-900">📞 약국 방문 전 필수 확인 안내</p>
+        <p>표시된 시간은 일반·공공심야 기준 안내이며 당번·조기마감 여부가 다를 수 있습니다. <b>실제로 열었는지 반드시 약국에 전화 확인 후 내방</b>해 주세요.</p>
       </div>
 
       <div id="detailPharmacyVerifyBox" class="hidden mt-3 grid grid-cols-2 gap-2">
@@ -850,6 +861,12 @@
       restroomFilters.forEach((el) => {
         el.style.display = mode === 'restroom' ? '' : 'none';
       });
+
+      const pharmacyBanner = document.getElementById('pharmacyCallNoticeBanner');
+      if (pharmacyBanner) {
+        if (mode === 'pharmacy') pharmacyBanner.classList.remove('hidden');
+        else pharmacyBanner.classList.add('hidden');
+      }
 
       if (mode === 'restroom') {
         if (pcTitle) pcTitle.textContent = '주변 화장실';
@@ -1693,6 +1710,12 @@
         facWrap.innerHTML = badges.join('');
       }
 
+      const phNoticeBox = document.getElementById('detailPharmacyNoticeBox');
+      if (phNoticeBox) {
+        if (appMode === 'pharmacy') phNoticeBox.classList.remove('hidden');
+        else phNoticeBox.classList.add('hidden');
+      }
+
       const phVerifyBox = document.getElementById('detailPharmacyVerifyBox');
       if (phVerifyBox) {
         if (appMode === 'pharmacy') {
@@ -1818,7 +1841,11 @@
       }
       selectRestroomById(nearest.id, false);
       startInAppRoute('walk');
-      showToast(`⚡ 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
+      if (appMode === 'pharmacy') {
+        showToast(`⚡ ${nearest.name} (${formatDistanceText(nearest.distance)}) · 📞 실제 영업 여부를 전화 확인 후 내방하세요!`);
+      } else {
+        showToast(`⚡ 가장 가까운 ${label}: ${nearest.name} (${formatDistanceText(nearest.distance)})`);
+      }
     }
 
     function copyRestroomShareLink() {
