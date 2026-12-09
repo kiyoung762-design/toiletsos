@@ -98,6 +98,25 @@
     .sos-pulse {
       animation: sosPulse 2s infinite;
     }
+    /* 네비게이션 활성화 시 모바일 세로 모드 강제 고정 폴백 (iOS/일부 인앱 브라우저 대응) */
+    @media screen and (max-width: 920px) and (orientation: landscape) {
+      body.navi-portrait-locked {
+        position: fixed;
+        top: 50%;
+        left: 50%;
+        width: 100vh !important;
+        width: 100dvh !important;
+        height: 100vw !important;
+        height: 100dvw !important;
+        transform: translate(-50%, -50%) rotate(-90deg);
+        transform-origin: center center;
+        overflow: hidden;
+      }
+      body.navi-portrait-locked #mapWrapper {
+        height: calc(100vw - 56px) !important;
+        height: calc(100dvw - 56px) !important;
+      }
+    }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
@@ -1054,49 +1073,34 @@
       setTimeout(() => syncViewportHeightForInAppBrowser(true), 120);
     }
 
-    function toggleTmap3DView() {
-      isHeadingUpEnabled = !isHeadingUpEnabled;
-      isCenterLockOnUser = isHeadingUpEnabled;
-      const btn = document.getElementById('tmapViewAngleBtn');
-      if (btn) {
-        btn.textContent = isHeadingUpEnabled ? '🚗 차량추적 ON' : '🗺️ 자유시점';
+    async function lockPortraitOrientationForNavi() {
+      document.body.classList.add('navi-portrait-locked');
+      try {
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          await screen.orientation.lock('portrait');
+        } else if (typeof screen.lockOrientation === 'function') {
+          screen.lockOrientation('portrait');
+        } else if (typeof screen.mozLockOrientation === 'function') {
+          screen.mozLockOrientation('portrait');
+        } else if (typeof screen.msLockOrientation === 'function') {
+          screen.msLockOrientation('portrait');
+        }
+      } catch (e) {
+        // 일부 브라우저는 사용자 제스처/전체화면 조건 외 lock() 거부 시 CSS 세로 고정 폴백 자동 작동
       }
-      applyHeadingUpRotation();
-      updateUserLocationMarker();
-      if (isHeadingUpEnabled) {
-        centerMapWithForwardOffset(smoothMapHeadingDeg);
-      }
-      showToast(isHeadingUpEnabled ? '🚗 차량이 항상 상부를 보고 부드럽게 주행합니다.' : '🗺️ 지도를 자유롭게 이동할 수 있습니다.');
+      setTimeout(() => syncViewportHeightForInAppBrowser(true), 100);
     }
 
-    function centerMapWithForwardOffset(headingDeg) {
-      if (!isHeadingUpEnabled) return;
-      // 회전 중심점(위에서 2/3 지점, 66.67%)에 차량이 정확히 오도록 진행 방향 앞쪽으로 카메라 중심 보정
-      const rad = ((headingDeg || 0) * Math.PI) / 180;
-      const offsetMeters = activeNavTarget ? 115 : 0;
-      const dLat = (offsetMeters * Math.cos(rad)) / 111320;
-      const dLng = (offsetMeters * Math.sin(rad)) / (111320 * Math.cos((currentUserPos.lat * Math.PI) / 180));
-      const targetLat = currentUserPos.lat + dLat;
-      const targetLng = currentUserPos.lng + dLng;
-
-      if (mapEngine === 'kakao' && kakaoMap && window.kakao?.maps) {
-        kakaoMap.panTo(new kakao.maps.LatLng(targetLat, targetLng));
-      } else if (leafletMap) {
-        leafletMap.panTo([targetLat, targetLng], { animate: true, duration: 0.65, easeLinearity: 0.25 });
-      }
-    }
-
-    function applyNaviDrivingVisualState(enableDrivingLook) {
-      const container = document.getElementById('mapContainer');
-      if (!container) return;
-
-      applyHeadingUpRotation();
-      if (enableDrivingLook) {
-        container.classList.add('tmap-dark-map');
-      } else {
-        container.classList.remove('tmap-dark-map');
-      }
-      setTimeout(() => syncViewportHeightForInAppBrowser(true), 120);
+    function unlockPortraitOrientation() {
+      document.body.classList.remove('navi-portrait-locked');
+      try {
+        if (screen.orientation && typeof screen.orientation.unlock === 'function') {
+          screen.orientation.unlock();
+        } else if (typeof screen.unlockOrientation === 'function') {
+          screen.unlockOrientation();
+        }
+      } catch (e) {}
+      setTimeout(() => syncViewportHeightForInAppBrowser(true), 100);
     }
 
     function toggleTmap3DView() {
@@ -1471,6 +1475,11 @@
 
       // 네비 버튼을 눌렀을 때는 정상 밝은 화면 유지, 실제 길안내 진행 중일 때만 주행 뷰 적용
       applyNaviDrivingVisualState(Boolean(activeNavTarget));
+      if (isNavi || Boolean(activeNavTarget)) {
+        lockPortraitOrientationForNavi();
+      } else {
+        unlockPortraitOrientation();
+      }
 
       if (nextMode === 'coffee') fetchRealtimeNearbyCoffeeShops(currentUserPos.lat, currentUserPos.lng);
       else if (nextMode === 'convenience') fetchRealtimeNearbyConvenienceStores(currentUserPos.lat, currentUserPos.lng);
@@ -1583,6 +1592,7 @@
 
       // 길안내 시작 시 검색창은 자동으로 숨기고, 지도는 화면 전체 회전 없이 안정적으로 추적
       setTmapSearchBoxVisible(false);
+      lockPortraitOrientationForNavi();
       isCenterLockOnUser = true;
       isHeadingUpEnabled = true;
       const viewBtn = document.getElementById('tmapViewAngleBtn');
@@ -1752,6 +1762,9 @@
       clearWalkingNavPolylines();
       clearSpeedCameraMarkers();
       applyNaviDrivingVisualState(false);
+      if (appMode !== 'navi') {
+        unlockPortraitOrientation();
+      }
       setTmapSearchBoxVisible(true);
       updateUserLocationMarker();
 
