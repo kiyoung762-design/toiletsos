@@ -54,19 +54,23 @@
     }
     #mapSection, #mapInnerWrapper, #mapRotateLayer {
       position: relative;
-      display: block;
       width: 100%;
       height: 100%;
-      min-height: 360px;
-      will-change: transform;
-      transition: transform 0.85s cubic-bezier(0.25, 0.8, 0.25, 1), filter 0.4s ease;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
     }
-    /* 내비 주행 지도 스타일 (밝고 선명한 주간 내비 톤 + 기울어짐 없는 평면 헤딩업 뷰) */
+    /* 내비 주행 지도 스타일 (밝고 선명한 주간 내비 톤 + 기울어짐 없는 평면 뷰) */
     #mapContainer.tmap-dark-map .leaflet-tile-pane {
       filter: brightness(102%) contrast(106%) saturate(85%);
     }
     #mapContainer.tmap-dark-map {
       background-color: #f1f5f9;
+    }
+    /* 야간(다크) 주행 모드 */
+    #mapContainer.navi-night-map .leaflet-tile-pane {
+      filter: invert(92%) hue-rotate(180deg) brightness(92%) contrast(112%);
+    }
+    #mapContainer.navi-night-map {
+      background-color: #0f172a;
     }
     #mapContainer {
       position: absolute;
@@ -362,73 +366,69 @@
       </div>
 
       <!-- =================================================================== -->
-      <!-- 1단계: 경로 탐색 결과 프리뷰 UI (첫 번째 사진 스타일: 출발→도착 + 경로카드 + 안내시작) -->
+      <!-- 1단계: 경로 탐색 결과 프리뷰 화면 (출발 -> 도착, 추천경로/시간우선/최단거리) -->
       <!-- =================================================================== -->
-      <div id="navRoutePreviewTop" class="hidden absolute top-0 left-0 right-0 z-30 bg-white border-b border-slate-200 px-3 py-2.5 shadow-sm">
+      <div id="navRoutePreviewTop" class="hidden absolute top-3 left-3 right-3 z-30 bg-white/95 backdrop-blur-md rounded-2xl p-3 shadow-xl border border-slate-200 space-y-2.5">
         <div class="flex items-center gap-2">
           <button type="button" onclick="closeRoutePreviewToSearch()" class="w-8 h-8 rounded-full hover:bg-slate-100 text-slate-700 flex items-center justify-center shrink-0">
             <i class="fa-solid fa-chevron-left text-sm"></i>
           </button>
-          <div class="flex-1 bg-slate-100 rounded-xl px-3 py-2 flex items-center gap-1.5 text-xs font-black text-slate-800 min-w-0">
-            <span id="previewOriginText" class="truncate max-w-[42%] text-slate-600">현재 내 위치</span>
+          <div class="flex-1 min-w-0 flex items-center gap-1.5 bg-slate-100 rounded-xl px-3 py-2 text-xs font-black text-slate-800">
+            <span id="previewOriginText" class="truncate max-w-[42%]">현재 내 위치</span>
             <span class="text-slate-400 shrink-0">→</span>
-            <span id="previewDestText" class="truncate flex-1 text-slate-950">목적지</span>
+            <span id="previewDestText" class="truncate text-blue-600 flex-1">목적지</span>
           </div>
-          <button type="button" onclick="closeRoutePreviewToSearch()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0" title="목적지 변경">
-            <i class="fa-solid fa-magnifying-glass text-xs"></i>
-          </button>
+          <span id="previewCamCountBadge" class="shrink-0 text-[10px] font-black bg-red-50 text-red-600 border border-red-200 px-2 py-1 rounded-lg">단속 0곳</span>
         </div>
-        <div class="flex items-center justify-around mt-2 pt-1">
+        <div class="flex items-center justify-around border-t border-slate-100 pt-2">
           <button type="button" id="previewTabDrive" onclick="switchPreviewTravelMode('drive')" class="flex items-center gap-1.5 px-4 py-1.5 rounded-full bg-blue-50 text-blue-600 text-xs font-black transition">
             <i class="fa-solid fa-car"></i>
-            <span id="previewDriveBadgeTime">경로 탐색</span>
+            <span id="previewDriveBadgeTime">차량 안내</span>
           </button>
           <button type="button" id="previewTabWalk" onclick="switchPreviewTravelMode('walk')" class="flex items-center gap-1.5 px-4 py-1.5 rounded-full text-slate-600 hover:bg-slate-100 text-xs font-black transition">
             <i class="fa-solid fa-person-walking"></i>
-            <span id="previewWalkBadgeTime">도보 경로</span>
+            <span id="previewWalkBadgeTime">도보 안내</span>
           </button>
         </div>
       </div>
 
-      <!-- 프리뷰 하단 경로 옵션 카드 + 안내시작 버튼 -->
-      <div id="navRoutePreviewBottom" class="hidden absolute bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur-md border-t border-slate-200 p-3 space-y-2.5 shadow-[0_-8px_24px_rgba(15,23,42,0.12)]">
-        <!-- 도로 정보 알림 줄 -->
-        <div class="flex items-center justify-between bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5 text-[11px] font-bold text-slate-700">
-          <div class="flex items-center gap-1.5 truncate">
-            <span class="w-4 h-4 rounded-full bg-amber-500 text-white text-[9px] flex items-center justify-center shrink-0">!</span>
-            <span id="previewTrafficNotice" class="truncate">실시간 최적 도로 및 단속카메라 분석 완료</span>
-          </div>
-          <span id="previewCamCountBadge" class="text-[10px] font-black text-red-600 shrink-0 ml-2">단속 0곳</span>
-        </div>
-
-        <!-- 가로 3종 경로 선택 카드 (추천경로 / 시간우선 / 최단거리) -->
+      <div id="navRoutePreviewBottom" class="hidden absolute bottom-0 left-0 right-0 z-30 bg-white border-t border-slate-200 rounded-t-3xl p-4 shadow-[0_-8px_28px_rgba(15,23,42,0.14)] space-y-3">
         <div id="previewRouteCardsRow" class="grid grid-cols-3 gap-2"></div>
-
-        <!-- 하단 액션 버튼 (우회경로 / 파란색 안내시작) -->
         <div class="flex items-center gap-2">
-          <button type="button" onclick="closeRoutePreviewToSearch()" class="px-4 py-3.5 rounded-xl bg-slate-500 hover:bg-slate-600 text-white text-xs font-black shrink-0 active:scale-95">
+          <button type="button" onclick="closeRoutePreviewToSearch()" class="px-4 py-3.5 rounded-2xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-black shrink-0 active:scale-95">
             취소
           </button>
-          <button type="button" onclick="confirmStartSelectedPreviewRoute()" class="flex-1 py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black shadow-lg flex items-center justify-center gap-2 active:scale-95">
-            <span id="previewAutoStartCountdown" class="w-5 h-5 rounded-full border-2 border-white text-[10px] flex items-center justify-center font-black">15</span>
+          <button type="button" onclick="confirmStartSelectedPreviewRoute()" class="flex-1 py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-black shadow-lg flex items-center justify-center gap-2 active:scale-95">
+            <span class="w-5 h-5 rounded-full border border-white/80 text-[10px] font-black flex items-center justify-center" id="previewAutoStartCountdown">15</span>
             <span>안내시작</span>
           </button>
         </div>
       </div>
 
       <!-- =================================================================== -->
-      <!-- 2단계: 실제 주행 내비게이션 화면 HUD (두 번째 사진 스타일: 녹색 TBT + 하단 흰색 바) -->
+      <!-- 2단계: 실제 주행 내비게이션 화면 HUD (최첨단 TBT + 차선유도 + 단속카메라) -->
       <!-- =================================================================== -->
-      <!-- 좌측 상단 녹색 턴바이턴(TBT) 방향 카드 + 보조 회전 카드 + 단속카메라 경고 -->
+      <!-- 좌측 상단 녹색 턴바이턴(TBT) 방향 카드 + 차선 유도 + 보조 회전 카드 + 단속카메라 경고 -->
       <div id="navActiveDrivingTop" class="hidden absolute top-3 left-3 z-30 flex flex-col items-start gap-1.5 pointer-events-none">
         <!-- 메인 녹색 방향 카드 (#146c43) -->
-        <div class="bg-[#146c43] text-white rounded-2xl px-3.5 py-2.5 shadow-xl flex items-center gap-3 min-w-[185px] max-w-[250px] pointer-events-auto border border-emerald-400/30">
-          <div class="w-11 h-11 flex items-center justify-center shrink-0">
-            <i id="tmapTurnArrowIcon" class="fa-solid fa-arrow-up text-3xl text-white"></i>
+        <div class="bg-[#146c43] text-white rounded-2xl px-3.5 py-2.5 shadow-xl flex flex-col gap-2 min-w-[205px] max-w-[265px] pointer-events-auto border border-emerald-400/30">
+          <div class="flex items-center gap-3">
+            <div class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center shrink-0">
+              <i id="tmapTurnArrowIcon" class="fa-solid fa-arrow-up text-3xl text-white"></i>
+            </div>
+            <div class="min-w-0">
+              <div id="tmapTurnStepDist" class="text-2xl font-black leading-none tracking-tight">0m</div>
+              <p id="tmapPrimaryInstruction" class="text-xs font-bold text-emerald-100 truncate mt-1">직진 방면</p>
+            </div>
           </div>
-          <div class="min-w-0">
-            <div id="tmapTurnStepDist" class="text-2xl font-black leading-none tracking-tight">0m</div>
-            <p id="tmapPrimaryInstruction" class="text-xs font-bold text-emerald-100 truncate mt-1">직진 방면</p>
+
+          <!-- 최첨단 차선 유도(Lane Guidance) 4차선 표시기 -->
+          <div id="naviLaneGuidanceBar" class="flex items-center justify-between gap-1 bg-black/25 rounded-xl px-2.5 py-1.5 border border-white/10">
+            <span class="lane-cell text-xs font-black text-white/40 px-1.5">↑</span>
+            <span class="lane-cell text-xs font-black text-emerald-300 bg-white/15 rounded px-1.5">↑</span>
+            <span class="lane-cell text-xs font-black text-emerald-300 bg-white/15 rounded px-1.5">↑</span>
+            <span class="lane-cell text-xs font-black text-white/40 px-1.5">↱</span>
+            <span id="naviLaneHintLabel" class="text-[10px] font-bold text-emerald-100 ml-1">주행차로</span>
           </div>
         </div>
 
@@ -454,14 +454,14 @@
       <!-- 우측 세로 교통 소통 상태 게이지 바 (두 번째 사진 우측 바) -->
       <div id="navTrafficProgressBarWrap" class="hidden absolute right-3 top-1/2 -translate-y-1/2 z-20 flex flex-col items-center pointer-events-none">
         <div class="w-2 h-44 rounded-full bg-slate-200/90 border border-white shadow-md overflow-hidden flex flex-col justify-end p-0.5">
-          <div id="navTrafficFillBar" class="w-full h-full rounded-full bg-gradient-to-t from-emerald-500 via-emerald-400 to-amber-400 transition-all duration-500"></div>
+          <div class="w-full h-full rounded-full bg-gradient-to-t from-emerald-500 via-emerald-400 to-amber-400"></div>
         </div>
-        <div class="w-5 h-5 rounded-full bg-white border-2 border-blue-600 text-blue-600 flex items-center justify-center text-[9px] shadow -mt-2">
-          <i class="fa-solid fa-location-arrow -rotate-45"></i>
+        <div class="w-5 h-5 -mt-2 rounded-full bg-white border-2 border-blue-600 shadow flex items-center justify-center">
+          <i class="fa-solid fa-location-arrow text-[9px] text-blue-600 -rotate-45"></i>
         </div>
       </div>
 
-      <!-- 주행 중 좌측 하단 속도계(km/h) & 우회도로 버튼 -->
+      <!-- 주행 중 좌측 하단 속도계(km/h) & 우회도로 / 모의주행 / 야간모드 버튼 -->
       <div id="navDrivingFloatingTools" class="hidden absolute bottom-20 left-3 right-3 z-20 flex items-end justify-between pointer-events-none">
         <div class="flex flex-col gap-1.5 pointer-events-auto">
           <div id="tmapSpeedometerRing" class="w-12 h-12 rounded-full bg-white/95 border-2 border-slate-300 shadow-lg flex flex-col items-center justify-center">
@@ -473,8 +473,15 @@
           </button>
         </div>
         <div class="flex flex-col gap-1.5 pointer-events-auto">
-          <button type="button" id="tmapViewAngleBtn" onclick="toggleTmap3DView()" class="w-10 h-10 rounded-full bg-white/95 border border-slate-200 shadow-md text-blue-600 flex items-center justify-center active:scale-95" title="진행방향 고정 전환">
-            <i class="fa-solid fa-location-arrow text-xs"></i>
+          <button type="button" id="naviSimToggleBtn" onclick="toggleNaviSimulation()" class="px-2.5 h-9 rounded-full bg-blue-600 hover:bg-blue-700 border border-white/80 shadow-md text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95" title="실시간 모의주행 체험">
+            <i class="fa-solid fa-play text-[10px]"></i>
+            <span>모의주행</span>
+          </button>
+          <button type="button" id="naviNightToggleBtn" onclick="toggleNaviNightTheme()" class="w-10 h-10 rounded-full bg-white/95 border border-slate-200 shadow-md text-slate-800 flex items-center justify-center active:scale-95 self-end" title="주간/야간 지도 전환">
+            <i class="fa-solid fa-moon text-xs"></i>
+          </button>
+          <button type="button" id="tmapViewAngleBtn" onclick="toggleTmap3DView()" class="w-10 h-10 rounded-full bg-white/95 border border-slate-200 shadow-md text-blue-600 flex items-center justify-center active:scale-95 self-end" title="2D 정북 / 진행방향 전환">
+            <i class="fa-solid fa-compass text-xs"></i>
           </button>
         </div>
       </div>
@@ -926,18 +933,24 @@
     let activeNavTarget = null;
     let activeNavMode = 'walk'; // 'walk' | 'drive'
     let navRouteCoords = [];
+    let navRouteSteps = [];
     let navRouteTargetId = null;
     let navRouteEstimatedSec = null;
     let navRouteAltIndex = 0;
     let slowTrafficTicks = 0;
     let lastAutoDetourAt = 0;
+    let lastOffRouteRerouteAt = 0;
     let isFetchingNavRoute = false;
+    let naviSimTimer = null;
+    let isNaviNightTheme = false;
+    let lastSpokenTurnKey = '';
     let walkingNavPolylines = [];
     let walkingNavArrowMarkers = [];
     let lastRenderedRouteSignature = '';
     let isVoiceGuideEnabled = false;
-    let isHeadingUpEnabled = false;
+    let isHeadingUpEnabled = true;
     let smoothMapHeadingDeg = 0;
+    let deviceCompassHeadingDeg = null;
     let speedCamerasOnRoute = [];
     let alertedCameraIds = new Set();
     let speedCameraMarkers = [];
@@ -1016,6 +1029,102 @@
       return [{ lat: userLat, lng: userLng }, ...sliced];
     }
 
+    function parseOsrmManeuverSteps(stepsRaw) {
+      if (!Array.isArray(stepsRaw)) return [];
+      return stepsRaw
+        .map((st, idx) => {
+          const loc = st.maneuver?.location;
+          if (!Array.isArray(loc) || loc.length < 2) return null;
+          const type = st.maneuver?.type || 'continue';
+          const mod = st.maneuver?.modifier || '';
+          const roadName = (st.name || '').trim();
+          let label = '직진';
+          let iconClass = 'fa-arrow-up';
+          let laneType = 'straight';
+
+          if (type === 'arrive') {
+            label = '목적지 도착';
+            iconClass = 'fa-flag-checkered';
+            laneType = 'straight';
+          } else if (mod.includes('uturn')) {
+            label = '유턴';
+            iconClass = 'fa-arrow-rotate-left';
+            laneType = 'left';
+          } else if (mod.includes('sharp left') || mod === 'left') {
+            label = '좌회전';
+            iconClass = 'fa-arrow-turn-up -rotate-90';
+            laneType = 'left';
+          } else if (mod.includes('slight left')) {
+            label = '좌측 방향';
+            iconClass = 'fa-arrow-up -rotate-45';
+            laneType = 'left';
+          } else if (mod.includes('sharp right') || mod === 'right') {
+            label = '우회전';
+            iconClass = 'fa-arrow-turn-up rotate-90';
+            laneType = 'right';
+          } else if (mod.includes('slight right')) {
+            label = '우측 방향';
+            iconClass = 'fa-arrow-up rotate-45';
+            laneType = 'right';
+          } else if (type === 'roundabout' || type === 'rotary') {
+            label = '회전교차로 진입';
+            iconClass = 'fa-arrows-spin';
+            laneType = 'right';
+          }
+
+          return {
+            idx,
+            lat: loc[1],
+            lng: loc[0],
+            label,
+            roadName,
+            iconClass,
+            laneType,
+            distance: st.distance || 0
+          };
+        })
+        .filter(Boolean);
+    }
+
+    function updateLaneGuidanceHud(laneType) {
+      const bar = document.getElementById('naviLaneGuidanceBar');
+      const hint = document.getElementById('naviLaneHintLabel');
+      if (!bar) return;
+      const cells = bar.querySelectorAll('.lane-cell');
+      if (cells.length < 4) return;
+
+      const configs = {
+        left: [
+          { icon: '↰', active: true },
+          { icon: '↑', active: false },
+          { icon: '↑', active: false },
+          { icon: '↱', active: false }
+        ],
+        right: [
+          { icon: '↰', active: false },
+          { icon: '↑', active: false },
+          { icon: '↑', active: false },
+          { icon: '↱', active: true }
+        ],
+        straight: [
+          { icon: '↰', active: false },
+          { icon: '↑', active: true },
+          { icon: '↑', active: true },
+          { icon: '↱', active: false }
+        ]
+      };
+      const cfg = configs[laneType] || configs.straight;
+      cfg.forEach((c, i) => {
+        cells[i].textContent = c.icon;
+        cells[i].className = c.active
+          ? 'lane-cell text-xs font-black text-emerald-300 bg-white/20 rounded px-1.5 shadow-2xs'
+          : 'lane-cell text-xs font-black text-white/35 px-1.5';
+      });
+      if (hint) {
+        hint.textContent = laneType === 'left' ? '1차로 권장' : laneType === 'right' ? '우측차로 권장' : '직진차로';
+      }
+    }
+
     async function fetchNavigationRouteCoords(startLat, startLng, endLat, endLng, targetId, mode = 'walk', altIndex = 0) {
       if (isFetchingNavRoute) return;
       isFetchingNavRoute = true;
@@ -1043,6 +1152,7 @@
               const coords = (picked.geometry?.coordinates || []).map(([lng, lat]) => ({ lat, lng }));
               if (coords.length >= 2) {
                 navRouteCoords = smoothRoutePoints([{ lat: startLat, lng: startLng }, ...coords, { lat: endLat, lng: endLng }]);
+                navRouteSteps = parseOsrmManeuverSteps(picked.legs?.[0]?.steps || []);
                 navRouteTargetId = targetId;
                 navRouteEstimatedSec = picked.duration || null;
                 navRouteAltIndex = altIndex % sortedRoutes.length;
@@ -1395,14 +1505,17 @@
     async function startWalkingNavigation(target, mode = 'walk', precomputedOption = null) {
       if (!target) return;
       clearInterval(previewCountdownTimer);
+      stopNaviSimulation();
       clearPreviewPinMarkers();
       activeNavTarget = target;
       activeNavMode = mode === 'drive' ? 'drive' : 'walk';
       navRouteCoords = precomputedOption?.coords ? [...precomputedOption.coords] : [];
+      navRouteSteps = precomputedOption?.steps ? parseOsrmManeuverSteps(precomputedOption.steps) : [];
       navRouteTargetId = precomputedOption ? target.id : null;
       navRouteEstimatedSec = precomputedOption?.durationSec || null;
       navRouteAltIndex = 0;
       slowTrafficTicks = 0;
+      lastSpokenTurnKey = '';
       clearWalkingNavPolylines();
 
       // 주행 전용 화면 전환 (상단 불필요한 검색박스 숨기고 녹색 TBT + 우측 교통바 + 하단 흰색 요약바 표시)
@@ -1418,7 +1531,7 @@
 
       lockPortraitOrientationForNavi();
       isCenterLockOnUser = true;
-      isHeadingUpEnabled = false;
+      isHeadingUpEnabled = true;
 
       // 주행 줌 레벨 확대
       if (mapEngine === 'kakao' && kakaoMap) kakaoMap.setLevel(2);
@@ -1560,19 +1673,45 @@
           : Math.max(1, Math.round(remainMeters / 450))
         : Math.max(1, Math.round(remainMeters / 67));
 
-      const remainEl = document.getElementById('navRemainDist');
-      if (remainEl) {
-        remainEl.textContent = `남은 거리 ${formatDistanceText(remainMeters)} · 약 ${estMin}분 소요 (${isDrive ? '차량' : '도보'})`;
+      // 최첨단 경로 이탈 감지 (도로 경로선에서 55m 이상 벗어나면 자동 재탐색)
+      if (hasRoadRoute && remainingPath.length >= 2 && Date.now() - lastOffRouteRerouteAt > 20000 && !isFetchingNavRoute) {
+        const offDist = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, remainingPath[1].lat, remainingPath[1].lng);
+        if (offDist > 65 && directDist > 60) {
+          lastOffRouteRerouteAt = Date.now();
+          speakNavVoiceAlways('경로를 이탈하여 새로운 최적 경로로 재탐색합니다.', true);
+          showToast('🔄 경로 이탈 감지 · 최적 경로 자동 재탐색 중...');
+          fetchNavigationRouteCoords(currentUserPos.lat, currentUserPos.lng, activeNavTarget.lat, activeNavTarget.lng, activeNavTarget.id, activeNavMode, 0)
+            .then(() => updateWalkingNavProgress(true));
+        }
       }
 
-      // 내비 HUD 및 하단 흰색 대시보드 동기화 (두 번째 사진 스타일)
+      // 전방 다음 회전(TBT) 단계 및 2차 회전 단계 실시간 계산
+      let nextStep = null;
+      let nextStepDist = remainMeters;
+      let secondStep = null;
+      if (Array.isArray(navRouteSteps) && navRouteSteps.length > 0) {
+        for (let i = 0; i < navRouteSteps.length; i++) {
+          const st = navRouteSteps[i];
+          const dToTurn = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, st.lat, st.lng);
+          if (dToTurn >= 18) {
+            nextStep = st;
+            nextStepDist = dToTurn;
+            secondStep = navRouteSteps[i + 1] || null;
+            break;
+          }
+        }
+      }
+
+      // 내비 HUD 및 하단 흰색 대시보드 동기화
       const etaClockEl = document.getElementById('tmapEtaClock');
       const remainTimeBadge = document.getElementById('tmapRemainTimeBadge');
       const remainDistBig = document.getElementById('tmapRemainDistBig');
       const bottomSummary = document.getElementById('tmapBottomDestSummary');
       const stepDistEl = document.getElementById('tmapTurnStepDist');
       const primaryInst = document.getElementById('tmapPrimaryInstruction');
+      const turnArrowIcon = document.getElementById('tmapTurnArrowIcon');
       const nextTurnDistEl = document.getElementById('navNextTurnDistText');
+      const nextTurnArrowIcon = document.getElementById('navNextTurnArrowIcon');
 
       const arrivalDate = new Date(Date.now() + estMin * 60000);
       const hh = String(arrivalDate.getHours()).padStart(2, '0');
@@ -1581,21 +1720,126 @@
       if (etaClockEl) etaClockEl.textContent = `${hh}:${mm} 도착`;
       if (remainTimeBadge) remainTimeBadge.textContent = formatKoreanDuration(estMin * 60);
       if (remainDistBig) remainDistBig.textContent = formatDistanceText(remainMeters);
-      if (bottomSummary) bottomSummary.textContent = `${activeNavTarget.name} · ${currentUserPos.label || activeNavTarget.address || ''}`;
-      if (stepDistEl) stepDistEl.textContent = formatDistanceText(remainMeters);
-      if (primaryInst) primaryInst.textContent = `${activeNavTarget.name} 방면`;
-      if (nextTurnDistEl) nextTurnDistEl.textContent = `${formatDistanceText(remainMeters)} 앞 도착`;
+      if (bottomSummary) {
+        const curRoad = nextStep?.roadName || currentUserPos.label || activeNavTarget.address || '';
+        bottomSummary.textContent = `${activeNavTarget.name}${curRoad ? ` · ${curRoad}` : ''}`;
+      }
+
+      if (nextStep) {
+        if (stepDistEl) stepDistEl.textContent = formatDistanceText(nextStepDist);
+        if (primaryInst) {
+          primaryInst.textContent = nextStep.roadName ? `${nextStep.roadName} · ${nextStep.label}` : `${nextStep.label} 방면`;
+        }
+        if (turnArrowIcon) {
+          turnArrowIcon.className = `fa-solid ${nextStep.iconClass} text-3xl text-white`;
+        }
+        updateLaneGuidanceHud(nextStep.laneType);
+
+        // 회전 지점 150m 이내 접근 시 음성 턴바이턴 자동 안내
+        const turnKey = `${nextStep.idx}_${nextStep.label}`;
+        if (nextStepDist <= 150 && lastSpokenTurnKey !== turnKey) {
+          lastSpokenTurnKey = turnKey;
+          speakNavVoiceAlways(`약 ${Math.round(nextStepDist)}미터 앞 ${nextStep.roadName || ''} ${nextStep.label}입니다.`);
+        }
+      } else {
+        if (stepDistEl) stepDistEl.textContent = formatDistanceText(remainMeters);
+        if (primaryInst) primaryInst.textContent = `${activeNavTarget.name} 방면`;
+        if (turnArrowIcon) turnArrowIcon.className = 'fa-solid fa-arrow-up text-3xl text-white';
+        updateLaneGuidanceHud('straight');
+      }
+
+      if (secondStep) {
+        if (nextTurnDistEl) nextTurnDistEl.textContent = `다음 ${secondStep.label}${secondStep.roadName ? ` (${secondStep.roadName})` : ''}`;
+        if (nextTurnArrowIcon) nextTurnArrowIcon.className = `fa-solid ${secondStep.iconClass} text-sm text-emerald-200`;
+      } else {
+        if (nextTurnDistEl) nextTurnDistEl.textContent = `${formatDistanceText(remainMeters)} 앞 목적지 도착`;
+        if (nextTurnArrowIcon) nextTurnArrowIcon.className = 'fa-solid fa-flag-checkered text-sm text-emerald-200';
+      }
+    }
+
+    function toggleNaviNightTheme() {
+      isNaviNightTheme = !isNaviNightTheme;
+      const mapEl = document.getElementById('mapContainer');
+      const btn = document.getElementById('naviNightToggleBtn');
+      if (mapEl) mapEl.classList.toggle('navi-night-map', isNaviNightTheme);
+      if (btn) {
+        btn.innerHTML = isNaviNightTheme
+          ? '<i class="fa-solid fa-sun text-xs text-amber-500"></i>'
+          : '<i class="fa-solid fa-moon text-xs"></i>';
+      }
+      showToast(isNaviNightTheme ? '🌙 야간 다크 내비 모드를 켰습니다.' : '☀️ 주간 내비 모드를 켰습니다.');
+    }
+
+    function stopNaviSimulation() {
+      if (naviSimTimer) {
+        clearInterval(naviSimTimer);
+        naviSimTimer = null;
+      }
+      const btn = document.getElementById('naviSimToggleBtn');
+      if (btn) {
+        btn.innerHTML = '<i class="fa-solid fa-play text-[10px]"></i><span>모의주행</span>';
+        btn.className =
+          'px-2.5 h-9 rounded-full bg-blue-600 hover:bg-blue-700 border border-white/80 shadow-md text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95';
+      }
+    }
+
+    function toggleNaviSimulation() {
+      if (naviSimTimer) {
+        stopNaviSimulation();
+        currentSpeedKmh = 0;
+        const speedValEl = document.getElementById('tmapCurrentSpeedVal');
+        if (speedValEl) speedValEl.textContent = '0';
+        showToast('⏹️ 모의 주행을 중지했습니다.');
+        return;
+      }
+      if (!activeNavTarget || !Array.isArray(navRouteCoords) || navRouteCoords.length < 2) {
+        showToast('경로 탐색 완료 후 모의주행을 실행할 수 있습니다.');
+        return;
+      }
+
+      const btn = document.getElementById('naviSimToggleBtn');
+      if (btn) {
+        btn.innerHTML = '<i class="fa-solid fa-stop text-[10px]"></i><span>중지</span>';
+        btn.className =
+          'px-2.5 h-9 rounded-full bg-rose-600 hover:bg-rose-700 border border-white/80 shadow-md text-white text-[11px] font-black flex items-center justify-center gap-1 active:scale-95';
+      }
+      showToast('🚗 실시간 도로 모의주행을 시작합니다.');
+
+      let simIdx = 1;
+      naviSimTimer = setInterval(() => {
+        if (!activeNavTarget || simIdx >= navRouteCoords.length) {
+          stopNaviSimulation();
+          return;
+        }
+        const prev = navRouteCoords[simIdx - 1];
+        const next = navRouteCoords[simIdx];
+        currentHeadingDeg = calcBearingDegrees(prev.lat, prev.lng, next.lat, next.lng);
+        currentUserPos = { lat: next.lat, lng: next.lng, label: currentUserPos.label || '모의 주행 중' };
+        currentSpeedKmh = activeNavMode === 'drive' ? 48 : 5;
+        const speedValEl = document.getElementById('tmapCurrentSpeedVal');
+        if (speedValEl) speedValEl.textContent = String(currentSpeedKmh);
+
+        updateUserLocationMarker();
+        updateWalkingNavProgress(false);
+        simIdx += 1;
+      }, 650);
     }
 
     function stopWalkingNavigation() {
       clearInterval(previewCountdownTimer);
+      stopNaviSimulation();
       clearPreviewPinMarkers();
       activeNavTarget = null;
       previewTargetPlace = null;
       navRouteCoords = [];
+      navRouteSteps = [];
       navRouteTargetId = null;
       clearWalkingNavPolylines();
       clearSpeedCameraMarkers();
+      if (isNaviNightTheme) {
+        isNaviNightTheme = false;
+        document.getElementById('mapContainer')?.classList.remove('navi-night-map');
+      }
       applyNaviDrivingVisualState(false);
       if (appMode !== 'navi') {
         unlockPortraitOrientation();
@@ -2188,17 +2432,29 @@
 
     function updateUserLocationMarker() {
       const isDriving = Boolean(activeNavTarget);
-      const arrowDeg = isDriving && isHeadingUpEnabled
-        ? Math.round(((currentHeadingDeg - smoothMapHeadingDeg) % 360 + 360) % 360)
-        : Math.round(currentHeadingDeg || 0);
+      const effectiveHeading =
+        isDriving
+          ? currentHeadingDeg
+          : deviceCompassHeadingDeg !== null
+            ? deviceCompassHeadingDeg
+            : currentHeadingDeg || 0;
+      // 진행방향 고정(헤딩업) ON일 때는 지도가 진행방향을 12시(0시)로 회전시키므로 차량 화살표는 항상 12시(0deg) 고정
+      const arrowDeg =
+        isDriving && isHeadingUpEnabled
+          ? 0
+          : Math.round(((effectiveHeading % 360) + 360) % 360);
 
       const markerHtml = isDriving
         ? `<div style="width:46px;height:46px;border-radius:9999px;background:#ffffff;border:2px solid #cbd5e1;box-shadow:0 6px 18px rgba(15,23,42,0.28);display:flex;align-items:center;justify-content:center;pointer-events:none;">
-             <div style="transform:rotate(${arrowDeg}deg);transition:transform 0.35s ease-out;display:flex;align-items:center;justify-content:center;">
+             <div style="transform:rotate(${arrowDeg}deg);transition:transform 0.25s ease-out;display:flex;align-items:center;justify-content:center;">
                <svg width="24" height="24" viewBox="0 0 24 24" fill="#2563eb"><path d="M12 2L20 20L12 16L4 20L12 2Z"/></svg>
              </div>
            </div>`
-        : `<div style="width:22px;height:22px;border-radius:9999px;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.22), 0 3px 10px rgba(15,23,42,0.3);pointer-events:none;"></div>`;
+        : `<div style="position:relative;width:26px;height:26px;display:flex;align-items:center;justify-content:center;pointer-events:none;">
+             <div style="width:22px;height:22px;border-radius:9999px;background:#2563eb;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(37,99,235,0.22), 0 3px 10px rgba(15,23,42,0.3);display:flex;align-items:center;justify-content:center;transform:rotate(${arrowDeg}deg);">
+               <svg width="11" height="11" viewBox="0 0 24 24" fill="#ffffff"><path d="M12 2L19 19L12 15L5 19L12 2Z"/></svg>
+             </div>
+           </div>`;
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao?.maps) {
         const pos = new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng);
@@ -2417,8 +2673,11 @@
       if (!rotateLayer || !activeNavTarget || !isHeadingUpEnabled) return;
       const target = ((targetHeadingDeg % 360) + 360) % 360;
       let delta = ((target - smoothMapHeadingDeg + 540) % 360) - 180;
-      if (Math.abs(delta) < 3) return;
-      smoothMapHeadingDeg = (smoothMapHeadingDeg + delta * 0.45 + 360) % 360;
+      if (Math.abs(delta) < 1.5) {
+        smoothMapHeadingDeg = target;
+      } else {
+        smoothMapHeadingDeg = (smoothMapHeadingDeg + delta * 0.65 + 360) % 360;
+      }
       rotateLayer.style.transform = `rotate(${-smoothMapHeadingDeg}deg)`;
     }
 
@@ -2763,6 +3022,7 @@
     }
 
     function startRealtimeGpsTracking() {
+      initPhoneCompassSensor();
       if (!('geolocation' in navigator)) return;
       navigator.geolocation.getCurrentPosition(
         (pos) => {
@@ -2781,12 +3041,44 @@
       );
     }
 
+    function initPhoneCompassSensor() {
+      const handleOrientation = (ev) => {
+        let heading = null;
+        if (typeof ev.webkitCompassHeading === 'number' && Number.isFinite(ev.webkitCompassHeading)) {
+          heading = ev.webkitCompassHeading;
+        } else if (typeof ev.alpha === 'number' && Number.isFinite(ev.alpha)) {
+          heading = (360 - ev.alpha) % 360;
+        }
+        if (heading === null) return;
+        const screenAngle = screen.orientation?.angle || window.orientation || 0;
+        deviceCompassHeadingDeg = (heading + screenAngle + 360) % 360;
+
+        if (!activeNavTarget) {
+          currentHeadingDeg = deviceCompassHeadingDeg;
+          updateUserLocationMarker();
+        } else if (currentSpeedKmh < 4 && (!Array.isArray(navRouteCoords) || navRouteCoords.length < 2)) {
+          currentHeadingDeg = deviceCompassHeadingDeg;
+          updateSmoothMapRotation(currentHeadingDeg);
+          updateUserLocationMarker();
+        }
+      };
+
+      try {
+        window.addEventListener('deviceorientationabsolute', handleOrientation, true);
+        window.addEventListener('deviceorientation', handleOrientation, true);
+      } catch (e) {}
+    }
+
     function onGpsPositionUpdated(pos) {
       const { latitude, longitude, speed, heading } = pos.coords;
-      if (lastGpsPos) {
-        const moved = calcDistanceMeters(lastGpsPos.lat, lastGpsPos.lng, latitude, longitude);
-        if (moved >= 2) {
-          currentHeadingDeg = Number.isFinite(heading) && heading !== null ? heading : calcBearingDegrees(lastGpsPos.lat, lastGpsPos.lng, latitude, longitude);
+      const hasRoadRoute = activeNavTarget && Array.isArray(navRouteCoords) && navRouteCoords.length >= 2;
+      if (!hasRoadRoute) {
+        if (Number.isFinite(heading) && heading !== null && (speed || 0) > 0.8) {
+          currentHeadingDeg = heading;
+        } else if (lastGpsPos && calcDistanceMeters(lastGpsPos.lat, lastGpsPos.lng, latitude, longitude) >= 2) {
+          currentHeadingDeg = calcBearingDegrees(lastGpsPos.lat, lastGpsPos.lng, latitude, longitude);
+        } else if (deviceCompassHeadingDeg !== null) {
+          currentHeadingDeg = deviceCompassHeadingDeg;
         }
       }
       lastGpsPos = { lat: latitude, lng: longitude };
