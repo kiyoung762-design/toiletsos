@@ -428,8 +428,9 @@
       <div id="detailFacilities" class="flex flex-wrap gap-1.5 mt-2.5"></div>
 
       <!-- 민간 화장실 전용: 민간 화장실 클릭 시에만 설명 창 내부에 표시되는 시설 이용 안내 -->
-      <div id="detailPrivateRestroomNoticeBox" class="hidden mt-3 text-[11px] text-orange-950 bg-orange-50 border border-orange-200 rounded-2xl px-3.5 py-3 leading-relaxed space-y-1">
-        <p class="font-black text-orange-900">📌 민간 화장실 시설 이용 안내</p>
+      <div id="detailPrivateRestroomNoticeBox" class="hidden mt-3 text-[11px] text-orange-950 bg-orange-50 border border-orange-200 rounded-2xl px-3.5 py-3 leading-relaxed space-y-1.5">
+        <p id="detailPrivateRestroomTitle" class="font-black text-orange-900">📌 민간 화장실 시설 이용 안내</p>
+        <p id="detailPrivateRestroomLocationGuide" class="hidden font-bold text-orange-950 bg-white/80 border border-orange-200/80 rounded-xl px-2.5 py-1.5"></p>
         <p>이곳은 <b>민간·상업시설(대형마트·주유소·쇼핑몰·병원 등)</b>에서 편의를 위해 개방한 화장실입니다. 의무 개방 공공시설이 아니므로 매장 운영시간 내에만 이용 가능하며, 청결 유지 및 매장 이용 에티켓을 꼭 지켜주세요.</p>
       </div>
 
@@ -771,10 +772,11 @@
 
     const BUILTIN_RESTROOMS = [
       { id: 'builtin_gj_1', name: '쌍암공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 광산구 첨단중앙로 182번길', lat: 35.2215, lng: 126.8475, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-960-8114' },
+      { id: 'builtin_gj_yangsan_lake', name: '양산호수공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 북구 양산동 286-1', lat: 35.2116, lng: 126.8673, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-410-6114' },
       { id: 'builtin_gj_gov_1', name: '첨단2동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단중앙로 170번길 33', lat: 35.2229, lng: 126.8489, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7911' },
       { id: 'builtin_gj_gov_bia', name: '비아동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 비아중앙로 49', lat: 35.2256, lng: 126.8247, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7811' },
       { id: 'builtin_gj_gov_cheomdan1', name: '첨단1동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단내촌로 70', lat: 35.2143, lng: 126.8415, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7891' },
-      { id: 'builtin_gj_priv_1', name: '롯데마트 첨단점', category: '민간 눈치ZERO · 대형마트', address: '전남광주특별시 광산구 첨단중앙로 104', lat: 35.2155, lng: 126.8438, open24: false, disabled: true, diaper: true, bell: false, hours: '10:00 ~ 23:00', phone: '062-970-2500', isPrivate: true },
+      { id: 'builtin_gj_priv_1', name: '롯데마트 첨단점', category: '민간 눈치ZERO · 대형마트', address: '전남광주특별시 광산구 첨단중앙로 104', lat: 35.2155, lng: 126.8438, open24: false, disabled: true, diaper: true, bell: false, hours: '10:00 ~ 23:00', phone: '062-970-2500', isPrivate: true, restroomLocationHint: '🚻 화장실 위치: 1층 고객만족센터·계산대 안쪽 코너 및 각 층 에스컬레이터·엘리베이터 옆' },
       { id: 'builtin_gj_priv_2', name: '광주첨단종합병원', category: '민간 눈치ZERO · 대형병원', address: '전남광주특별시 광산구 첨단중앙로 170번길 59', lat: 35.2238, lng: 126.8505, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 응급실·로비 개방', phone: '062-601-8000', isPrivate: true },
       { id: 'builtin_gj_park_3', name: '상무시민공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 서구 치평동 1162', lat: 35.1589, lng: 126.8453, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-360-7114' },
       { id: 'builtin_gj_park_4', name: '풍암호수공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 서구 풍암순환로 51', lat: 35.1268, lng: 126.8805, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-360-7114' },
@@ -1748,7 +1750,7 @@
         const ps = new kakao.maps.services.Places();
         const parkPublicKeywords = [
           '공중화장실', '개방화장실', '화장실',
-          '공원 화장실', '공원 공중화장실', '근린공원 화장실', '수변공원 화장실', '호수공원 화장실', '체육공원 화장실',
+          '공원 화장실', '공원 공중화장실', '호수공원', '근린공원 화장실', '수변공원 화장실', '호수공원 화장실', '체육공원 화장실',
           '지하철역', '기차역', '버스터미널'
         ];
         const govKeywords = ['행정복지센터', '주민센터', '구청', '시청', '보건소', '도서관', '우체국'];
@@ -1766,9 +1768,47 @@
 
         const isExcludedSpot = (name, cat) => {
           const text = `${name} ${cat}`;
+          // 대형마트·백화점 내부 입점 매장(미용실, 안경점, 세탁소, 문화센터, 주차장, 전기차충전소 등) 중복 마커 차단
+          if (/롯데마트|이마트|홈플러스|코스트코|하나로마트|백화점|아울렛/.test(name)) {
+            if (/안경|미용|헤어|네일|세탁|수선|문화센터|키즈|병원|치과|한의원|약국|사진|꽃집|동물|펫|주차장|충전소|렌터카|세차|여행사|보험|은행|ATM|푸드|식당|카페|베이커리|빵|떡|정육|수산|문구|서점|의류|패션|스포츠|가구|가전|하이마트|전자랜드|올리브영|다이소|토이저러스/.test(name)) {
+              return true;
+            }
+            if (cat && !/대형마트|백화점|쇼핑|유통|슈퍼마켓/.test(cat)) {
+              return true;
+            }
+          }
+          // 관공서·행정복지센터·도서관·역사 내부 부속 시설(주차장, 민원실, 예비군, ATM 등) 중복 마커 차단
+          if (/행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|도서관|우체국|지하철역|기차역/.test(name)) {
+            if (/주차장|충전소|ATM|현금지급기|민원실|예비군|체력단련|강당|회의실|창고|매점|카페|식당|어린이집|공중화장실|개방화장실|화장실/.test(name)) {
+              return true;
+            }
+          }
+          // 치킨·음식점·호프·주점·카페·미용·학원·소매점 등 일반 상가 원천 제외
+          if (/음식점|치킨|호프|주점|술집|포차|식당|한식|중식|일식|양식|분식|고기|삼겹살|갈비|국밥|횟집|피자|버거|카페|베이커리|제과|미용실|네일|학원|교습소|부동산|세탁소|약국|마트|편의점/.test(text) && !/이마트|홈플러스|롯데마트|코스트코|하나로마트|대형마트|종합병원|대학병원/.test(text)) return true;
+          // 일반 병·의원(작은 병원·치과·한의원·클리닉 등) 제외 (종합병원·대학병원·의료원·보건소는 허용)
+          if (/의원|치과|한의원|내과|외과|소아과|피부과|성형외과|안과|이비인후과|정형외과|산부인과|비뇨기과|신경외과|정신건강|클리닉|동물병원|요양병원|한방병원/.test(text) && !/종합병원|대학병원|의료원|보건소/.test(text)) return true;
+          // 독서실·스터디카페·고시원 등 출입통제 학습공간 제외
+          if (/독서실|스터디카페|스터디\s*카페|고시원|고시텔|열람실/.test(text)) return true;
+          // 자재백화점·정비소·단일기업 사옥·공장·연구소만 제외 (여러 기업이 임대해 쓰는 지식산업센터·오피스빌딩·타워·비즈센터는 허용)
           if (/자재백화점|건축자재|타일백화점|조명백화점|가구백화점|공구백화점|인테리어백화점|농약백화점|중고백화점|모터스|정비|공업사/.test(text)) return true;
-          if (/본사|사옥|물류센터|물류창고|공장|제조|산업단지|공단|연구소|기숙사|연수원|센터빌딩/.test(text)) return true;
-          if (/아파트|빌라|오피스텔|연립|주택|맨션|타운하우스|경로당|어린이집|유치원|초등학교|중학교|고등학교/.test(text)) return true;
+          if (/본사|사옥|물류센터|물류창고|공장|제조|산업단지|공단|연구소|기숙사|연수원/.test(text) && !/지식산업센터|비즈센터|오피스|빌딩|타워|행정복지센터|주민센터|대형마트|백화점|쇼핑몰|아울렛|종합병원|대학병원|터미널|지하철|역/.test(text)) return true;
+          if (/아파트|빌라|오피스텔|연립|주택|맨션|타운하우스|경로당|어린이집|유치원|초등학교|중학교|고등학교|작은도서관|문고/.test(text)) return true;
+          return false;
+        };
+
+        const isValidRestroomCandidate = (pName, pCat) => {
+          const text = `${pName} ${pCat}`;
+          // 1) 이름이나 카테고리에 '화장실'이 직접 명시된 경우 (단, 음식점/치킨/아파트 등 일반 가게·공동주택 제외)
+          if (/화장실|공중화장실|개방화장실/.test(text)) return true;
+          // 2) 관공서 · 공공기관 (작은도서관·문고·아파트 내 시설 제외)
+          if (/행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|시립도서관|구립도서관|군립도서관|도립도서관|국립도서관|공공도서관|도서관|우체국|법원|경찰서/.test(text) && !/작은도서관|문고|아파트/.test(text)) return true;
+          // 3) 역사 · 터미널 · 휴게소
+          if (/지하철|역|터미널|휴게소/.test(pCat) || /역$|터미널$|휴게소$/.test(pName)) return true;
+          // 4) 민간 눈치ZERO 허용 대형·복합시설 (대형마트·백화점·쇼핑몰·주유소·종합병원·지식산업센터·다중입주 오피스빌딩)
+          const isRealDeptStore = /백화점/.test(text) && !/자재|건축|공구|조명|가구|타일|인테리어/.test(text);
+          if (isRealDeptStore || /이마트|홈플러스|롯데마트|코스트코|하나로마트|대형마트|쇼핑몰|아울렛|주유소|종합병원|대학병원|의료원|지식산업센터|비즈센터|오피스빌딩|타워|프라자|플라자/.test(text)) return true;
+          // 5) 화장실이 확인된 주요 복합 공원 (호수공원, 근린공원 등)
+          if (/호수공원|근린공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName)) return true;
           return false;
         };
 
@@ -1778,9 +1818,9 @@
             return { category: '관공서 · 공공기관', open24: false, isPrivate: false, hours: '평일 09:00 ~ 18:00' };
           }
           const isRealDeptStore = /백화점/.test(text) && !/자재|건축|공구|조명|가구|타일|인테리어/.test(text);
-          if (isRealDeptStore || /이마트|홈플러스|롯데마트|코스트코|하나로마트|대형마트|쇼핑몰|아울렛|주유소|종합병원|대학병원/.test(text)) {
+          if (isRealDeptStore || /이마트|홈플러스|롯데마트|코스트코|하나로마트|대형마트|쇼핑몰|아울렛|주유소|종합병원|대학병원|지식산업센터|비즈센터|오피스빌딩|타워|프라자|플라자/.test(text)) {
             const is24 = /주유소|종합병원|대학병원|응급/.test(text);
-            return { category: '민간 눈치ZERO · 상업시설', open24: is24, isPrivate: true, hours: is24 ? '24시간 개방' : '10:00 ~ 22:30' };
+            return { category: '민간 눈치ZERO · 상업/복합시설', open24: is24, isPrivate: true, hours: is24 ? '24시간 개방' : '08:00 ~ 22:00' };
           }
           if (/지하철|역|터미널|휴게소/.test(text)) {
             return { category: '역사 · 교통 공중화장실', open24: true, isPrivate: false, hours: '05:00 ~ 24:00' };
@@ -1800,17 +1840,45 @@
                       const pCat = (d.category_name || '').trim();
                       const combinedText = `${pName} ${pCat}`;
                       if (isExcludedSpot(pName, pCat)) return;
+                      if (!isValidRestroomCandidate(pName, pCat)) return;
 
-                      // 화장실이 없는 소공원·어린이공원·쌈지공원·녹지 제외 (이름/카테고리에 '화장실'이 명시된 공원만 허용)
+                      // 화장실이 없는 소공원·어린이공원·쌈지공원·녹지 제외 (호수공원·근린공원 등은 허용)
                       if (/공원|녹지|쉼터|광장|유원지/.test(combinedText)) {
                         const hasExplicitRestroom = /화장실|공중화장실|개방화장실/.test(combinedText);
-                        const isMajorComplexPark = /호수공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName);
+                        const isMajorComplexPark = /호수공원|근린공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName);
                         if (!hasExplicitRestroom && !isMajorComplexPark) return;
                       }
 
                       const id = `kakao_rr_${d.id}`;
                       if (!collected.has(id)) {
                         const meta = classifyRestroomMeta(pName, pCat);
+                        const pLat = parseFloat(d.y);
+                        const pLng = parseFloat(d.x);
+                        const isHypermarket = /롯데마트|이마트|홈플러스|코스트코|하나로마트|대형마트|백화점|아울렛/.test(combinedText);
+                        const isGovOrStation = /행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|도서관|우체국|법원|경찰서|지하철|역|터미널/.test(combinedText);
+                        const normCoreName = pName.replace(/공중화장실|개방화장실|화장실|\s+/g, '');
+
+                        // 동일 시설(기본 내장 데이터·관공서·대형마트·공원·역사) 반경 150m 이내 중복 마커 스킵
+                        const isDuplicateFacility = Array.from(collected.values()).some((ex) => {
+                          const dist = calcDistanceMeters(ex.lat, ex.lng, pLat, pLng);
+                          if (dist > 180) return false;
+                          const exCore = (ex.name || '').replace(/공중화장실|개방화장실|화장실|\s+/g, '');
+                          if (normCoreName && exCore && (normCoreName.includes(exCore) || exCore.includes(normCoreName))) {
+                            return true;
+                          }
+                          if (isHypermarket && /롯데마트|이마트|홈플러스|코스트코|하나로마트|대형마트|백화점|아울렛/.test(ex.name)) {
+                            return true;
+                          }
+                          if (isGovOrStation && /행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|도서관|우체국|법원|경찰서|역|터미널/.test(ex.name)) {
+                            return true;
+                          }
+                          return false;
+                        });
+                        if (isDuplicateFacility) return;
+
+                        const martLocationHint = isHypermarket
+                          ? '🚻 화장실 위치: 1층 고객만족센터·계산대 안쪽 코너 및 각 층 에스컬레이터·엘리베이터 부근'
+                          : '';
                         collected.set(id, {
                           id,
                           rawPlaceId: d.id,
@@ -1818,15 +1886,16 @@
                           name: pName,
                           category: meta.category,
                           address: d.road_address_name || d.address_name || '',
-                          lat: parseFloat(d.y),
-                          lng: parseFloat(d.x),
+                          lat: pLat,
+                          lng: pLng,
                           open24: meta.open24,
                           disabled: true,
                           diaper: /공원|역|마트|백화점|행정복지센터|도서관/.test(combinedText),
                           bell: !meta.isPrivate,
                           hours: meta.hours,
                           phone: d.phone || '안내번호 미등록',
-                          isPrivate: meta.isPrivate
+                          isPrivate: meta.isPrivate,
+                          restroomLocationHint: martLocationHint
                         });
                       }
                     });
@@ -1975,28 +2044,35 @@
     let selectedPharmacyVoteTag = '';
 
     function openSelectedDetailModal() {
-      if (!selectedRestroom) return;
-      const item = selectedRestroom;
       const modal = document.getElementById('detailModal');
-      if (!modal) return;
+      const item = selectedRestroom;
+      if (!modal || !item) return;
 
       const st = getStoreOperatingStatus(item, appMode);
-      document.getElementById('detailCategory').textContent = item.category || '생활 시설';
-      document.getElementById('detailName').textContent = item.name;
-      document.getElementById('detailAddress').textContent = item.address || '주소 정보 없음';
-      document.getElementById('detailHours').textContent = item.hours || st.hoursLabel;
-      document.getElementById('detailPhone').textContent = item.phone || '전화번호 미등록';
-      document.getElementById('detailDistance').textContent = `내 위치에서 ${formatDistanceText(item.distance)}`;
+      const vis = getMarkerVisualStyle(item);
 
-      const closedBadge = document.getElementById('detailClosedBadge');
-      if (closedBadge) {
+      const catEl = document.getElementById('detailCategory');
+      const closedEl = document.getElementById('detailClosedBadge');
+      const nameEl = document.getElementById('detailName');
+      const addrEl = document.getElementById('detailAddress');
+      const hoursEl = document.getElementById('detailHours');
+      const phoneEl = document.getElementById('detailPhone');
+      const distEl = document.getElementById('detailDistance');
+
+      if (catEl) catEl.textContent = appMode === 'restroom' ? vis.label : (item.category || vis.label);
+      if (closedEl) {
         if (st.closed) {
-          closedBadge.textContent = `🔒 ${st.statusLabel}`;
-          closedBadge.classList.remove('hidden');
+          closedEl.textContent = `🔒 ${st.statusLabel}`;
+          closedEl.classList.remove('hidden');
         } else {
-          closedBadge.classList.add('hidden');
+          closedEl.classList.add('hidden');
         }
       }
+      if (nameEl) nameEl.textContent = item.name || '장소 상세';
+      if (addrEl) addrEl.textContent = item.address || '주소 정보 미등록';
+      if (hoursEl) hoursEl.textContent = appMode === 'pharmacy' ? getPharmacyOperatingInfo(item).scheduleText : (item.hours || st.hoursLabel);
+      if (phoneEl) phoneEl.textContent = item.phone || '전화번호 미등록';
+      if (distEl) distEl.textContent = `현재 위치에서 약 ${formatDistanceText(item.distance)}`;
 
       const facBox = document.getElementById('detailFacilities');
       if (facBox) {
@@ -2012,12 +2088,27 @@
         }
       }
 
-      // 민간 화장실 클릭 시에만 시설 이용 안내 표시
+      // 민간 화장실 클릭 시에만 시설 이용 안내 표시 (대형마트 화장실 층별·구역 위치 안내 포함)
       const privNotice = document.getElementById('detailPrivateRestroomNoticeBox');
+      const privLocGuide = document.getElementById('detailPrivateRestroomLocationGuide');
       if (privNotice) {
         const isPrivRestroom = appMode === 'restroom' && (item.isPrivate || (item.category || '').includes('민간'));
-        if (isPrivRestroom) privNotice.classList.remove('hidden');
-        else privNotice.classList.add('hidden');
+        if (isPrivRestroom) {
+          privNotice.classList.remove('hidden');
+          if (privLocGuide) {
+            const autoHint = item.restroomLocationHint || (/롯데마트|이마트|홈플러스|코스트코|하나로마트|대형마트|백화점|아울렛/.test(item.name || '')
+              ? '🚻 화장실 위치: 1층 고객만족센터·계산대 안쪽 코너 및 각 층 에스컬레이터·엘리베이터 부근'
+              : '');
+            if (autoHint) {
+              privLocGuide.textContent = autoHint;
+              privLocGuide.classList.remove('hidden');
+            } else {
+              privLocGuide.classList.add('hidden');
+            }
+          }
+        } else {
+          privNotice.classList.add('hidden');
+        }
       }
 
       // 약국 전용 안내 및 실제 영업시간 보기 버튼
