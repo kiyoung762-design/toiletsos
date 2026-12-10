@@ -772,14 +772,11 @@
 
     const BUILTIN_RESTROOMS = [
       { id: 'builtin_gj_1', name: '쌍암공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 광산구 첨단중앙로 182번길', lat: 35.2215, lng: 126.8475, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-960-8114' },
-      { id: 'builtin_gj_yangsan_lake', name: '양산호수공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 북구 양산동 286-1', lat: 35.2116, lng: 126.8673, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-410-6114' },
       { id: 'builtin_gj_gov_1', name: '첨단2동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단중앙로 170번길 33', lat: 35.2229, lng: 126.8489, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7911' },
       { id: 'builtin_gj_gov_bia', name: '비아동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 비아중앙로 49', lat: 35.2256, lng: 126.8247, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7811' },
       { id: 'builtin_gj_gov_cheomdan1', name: '첨단1동 행정복지센터', category: '관공서 · 행정복지센터', address: '전남광주특별시 광산구 첨단내촌로 70', lat: 35.2143, lng: 126.8415, open24: false, disabled: true, diaper: true, bell: true, hours: '평일 09:00 ~ 18:00', phone: '062-960-7891' },
       { id: 'builtin_gj_priv_1', name: '롯데마트 첨단점', category: '민간 눈치ZERO · 대형마트', address: '전남광주특별시 광산구 첨단중앙로 104', lat: 35.2155, lng: 126.8438, open24: false, disabled: true, diaper: true, bell: false, hours: '10:00 ~ 23:00', phone: '062-970-2500', isPrivate: true, restroomLocationHint: '🚻 화장실 위치: 1층 고객만족센터·계산대 안쪽 코너 및 각 층 에스컬레이터·엘리베이터 옆' },
       { id: 'builtin_gj_priv_2', name: '광주첨단종합병원', category: '민간 눈치ZERO · 대형병원', address: '전남광주특별시 광산구 첨단중앙로 170번길 59', lat: 35.2238, lng: 126.8505, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 응급실·로비 개방', phone: '062-601-8000', isPrivate: true },
-      { id: 'builtin_gj_park_3', name: '상무시민공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 서구 치평동 1162', lat: 35.1589, lng: 126.8453, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-360-7114' },
-      { id: 'builtin_gj_park_4', name: '풍암호수공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 서구 풍암순환로 51', lat: 35.1268, lng: 126.8805, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-360-7114' },
       { id: 'builtin_gj_3', name: '광주송정역 공중화장실', category: '역사 공중화장실', address: '전남광주특별시 광산구 상무대로 201', lat: 35.1375, lng: 126.7912, open24: true, disabled: true, diaper: true, bell: true, hours: '05:00 ~ 24:00', phone: '1544-7788' },
       { id: 'builtin_seoul_1', name: '서울역 광장 공중화장실', category: '역사 공중화장실', address: '서울특별시 용산구 한강대로 405', lat: 37.5547, lng: 126.9707, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '1544-7788' }
     ];
@@ -1798,7 +1795,7 @@
           // 자재백화점·정비소·단일기업 사옥·공장·연구소만 제외 (여러 기업이 임대해 쓰는 지식산업센터·오피스빌딩·타워·비즈센터는 허용)
           if (/자재백화점|건축자재|타일백화점|조명백화점|가구백화점|공구백화점|인테리어백화점|농약백화점|중고백화점|모터스|정비|공업사/.test(text)) return true;
           if (/본사|사옥|물류센터|물류창고|공장|제조|산업단지|공단|연구소|기숙사|연수원/.test(text) && !/지식산업센터|비즈센터|오피스|빌딩|타워|행정복지센터|주민센터|대형마트|백화점|쇼핑몰|아울렛|종합병원|대학병원|터미널|지하철|역/.test(text)) return true;
-          if (/아파트|빌라|오피스텔|연립|주택|맨션|타운하우스|경로당|어린이집|유치원|초등학교|중학교|고등학교|작은도서관|문고/.test(text)) return true;
+          if (/아파트|빌라|오피스텔|연립|주택|맨션|타운하우스|경로당|어린이집|유치원|초등학교|중학교|고등학교|작은도서관|문고|주공|힐스테이트|아이파크|푸르지오|래미안|e편한세상|더샵|자이|호반|중흥|우미린|부영|엘리체|수완모아|첨단자이/.test(text)) return true;
           return false;
         };
 
