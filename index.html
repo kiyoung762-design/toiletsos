@@ -100,6 +100,62 @@
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
+  <!-- 0. 오프닝 스플래시 화면 (감성 배경 사진 + 앱 이름 '급할땐') -->
+  <!-- ===================================================================== -->
+  <div id="introSplashOverlay" onclick="dismissIntroSplash()" class="fixed inset-0 z-[100] flex flex-col items-center justify-between p-8 text-white cursor-pointer overflow-hidden bg-slate-950 transition-opacity duration-500">
+    <!-- 감성 도시 야경 고화질 배경 사진 (오프라인·차단 시에도 아름다운 오로라 그라데이션 자동 폴백) -->
+    <img
+      src="https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1400&q=85"
+      onerror="this.style.display='none'"
+      alt="급할땐 도시 야경 배경"
+      class="absolute inset-0 w-full h-full object-cover object-center scale-105 opacity-75 pointer-events-none"
+    />
+    <!-- 시인성을 높이는 다크 오로라 비네팅 오버레이 -->
+    <div class="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-indigo-950/55 to-slate-950/90 pointer-events-none"></div>
+
+    <!-- 상단 작은 배지 -->
+    <div class="relative z-10 mt-6">
+      <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-bold tracking-wider text-amber-200 shadow-lg">
+        <span>✨</span>
+        <span>내 주변 초고속 생활 길잡이</span>
+      </span>
+    </div>
+
+    <!-- 중앙 메인 앱 이름 & 타이틀 -->
+    <div class="relative z-10 flex flex-col items-center text-center space-y-4 my-auto">
+      <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 p-0.5 shadow-2xl shadow-amber-500/30">
+        <div class="w-full h-full rounded-[22px] bg-slate-950/80 backdrop-blur-md flex items-center justify-center text-4xl">
+          ⚡
+        </div>
+      </div>
+
+      <div class="space-y-2">
+        <h1 class="font-serif-kr text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
+          급할땐
+        </h1>
+        <p class="text-xs sm:text-sm font-bold text-slate-200/95 tracking-wide">
+          화장실 · 커피숍 · 편의점 · 다이소 · 약국 · 로또
+        </p>
+      </div>
+
+      <div class="pt-2 flex flex-wrap items-center justify-center gap-1.5 max-w-xs">
+        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-emerald-200">🚻 개방화장실</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-amber-200">☕ 브랜드커피</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-teal-200">💊 영업중약국</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-yellow-200">🍀 로또판매점</span>
+      </div>
+    </div>
+
+    <!-- 하단 시작 안내 버튼 -->
+    <div class="relative z-10 mb-4 flex flex-col items-center gap-2.5 w-full max-w-xs">
+      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-3.5 rounded-2xl bg-white/95 hover:bg-white text-slate-950 font-black text-sm shadow-xl active:scale-95 transition">
+        지금 바로 주변 찾기 →
+      </button>
+      <p class="text-[11px] text-slate-300/80 font-medium">화면을 터치하면 즉시 지도로 이동합니다</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
   <!-- 1. 초슬림 1줄 헤더 -->
   <!-- ===================================================================== -->
   <header id="appHeader" class="bg-white border-b border-slate-200 px-3 h-14 flex items-center justify-between gap-2 z-30 shrink-0 shadow-2xs">
@@ -176,6 +232,10 @@
             <span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">●마감임박</span>
             <span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">●문닫음</span>
           </span>
+          <span id="pcLegendLotto" class="hidden items-center gap-1 flex-wrap">
+            <span class="text-[10px] font-bold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded">🍀 로또판매점</span>
+            <span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">●문닫음</span>
+          </span>
         </div>
         <button onclick="searchAtCurrentMapCenter()" class="text-[11px] font-bold text-blue-600 hover:underline shrink-0">
           <i class="fa-solid fa-rotate-right mr-0.5"></i>재검색
@@ -214,6 +274,9 @@
                 </button>
                 <button onclick="switchAppMode('pharmacy')" id="modeBtn_pharmacy" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
                   💊 약국
+                </button>
+                <button onclick="switchAppMode('lotto')" id="modeBtn_lotto" class="mode-switch-btn shrink-0 px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-black text-slate-700 hover:text-slate-900 transition active:scale-95">
+                  🍀 로또
                 </button>
               </div>
 
@@ -632,7 +695,7 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // 1) 인트로 5초 타이머 & 가로/세로 회전 시 재출현 원천 차단
+    // 1) 인트로 3.2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
     let introSplashTimer = null;
     let isIntroShownInThisPageLoad = true;
     let orientationSyncTimers = [];
@@ -663,26 +726,27 @@
       isIntroShownInThisPageLoad = true;
       const overlay = document.getElementById('introSplashOverlay');
       if (overlay) {
-        overlay.classList.add('hidden');
-        overlay.classList.remove('flex');
+        overlay.classList.add('opacity-0');
+        setTimeout(() => {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex', 'opacity-0');
+        }, 320);
       }
       syncViewportHeightForInAppBrowser(true);
     }
 
-    function showIntroSplash(durationMs = 5000, isManual = false) {
+    function showIntroSplash(durationMs = 3200, isManual = false) {
       if (!isManual && isIntroShownInThisPageLoad) return;
       isIntroShownInThisPageLoad = true;
       const overlay = document.getElementById('introSplashOverlay');
       if (!overlay) return;
-      overlay.classList.remove('hidden');
+      overlay.classList.remove('hidden', 'opacity-0');
       overlay.classList.add('flex');
       clearTimeout(introSplashTimer);
       introSplashTimer = setTimeout(() => dismissIntroSplash(), durationMs);
     }
 
-    introSplashTimer = setTimeout(() => dismissIntroSplash(), 5000);
-
-    // 2) 전역 상태 변수
+    introSplashTimer = setTimeout(() => dismissIntroSplash(), 3200);
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
     const ADMIN_PASSWORD = 'admin';
     const DB_NAME = 'geupddong_sos_db';
@@ -725,12 +789,13 @@
     }
 
     let currentUserPos = loadSavedUserPos() || { ...DEFAULT_FALLBACK_POS };
-    let appMode = 'restroom'; // 'restroom' | 'coffee' | 'convenience' | 'daiso' | 'pharmacy'
+    let appMode = 'restroom'; // 'restroom' | 'coffee' | 'convenience' | 'daiso' | 'pharmacy' | 'lotto'
     let allRestrooms = [...BUILTIN_RESTROOMS];
     let allCoffeeShops = [];
     let allConvenienceStores = [];
     let allDaisoStores = [];
     let allPharmacies = [];
+    let allLottoStores = [];
     let filteredRestrooms = [];
     let selectedRestroom = null;
 
@@ -784,11 +849,10 @@
         osc.stop(ctx.currentTime + 0.25);
       } catch (e) {}
     }
-
-    // 5대 모드 전환 (화장실 · 커피숍 · 편의점 · 다이소 · 약국)
+    // 6대 모드 전환 (화장실 · 커피숍 · 편의점 · 다이소 · 약국 · 로또)
     function switchAppMode(mode) {
       appMode = mode;
-      const modes = ['restroom', 'coffee', 'convenience', 'daiso', 'pharmacy'];
+      const modes = ['restroom', 'coffee', 'convenience', 'daiso', 'pharmacy', 'lotto'];
       modes.forEach((m) => {
         const btn = document.getElementById(`modeBtn_${m}`);
         if (btn) {
@@ -808,8 +872,9 @@
       const legConv = document.getElementById('pcLegendConvenience');
       const legDai = document.getElementById('pcLegendDaiso');
       const legPhar = document.getElementById('pcLegendPharmacy');
+      const legLotto = document.getElementById('pcLegendLotto');
 
-      [legRest, legCof, legConv, legDai, legPhar].forEach((el) => {
+      [legRest, legCof, legConv, legDai, legPhar, legLotto].forEach((el) => {
         if (el) {
           el.classList.add('hidden');
           el.classList.remove('inline-flex');
@@ -871,6 +936,15 @@
           legPhar.classList.add('inline-flex');
         }
         fetchRealtimeCategorySpots('pharmacy');
+      } else if (mode === 'lotto') {
+        if (pcTitle) pcTitle.textContent = '주변 로또판매점';
+        if (mobTitle) mobTitle.textContent = '주변 로또판매점 목록 전체보기';
+        if (drawerTitle) drawerTitle.textContent = '주변 로또 · 복권판매점 목록';
+        if (legLotto) {
+          legLotto.classList.remove('hidden');
+          legLotto.classList.add('inline-flex');
+        }
+        fetchRealtimeCategorySpots('lotto');
       }
       renderAllUI();
     }
@@ -905,6 +979,7 @@
       if (appMode === 'convenience') return allConvenienceStores;
       if (appMode === 'daiso') return allDaisoStores;
       if (appMode === 'pharmacy') return allPharmacies;
+      if (appMode === 'lotto') return allLottoStores;
       return allRestrooms;
     }
 
@@ -1158,6 +1233,20 @@
         };
       }
 
+      // 로또판매점: 토요일 추첨 마감 20:00, 평일·일요일 08:30 ~ 22:00 (편의점 겸영 매장은 24:00까지 판매)
+      if (mode === 'lotto') {
+        const isConvLotto = /GS25|CU|세븐일레븐|이마트24|미니스톱|편의점/.test(combined);
+        const openMin = 8 * 60 + 30;
+        const closeMin = day === 6 ? 20 * 60 : (isConvLotto ? 23 * 60 + 59 : 22 * 60);
+        const closeStr = day === 6 ? '20:00 (추첨마감)' : (isConvLotto ? '24:00' : '22:00');
+        const closed = curMin < openMin || curMin >= closeMin;
+        return {
+          closed,
+          statusLabel: closed ? `문닫음 (${closeStr})` : `${closeStr}까지 판매`,
+          hoursLabel: day === 6 ? '토요일 08:30 ~ 20:00 판매마감' : `08:30 ~ ${closeStr} 판매`
+        };
+      }
+
       return { closed: false, statusLabel: '영업중', hoursLabel: '운영시간 확인' };
     }
 
@@ -1198,6 +1287,11 @@
     }
 
     function getMarkerVisualStyle(item) {
+      if (appMode === 'lotto') {
+        const st = getStoreOperatingStatus(item, 'lotto');
+        if (st.closed) return { bg: '#64748b', emoji: '🔒', label: st.statusLabel, closed: true };
+        return { bg: '#d97706', emoji: '🍀', label: '로또판매점', closed: false };
+      }
       if (appMode === 'daiso') {
         const st = getStoreOperatingStatus(item, 'daiso');
         if (st.closed) return { bg: '#64748b', emoji: '🔒', label: st.statusLabel, closed: true };
@@ -1447,12 +1541,17 @@
         </div>`;
       }
 
-      // 6) 기타 매장
-      const st = getMarkerVisualStyle(item);
-      return `<div onclick="selectRestroomById('${item.id}', true)" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:${st.bg};color:#fff;padding:${isSel ? '5px 9px' : '3px 7px'};border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px rgba(0,0,0,0.28);font-size:11px;font-weight:900;white-space:nowrap;${scaleStyle}">
-        <span>${st.emoji}</span>
-        <span style="max-width:86px;overflow:hidden;text-overflow:ellipsis;">${item.name}</span>
-      </div>`;
+      // 6) 로또판매점: 행운의 골드·에메랄드 네잎클로버 LOTTO 배지 (문닫음 시 회색 처리)
+      if (appMode === 'lotto') {
+        const lStatus = getStoreOperatingStatus(item, 'lotto');
+        const bg = lStatus.closed ? '#64748b' : 'linear-gradient(135deg,#f59e0b 0%,#d97706 100%)';
+        const shadow = lStatus.closed ? 'rgba(100,116,139,0.35)' : 'rgba(217,119,6,0.45)';
+        const opacityStyle = lStatus.closed ? 'opacity:0.68;' : '';
+        return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name} (${lStatus.statusLabel})" style="cursor:pointer;display:inline-flex;align-items:center;gap:3px;background:${bg};color:#ffffff;padding:${isSel ? '4px 10px' : '3px 8px'};border-radius:9999px;border:${borderStyle};box-shadow:0 3px 10px ${shadow};font-size:11px;font-weight:900;letter-spacing:-0.02em;white-space:nowrap;${opacityStyle}${scaleStyle}"><span>🍀</span><span>LOTTO</span></div>`;
+      }
+
+      // 7) 기타 매장
+      return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name}" style="cursor:pointer;display:inline-flex;align-items:center;background:#334155;color:#ffffff;padding:3px 7px;border-radius:9999px;border:${borderStyle};box-shadow:0 3px 9px rgba(0,0,0,0.28);font-size:10px;font-weight:900;white-space:nowrap;${scaleStyle}">${item.name}</div>`;
     }
 
     function renderMapMarkers() {
@@ -1506,14 +1605,16 @@
         ],
         convenience: ['GS25', 'CU', '세븐일레븐', '이마트24', '미니스톱', '편의점'],
         daiso: ['다이소'],
-        pharmacy: ['약국', '365약국', '야간약국', '공공심야약국', '온누리약국']
+        pharmacy: ['약국', '365약국', '야간약국', '공공심야약국', '온누리약국'],
+        lotto: ['로또', '로또판매점', '복권판매점', '복권방', '동행복권']
       };
       const catCodeMap = {
         coffee: null,
         convenience: 'CS2',
-        pharmacy: 'PM9'
+        pharmacy: 'PM9',
+        lotto: null
       };
-      const labelMap = { coffee: '브랜드 커피숍', convenience: '편의점', daiso: '다이소 매장', pharmacy: '약국' };
+      const labelMap = { coffee: '브랜드 커피숍', convenience: '편의점', daiso: '다이소 매장', pharmacy: '약국', lotto: '로또판매점' };
       const keywords = kwMap[type] || [];
       const collected = new Map();
       const radiusVal = Math.min(searchRadius, 15000);
@@ -1617,6 +1718,7 @@
       else if (type === 'convenience') allConvenienceStores = list;
       else if (type === 'daiso') allDaisoStores = list;
       else if (type === 'pharmacy') allPharmacies = list;
+      else if (type === 'lotto') allLottoStores = list;
       renderAllUI();
     }
 
@@ -1971,7 +2073,8 @@
         coffee: '커피숍',
         convenience: '편의점',
         daiso: '다이소',
-        pharmacy: '약국'
+        pharmacy: '약국',
+        lotto: '로또판매점'
       };
       const label = modeLabelMap[appMode] || '장소';
       const sourceList = getActiveSourceList();
@@ -2397,7 +2500,7 @@
       }
       updateCurrentRegionLabel();
       if (appMode === 'restroom') fetchRealtimeNearbyRestrooms();
-      else if (appMode === 'coffee' || appMode === 'convenience' || appMode === 'daiso' || appMode === 'pharmacy') fetchRealtimeCategorySpots(appMode);
+      else if (appMode === 'coffee' || appMode === 'convenience' || appMode === 'daiso' || appMode === 'pharmacy' || appMode === 'lotto') fetchRealtimeCategorySpots(appMode);
       else renderAllUI();
     }
 
@@ -2983,4 +3086,4 @@
     };
   </script>
 </body>
-    </html>
+</html>
