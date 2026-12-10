@@ -1768,6 +1768,12 @@
 
         const isExcludedSpot = (name, cat) => {
           const text = `${name} ${cat}`;
+          // 공원 내 부속 시설(출입구, 입구, 야외무대, 공연장, 광장, 주차장, 관리사무소, 전망대, 분수대, 산책로, 놀이터 등) 차단 -> 화장실만 허용
+          if (/공원|호수/.test(text) && !/화장실|공중화장실|개방화장실/.test(text)) {
+            if (/출입구|입구|정문|후문|동문|서문|남문|북문|야외무대|무대|공연장|음악분수|분수|전망대|산책로|둘레길|주차장|관리사무소|안내소|방문자센터|매점|카페|놀이터|운동기구|테니스|축구장|야구장|농구장|족구장|캠핑장|피크닉|조형물|기념비|폭포|연못|다리|교량/.test(name)) {
+              return true;
+            }
+          }
           // 대형마트·백화점 내부 입점 매장(미용실, 안경점, 세탁소, 문화센터, 주차장, 전기차충전소 등) 중복 마커 차단
           if (/롯데마트|이마트|홈플러스|코스트코|하나로마트|백화점|아울렛/.test(name)) {
             if (/안경|미용|헤어|네일|세탁|수선|문화센터|키즈|병원|치과|한의원|약국|사진|꽃집|동물|펫|주차장|충전소|렌터카|세차|여행사|보험|은행|ATM|푸드|식당|카페|베이커리|빵|떡|정육|수산|문구|서점|의류|패션|스포츠|가구|가전|하이마트|전자랜드|올리브영|다이소|토이저러스/.test(name)) {
@@ -1798,7 +1804,7 @@
 
         const isValidRestroomCandidate = (pName, pCat) => {
           const text = `${pName} ${pCat}`;
-          // 1) 이름이나 카테고리에 '화장실'이 직접 명시된 경우 (단, 음식점/치킨/아파트 등 일반 가게·공동주택 제외)
+          // 1) 이름이나 카테고리에 '화장실'이 직접 명시된 경우
           if (/화장실|공중화장실|개방화장실/.test(text)) return true;
           // 2) 관공서 · 공공기관 (작은도서관·문고·아파트 내 시설 제외)
           if (/행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|시립도서관|구립도서관|군립도서관|도립도서관|국립도서관|공공도서관|도서관|우체국|법원|경찰서/.test(text) && !/작은도서관|문고|아파트/.test(text)) return true;
@@ -1807,8 +1813,11 @@
           // 4) 민간 눈치ZERO 허용 대형·복합시설 (대형마트·백화점·쇼핑몰·주유소·종합병원·지식산업센터·다중입주 오피스빌딩)
           const isRealDeptStore = /백화점/.test(text) && !/자재|건축|공구|조명|가구|타일|인테리어/.test(text);
           if (isRealDeptStore || /이마트|홈플러스|롯데마트|코스트코|하나로마트|대형마트|쇼핑몰|아울렛|주유소|종합병원|대학병원|의료원|지식산업센터|비즈센터|오피스빌딩|타워|프라자|플라자/.test(text)) return true;
-          // 5) 화장실이 확인된 주요 복합 공원 (호수공원, 근린공원 등)
-          if (/호수공원|근린공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName)) return true;
+          // 5) 공원은 부속시설(출입구·야외무대 등)이 아닌 순수 대표 공원명 또는 '화장실'이 명시된 경우만 허용
+          if (/호수공원|근린공원|중앙공원|중앙근린공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName)) {
+            const cleanParkSuffix = pName.replace(/호수공원|근린공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/g, '').trim();
+            if (!/\s/.test(cleanParkSuffix) || /화장실/.test(pName)) return true;
+          }
           return false;
         };
 
@@ -1839,15 +1848,8 @@
                       const pName = (d.place_name || '').trim();
                       const pCat = (d.category_name || '').trim();
                       const combinedText = `${pName} ${pCat}`;
-                      if (isExcludedSpot(pName, pCat)) return;
+                      if (!pName || isExcludedSpot(pName, pCat)) return;
                       if (!isValidRestroomCandidate(pName, pCat)) return;
-
-                      // 화장실이 없는 소공원·어린이공원·쌈지공원·녹지 제외 (호수공원·근린공원 등은 허용)
-                      if (/공원|녹지|쉼터|광장|유원지/.test(combinedText)) {
-                        const hasExplicitRestroom = /화장실|공중화장실|개방화장실/.test(combinedText);
-                        const isMajorComplexPark = /호수공원|근린공원|중앙공원|시민공원|생태공원|대공원|체육공원|문화공원/.test(pName) && !/소공원|어린이공원|쌈지공원|마을마당/.test(pName);
-                        if (!hasExplicitRestroom && !isMajorComplexPark) return;
-                      }
 
                       const id = `kakao_rr_${d.id}`;
                       if (!collected.has(id)) {
@@ -1856,12 +1858,28 @@
                         const pLng = parseFloat(d.x);
                         const isHypermarket = /롯데마트|이마트|홈플러스|코스트코|하나로마트|대형마트|백화점|아울렛/.test(combinedText);
                         const isGovOrStation = /행정복지센터|주민센터|동사무소|구청|시청|도청|보건소|도서관|우체국|법원|경찰서|지하철|역|터미널/.test(combinedText);
+                        const isParkSpot = /공원|호수/.test(combinedText);
+                        const hasExplicitRestroomWord = /화장실|공중화장실|개방화장실/.test(pName);
                         const normCoreName = pName.replace(/공중화장실|개방화장실|화장실|\s+/g, '');
 
-                        // 동일 시설(기본 내장 데이터·관공서·대형마트·공원·역사) 반경 150m 이내 중복 마커 스킵
+                        // 공원 내 실제 '화장실' 마커가 이미 등록되어 있다면, 화장실 단어가 없는 단순 공원 대표 마커는 제외
+                        if (isParkSpot && !hasExplicitRestroomWord) {
+                          const hasNearbyExplicitParkRestroom = Array.from(collected.values()).some((ex) => {
+                            if (calcDistanceMeters(ex.lat, ex.lng, pLat, pLng) > 450) return false;
+                            return /공원|호수/.test(ex.name) && /화장실/.test(ex.name);
+                          });
+                          if (hasNearbyExplicitParkRestroom) return;
+                        }
+
+                        // 동일 시설(기본 내장 데이터·관공서·대형마트·공원·역사) 반경 180m 이내 중복 마커 스킵
                         const isDuplicateFacility = Array.from(collected.values()).some((ex) => {
                           const dist = calcDistanceMeters(ex.lat, ex.lng, pLat, pLng);
                           if (dist > 180) return false;
+                          // 같은 공원 반경 내 화장실이 아닌 일반 공원 핀이 이미 있다면 실제 '화장실' 핀으로 교체
+                          if (isParkSpot && hasExplicitRestroomWord && /공원|호수/.test(ex.name) && !/화장실/.test(ex.name)) {
+                            collected.delete(ex.id);
+                            return false;
+                          }
                           const exCore = (ex.name || '').replace(/공중화장실|개방화장실|화장실|\s+/g, '');
                           if (normCoreName && exCore && (normCoreName.includes(exCore) || exCore.includes(normCoreName))) {
                             return true;
