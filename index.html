@@ -1511,7 +1511,20 @@
       const night = !!(info && info.n);
       const nightText = night ? (info.nh ? `🌙 공공심야약국 · ${info.nh}` : '🌙 공공심야약국') : '';
 
-      if (!info || !info.h) {
+      let slots = null;
+      if (info && info.h) {
+        slots = info.h.split(',');
+        while (slots.length < 7) slots.push('');
+      } else if (night && info && info.nh) {
+        // 카카오 영업시간이 없어도 공공심야약국 운영시간("22:00~01:00")이 있으면 그 시간으로 판정한다.
+        // 요일 제한 표기("(월, 수, 금)")가 있으면 매일 운영으로 단정하지 않는다.
+        const m = info.nh.replace(/\s/g, '').match(/(\d{1,2}:\d{2})[~\-](\d{1,2}:\d{2})/);
+        if (m && !info.nh.includes('(')) {
+          slots = Array(7).fill(`${m[1].replace(':', '')}-${m[2].replace(':', '')}`);
+        }
+      }
+
+      if (!slots) {
         return {
           known: false, closed: false, closingSoon: false, night,
           statusLabel: night ? '🌙 심야약국' : '영업시간 미확인',
@@ -1520,10 +1533,8 @@
         };
       }
 
-      const slots = info.h.split(',');
-      while (slots.length < 7) slots.push('');
       const todaySlot = slots[day] || '';
-      const scheduleText = phScheduleText(slots, info.d || '') + (night ? ` · ${nightText}` : '');
+      const scheduleText = (info && info.h ? phScheduleText(slots, info.d || '') : nightText) + (night && info && info.h ? ` · ${nightText}` : '');
       const open = phOpenWindow(slots, day, curMin);
 
       if (open) {
