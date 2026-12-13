@@ -187,7 +187,6 @@
       <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치를 지도 중심으로 고정" class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2 py-1.5 rounded-xl text-xs font-bold shrink-0 transition">
         <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
         <span id="currentLocationLabel" class="truncate">전남광주</span>
-        <span id="trialStatusBadge" class="hidden shrink-0 text-[10px] font-black bg-amber-500 text-white px-1.5 py-0.5 rounded-md">체험중</span>
       </button>
     </div>
 
@@ -843,12 +842,12 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- 5. 관리자 설정 모달 (로고 5회 터치 -> 비밀번호 admin) -->
+  <!-- 5. 관리자 설정 모달 (로고 5회 터치 -> 관리자 비밀번호) -->
   <!-- ===================================================================== -->
   <div id="devSettingsModal" class="hidden fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
     <div class="bg-white w-full max-w-lg rounded-3xl p-5 shadow-2xl max-h-[90vh] overflow-y-auto space-y-4">
       <div class="flex items-center justify-between border-b border-slate-100 pb-3">
-        <h2 class="text-base font-black text-slate-900">🛠️ 관리자 설정 및 수익화 전환</h2>
+        <h2 class="text-base font-black text-slate-900">🛠️ 관리자 설정</h2>
         <button onclick="closeDevSettingsModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -862,14 +861,9 @@
         </div>
       </div>
 
-      <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-200 space-y-2">
-        <div class="flex items-center justify-between">
-          <div>
-            <p class="text-xs font-black text-amber-950">2. 3일(72시간) 무료 체험 후 유료 잠금</p>
-            <p class="text-[11px] text-amber-800">출시 초기엔 OFF(무료), 반응 확인 후 ON으로 전환하세요.</p>
-          </div>
-          <button id="paywallToggleBtn" onclick="togglePaywallMode()" class="px-3 py-1.5 rounded-xl text-xs font-black bg-slate-700 text-white">OFF</button>
-        </div>
+      <div class="bg-amber-50 p-3.5 rounded-2xl border border-amber-200 space-y-1">
+        <p class="text-xs font-black text-amber-950">2. 프리미엄 기능</p>
+        <p class="text-[11px] text-amber-800">아직 준비 중입니다. 앱에는 결제·구독 기능이 없고, 지금은 모든 기능을 무료로 씁니다.</p>
       </div>
 
       <div class="bg-slate-50 p-3.5 rounded-2xl border border-slate-200 space-y-2">
@@ -886,25 +880,6 @@
       <div class="pt-2 border-t border-slate-100 flex justify-between items-center">
         <button onclick="resetAllStoredData()" class="text-[11px] font-bold text-red-600 hover:underline">저장 데이터 초기화</button>
         <button onclick="logoutAdminMode()" class="text-[11px] font-bold text-slate-500 hover:underline">관리자 모드 종료</button>
-      </div>
-    </div>
-  </div>
-
-  <!-- 3일 무료 체험 종료 후 유료 결제 안내 모달 -->
-  <div id="paywallOverlayModal" class="hidden fixed inset-0 z-[85] bg-stone-950/90 backdrop-blur-md flex items-center justify-center p-4 text-white">
-    <div class="bg-stone-900 border border-amber-400/40 rounded-3xl max-w-sm w-full p-6 shadow-2xl text-center space-y-4">
-      <div class="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-400/50 text-amber-300 flex items-center justify-center mx-auto text-2xl">👑</div>
-      <h3 class="text-lg font-black text-amber-200">3일 무료 체험 기간이 종료되었습니다</h3>
-      <p class="text-xs text-stone-300 leading-relaxed">
-        「급똥」 프리미엄 이용권을 구독하시면 전국 화장실·커피숍·편의점·다이소·약국 실시간 탐색 및 길안내를 무제한으로 이용하실 수 있습니다.
-      </p>
-      <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3.5 text-left space-y-1">
-        <p class="text-xs font-black text-amber-300">월간 프리미엄 패스 · ₩1,900 / 월</p>
-        <p class="text-[11px] text-stone-400">Google Play 정기구독 · 언제든 해지 가능</p>
-      </div>
-      <div class="flex gap-2">
-        <input id="promoUnlockInput" type="text" placeholder="이용권 코드 (예: SOS2026)" class="flex-1 bg-stone-800 border border-stone-700 rounded-xl px-3 py-2 text-xs text-white" />
-        <button onclick="verifyPromoUnlockCode()" class="bg-amber-400 text-stone-950 font-black text-xs px-3.5 py-2 rounded-xl">인증</button>
       </div>
     </div>
   </div>
@@ -1337,10 +1312,12 @@
 
     introSplashTimer = setTimeout(() => dismissIntroSplash(), 3000);
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
-    const ADMIN_PASSWORD = 'admin';
+    // 관리자 모드 비밀번호: 저장소에는 salt를 붙여 SHA-256으로 만든 해시만 둔다.
+    // 평문 비밀번호는 금고(vault)의 GEUPDDONG_ADMIN 항목에만 있다.
+    const ADMIN_PASSWORD_SALT = 'geupddong-admin-v1';
+    const ADMIN_PASSWORD_SHA256 = '7d00bc11af453685f4b6ca27bb64cd89baf04d3bf60f4d0867bb95ada31425c9';
     const DB_NAME = 'geupddong_sos_db';
     const STORE_NAME = 'restrooms';
-    const TRIAL_DURATION_MS = 72 * 60 * 60 * 1000;
 
     const BUILTIN_RESTROOMS = [
       { id: 'builtin_gj_1', name: '쌍암공원 공중화장실', category: '공원 공중화장실', address: '전남광주특별시 광산구 첨단중앙로 182번길', lat: 35.2215, lng: 126.8475, open24: true, disabled: true, diaper: true, bell: true, hours: '24시간 상시 개방', phone: '062-960-8114' },
@@ -4521,10 +4498,29 @@
       if (authModal) authModal.classList.add('hidden');
     }
 
-    function submitAdminPassword(e) {
+    // 입력값의 SHA-256(hex). https가 아닌 곳(파일로 직접 열기 등)에서는 crypto.subtle이 없어
+    // 검증할 수 없으므로 빈 문자열을 돌려주고, 그 경우 관리자 모드는 열리지 않는다.
+    async function sha256Hex(text) {
+      if (!window.crypto || !window.crypto.subtle) return '';
+      const bytes = new TextEncoder().encode(text);
+      const digest = await window.crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(digest)).map((b) => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function sameHash(a, b) {
+      if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+      let diff = 0;
+      for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+      return diff === 0;
+    }
+
+    async function submitAdminPassword(e) {
       if (e) e.preventDefault();
-      const val = document.getElementById('adminPasswordInput')?.value || '';
-      if (val === ADMIN_PASSWORD) {
+      const input = document.getElementById('adminPasswordInput');
+      const val = input?.value || '';
+      const hash = await sha256Hex(`${ADMIN_PASSWORD_SALT}:${val}`);
+      if (hash && sameHash(hash, ADMIN_PASSWORD_SHA256)) {
+        if (input) input.value = '';
         closeAdminAuthModal();
         const devBtn = document.getElementById('devConfigOpenBtn');
         if (devBtn) {
@@ -4533,6 +4529,7 @@
         }
         openDevSettingsModal();
       } else {
+        if (input) input.select();
         showToast('비밀번호가 일치하지 않습니다.');
       }
     }
@@ -4554,24 +4551,6 @@
       if (!val) return;
       localStorage.setItem('spoton_kakao_js_key', val);
       showToast('카카오맵 키가 저장되었습니다. 새로고침 후 적용됩니다.');
-    }
-
-    function togglePaywallMode() {
-      const cur = localStorage.getItem('spoton_paywall_enabled') === '1';
-      localStorage.setItem('spoton_paywall_enabled', cur ? '0' : '1');
-      const btn = document.getElementById('paywallToggleBtn');
-      if (btn) btn.textContent = cur ? 'OFF' : 'ON';
-    }
-
-    function verifyPromoUnlockCode() {
-      const code = (document.getElementById('promoUnlockInput')?.value || '').trim().toUpperCase();
-      if (code === 'SOS2026') {
-        localStorage.setItem('spoton_promo_unlocked', '1');
-        document.getElementById('paywallOverlayModal')?.classList.add('hidden');
-        showToast('프리미엄 이용권이 인증되었습니다!');
-      } else {
-        showToast('유효하지 않은 이용권 코드입니다.');
-      }
     }
 
     function handleCsvFileUpload(e) {
