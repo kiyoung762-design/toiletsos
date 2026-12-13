@@ -837,6 +837,97 @@
     let gpsWatchId = null;
 
     // =====================================================================
+    // 공유 딥링크 — 카톡 카드의 「급똥에서 열기」로 받은 장소를 바로 연다
+    // 형식: ?place=<이름>&lat=<위도>&lng=<경도>&addr=<주소>&cat=<분류>&mode=<앱 모드>
+    // =====================================================================
+    const APP_MODES = ['restroom', 'coffee', 'convenience', 'daiso', 'pharmacy', 'lotto'];
+
+    function readSharedPlaceFromUrl() {
+      try {
+        const sp = new URLSearchParams(location.search || '');
+        const lat = parseFloat(sp.get('lat'));
+        const lng = parseFloat(sp.get('lng'));
+        if (!Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+        if (Math.abs(lat) > 90 || Math.abs(lng) > 180) return null;
+        const mode = (sp.get('mode') || '').trim();
+        return {
+          id: `shared-${lat.toFixed(5)}-${lng.toFixed(5)}`,
+          name: (sp.get('place') || '').trim() || '공유받은 장소',
+          lat,
+          lng,
+          address: (sp.get('addr') || '').trim(),
+          category: (sp.get('cat') || '').trim(),
+          mode: APP_MODES.includes(mode) ? mode : 'restroom',
+          isShared: true,
+          distance: 0
+        };
+      } catch (e) {
+        return null;
+      }
+    }
+
+    let deepLinkPlace = readSharedPlaceFromUrl(); // 있으면 로드 후 그 장소 상세를 자동으로 연다
+    let deepLinkDetailOpened = false;
+    let deepLinkSettled = false; // 위치 확인이 끝나고 딥링크를 한 번 자리 잡았는지
+
+    // 같은 장소를 가리키는 딥링크 URL을 만든다(카톡 버튼·클립보드 폴백·OS 공유에서 함께 쓴다)
+    function buildRestroomDeepLink(r) {
+      const u = new URL('./', location.href);
+      const sp = new URLSearchParams();
+      sp.set('place', r.name || '');
+      sp.set('lat', Number(r.lat).toFixed(6));
+      sp.set('lng', Number(r.lng).toFixed(6));
+      if (r.address) sp.set('addr', r.address);
+      if (r.category) sp.set('cat', r.category);
+      sp.set('mode', APP_MODES.includes(appMode) ? appMode : 'restroom');
+      u.search = sp.toString();
+      u.hash = '';
+      return u.href;
+    }
+
+    function nameCoreForMatch(s) {
+      return (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
+    }
+
+    // 앱이 이미 받아 둔 장소 목록에서 같은 곳을 찾는다(좌표 60m 이내 + 이름 일치, 또는 20m 이내)
+    function findDeepLinkMatch(p) {
+      if (!p) return null;
+      const sources = [allRestrooms, allCoffeeShops, allConvenienceStores, allDaisoStores, allPharmacies, allLottoStores];
+      let best = null;
+      let bestDist = Infinity;
+      sources.forEach((list) => {
+        (list || []).forEach((item) => {
+          if (!item || !Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return;
+          const d = calcDistanceMeters(p.lat, p.lng, item.lat, item.lng);
+          if (d > 60) return;
+          const sameName = nameCoreForMatch(item.name) === nameCoreForMatch(p.name);
+          if (!sameName && d > 20) return;
+          if (d < bestDist) {
+            best = item;
+            bestDist = d;
+          }
+        });
+      });
+      return best;
+    }
+
+    // 목록에 같은 장소가 있으면 그 항목(주소·영업시간 풍부)을, 없으면 파라미터로 임시 항목을 쓴다
+    function resolveDeepLinkItem() {
+      if (!deepLinkPlace) return null;
+      const match = findDeepLinkMatch(deepLinkPlace);
+      if (match) {
+        return {
+          ...match,
+          name: match.name || deepLinkPlace.name,
+          address: match.address || deepLinkPlace.address,
+          category: match.category || deepLinkPlace.category,
+          isShared: true
+        };
+      }
+      return { ...deepLinkPlace };
+    }
+
+    // =====================================================================
     // 로또 1등 배출 횟수 (동행복권 공개 1등 당첨 판매점 집계)
     // ---------------------------------------------------------------------
     // data/lotto-wins.json 은 회차별 1등 배출점을 판매점 고유번호로 묶어 집계한 스냅샷.
@@ -1349,7 +1440,10 @@
         .sort((a, b) => a.distance - b.distance);
 
       filteredRestrooms = enriched;
-      if (!selectedRestroom || !filteredRestrooms.some((r) => r.id === selectedRestroom.id)) {
+      if (deepLinkPlace) {
+        // 공유받은 장소는 내 반경(3km 등) 밖이어도 선택을 유지한다 — 상세·경로 안내 대상
+        selectedRestroom = resolveDeepLinkItem();
+      } else if (!selectedRestroom || !filteredRestrooms.some((r) => r.id === selectedRestroom.id)) {
         selectedRestroom = filteredRestrooms[0] || null;
       }
 
@@ -1363,6 +1457,11 @@
       updateMobileSpotlightCard();
       renderListContainers();
       renderMapMarkers();
+      // 장소 데이터·리뷰가 늦게 도착하면 공유받은 상세를 최신 정보로 다시 그린다
+      if (deepLinkPlace && deepLinkDetailOpened) {
+        const modal = document.getElementById('detailModal');
+        if (modal && !modal.classList.contains('hidden')) openSelectedDetailModal();
+      }
     }
 
     function updateMobileSpotlightCard() {
@@ -2667,7 +2766,13 @@
       if (addrEl) addrEl.textContent = item.address || '주소 정보 미등록';
       if (hoursEl) hoursEl.textContent = appMode === 'pharmacy' ? getPharmacyOperatingInfo(item).scheduleText : (item.hours || st.hoursLabel);
       if (phoneEl) phoneEl.textContent = item.phone || '전화번호 미등록';
-      if (distEl) distEl.textContent = `현재 위치에서 약 ${formatDistanceText(item.distance)}`;
+      if (distEl) {
+        if (item.isShared && !hasGrantedLocation) {
+          distEl.textContent = '공유받은 장소 · 위치를 허용하면 내 위치에서의 거리를 알려드려요';
+        } else {
+          distEl.textContent = `현재 위치에서 약 ${formatDistanceText(item.distance)}`;
+        }
+      }
 
       const facBox = document.getElementById('detailFacilities');
       // 로또판매점: 이 가게의 역대 1등 당첨 횟수 배지
@@ -2752,6 +2857,33 @@
       selectedPharmacyVoteTag = '';
       renderPlaceReviews(item.id);
       modal.classList.remove('hidden');
+    }
+
+    // 공유받은 장소를 지도에 띄우고 상세 화면까지 연다 — 위치 권한과 상관없이 동작해야 한다
+    function applyDeepLinkPlace(options = {}) {
+      if (!deepLinkPlace) return;
+      const item = resolveDeepLinkItem();
+      item.distance = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
+      selectedRestroom = item;
+      isCenterLockOnUser = false;
+
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakaoMap.setLevel(3);
+        kakaoMap.setCenter(new kakao.maps.LatLng(item.lat, item.lng));
+      } else if (leafletMap) {
+        leafletMap.setView([item.lat, item.lng], 16);
+      }
+
+      // 위치 권한 안내 모달이 상세 화면을 가리지 않게 한다 (권한이 없어도 공유받은 곳은 연다)
+      const permModal = document.getElementById('locationPermissionReminderModal');
+      if (permModal) permModal.classList.add('hidden');
+
+      updateMobileSpotlightCard();
+      renderListContainers();
+      renderMapMarkers();
+      deepLinkDetailOpened = true;
+      openSelectedDetailModal();
+      if (!options.silent) showToast(`공유받은 「${item.name}」 안내를 열었습니다.`);
     }
 
     function closeDetailModal() {
@@ -2925,7 +3057,7 @@
 
     function buildRestroomSharePayload(r) {
       const mapUrl = `https://map.kakao.com/link/map/${encodeURIComponent(r.name)},${r.lat},${r.lng}`;
-      const appUrl = new URL('./', location.href).href;
+      const appUrl = buildRestroomDeepLink(r); // 받는 사람이 누르면 급똥에서 이 장소가 바로 열린다
       const iconUrl = new URL('icon-512.png', location.href).href;
 
       // 내 위치를 실제로 받아온 경우에만 도보 시간을 붙인다(검색으로 이동한 지도 중심과 혼동 방지)
@@ -2941,7 +3073,7 @@
 
       const title = `🚻 [급똥] ${r.name}`;
       const description = [r.address || '', distanceLine].filter(Boolean).join(' · ');
-      const text = [title, description, mapUrl].filter(Boolean).join('\n');
+      const text = [title, description, appUrl].filter(Boolean).join('\n');
       return { title, description, text, mapUrl, appUrl, iconUrl };
     }
 
@@ -2950,17 +3082,18 @@
       try {
         if (!initKakaoShareIfPossible()) return false;
         const link = { mobileWebUrl: payload.mapUrl, webUrl: payload.mapUrl };
+        const appLink = { mobileWebUrl: payload.appUrl, webUrl: payload.appUrl };
         window.Kakao.Share.sendDefault({
           objectType: 'feed',
           content: {
             title: payload.title,
             description: payload.description,
             imageUrl: payload.iconUrl,
-            link
+            link: appLink
           },
           buttons: [
             { title: '카카오맵에서 길찾기', link },
-            { title: '급똥에서 열기', link: { mobileWebUrl: payload.appUrl, webUrl: payload.appUrl } }
+            { title: '급똥에서 열기', link: appLink }
           ]
         });
         return true;
@@ -3011,7 +3144,7 @@
           await navigator.share({
             title: payload.title,
             text: [payload.title, payload.description].filter(Boolean).join('\n'),
-            url: payload.mapUrl
+            url: payload.appUrl
           });
           return;
         } catch (e) {
@@ -3242,8 +3375,20 @@
           if (appMode === 'restroom') fetchRealtimeNearbyRestrooms();
           else fetchRealtimeCategorySpots(appMode);
           renderAllUI();
+          // 공유받은 장소로 들어왔으면 내 위치 확인 뒤에도 그 장소에 지도를 맞춘다 (한 번만)
+          if (deepLinkPlace && !deepLinkSettled) {
+            deepLinkSettled = true;
+            applyDeepLinkPlace({ silent: true });
+          }
         },
         () => {
+          if (deepLinkPlace) {
+            if (!deepLinkSettled) {
+              deepLinkSettled = true;
+              applyDeepLinkPlace({ silent: true });
+            }
+            return;
+          }
           if (!hasGrantedLocation) {
             const modal = document.getElementById('locationPermissionReminderModal');
             if (modal) modal.classList.remove('hidden');
@@ -3291,6 +3436,7 @@
       }).addTo(leafletMap);
       updateUserLocationMarker();
       renderAllUI();
+      if (deepLinkPlace) applyDeepLinkPlace({ silent: true });
     }
 
     function initKakaoMapEngine() {
@@ -3319,6 +3465,12 @@
             moveToMyCurrentLocation(false);
             // 지도 준비 후 카카오톡 공유 SDK를 미리 받아 둔다(첫 공유 때 지연·팝업 차단 방지)
             ensureKakaoShareSdk();
+            // 카톡으로 받은 공유 링크로 열렸으면 그 장소를 바로 띄운다
+            if (deepLinkPlace) {
+              if (deepLinkPlace.mode && deepLinkPlace.mode !== appMode) switchAppMode(deepLinkPlace.mode);
+              deepLinkSettled = false;
+              applyDeepLinkPlace();
+            }
           } catch (e) {
             initLeafletFallbackMap();
           }

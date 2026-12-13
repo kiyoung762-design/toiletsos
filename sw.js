@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v11';
+const CACHE_NAME = 'toiletsos-v12';
 const APP_SHELL = ['./index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
