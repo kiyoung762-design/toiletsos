@@ -78,6 +78,25 @@ for it in items:
     if len(k) >= 2: buckets[(latb,lngb)].append(it)
 items = dedup
 
+# 같은 주소로 지오코딩된 화장실들이 한 좌표에 몰리지 않도록 조금씩 흩어 놓는다
+# (공원·병원 안의 화장실 여러 곳이 지도에서 하나로 겹쳐 보이는 문제 방지)
+GOLDEN_ANGLE = math.radians(137.50776405003785)
+by_coord = collections.defaultdict(list)
+for it in items:
+    by_coord[(round(it['y'], 6), round(it['x'], 6))].append(it)
+for (_y, _x), group in by_coord.items():
+    n = len(group)
+    if n < 2:
+        continue
+    radius_m = min(90.0, max(12.0, 9.0 * math.sqrt(n)))
+    group.sort(key=lambda v: (v['n'], v['y'], v['x']))
+    for i, it in enumerate(group):
+        r = radius_m * math.sqrt((i + 0.5) / n)
+        a = i * GOLDEN_ANGLE
+        it['y'] = round(it['y'] + (r * math.sin(a)) / 111320.0, 6)
+        it['x'] = round(it['x'] + (r * math.cos(a)) / (111320.0 * math.cos(math.radians(it['y']))), 6)
+        reason['spread_colocated'] += 1
+
 # 타일로 분할
 cells = collections.defaultdict(list)
 for it in items:

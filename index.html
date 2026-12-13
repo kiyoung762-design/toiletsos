@@ -1508,11 +1508,18 @@
       return { bg: '#0d9488', emoji: '🚻', label: '공중', closed: false };
     }
 
+    // 반경이 넓을수록 목록도 더 보여준다 (15km는 가까운 1,000곳)
+    function getListLimit() {
+      if (searchRadius >= 15000) return 1000;
+      if (searchRadius >= 5000) return 600;
+      return 300;
+    }
+
     function renderListContainers() {
       const pcList = document.getElementById('pcRestroomList');
       const mobList = document.getElementById('mobileRestroomList');
-      // 공공데이터가 합쳐지면 목록이 수백~수천 건이 될 수 있어 가까운 300곳만 그린다
-      const LIST_LIMIT = 300;
+      // 공공데이터가 합쳐져 목록이 수백~수천 건이 될 수 있어 가까운 순서로 상한을 둔다
+      const LIST_LIMIT = getListLimit();
       const listItems = filteredRestrooms.slice(0, LIST_LIMIT);
       const overflowNote = filteredRestrooms.length > LIST_LIMIT
         ? `<div class="p-3 text-center text-[11px] font-bold text-slate-500 bg-slate-50">가까운 ${LIST_LIMIT}곳만 표시합니다 · 반경을 좁히면 더 정확히 볼 수 있어요</div>`
@@ -1743,6 +1750,119 @@
       return `<div onclick="selectRestroomById('${item.id}', true)" title="${item.name}" style="cursor:pointer;display:inline-flex;align-items:center;background:#334155;color:#ffffff;padding:3px 7px;border-radius:9999px;border:${borderStyle};box-shadow:0 3px 9px rgba(0,0,0,0.28);font-size:10px;font-weight:900;white-space:nowrap;${scaleStyle}">${item.name}</div>`;
     }
 
+    // =========================================================================
+    // 지도 마커: 화면에 보이는 범위만 그리고, 서로 겹치는 마커는 숫자로 묶는다
+    // =========================================================================
+    const CLUSTER_CELL_PX = 46;      // 화면에서 이 픽셀 안에 들어오는 마커끼리 묶는다
+    const MARKER_VIEW_LIMIT = 900;   // 지도 크기를 못 읽는 예외 상황에서만 쓰는 안전 상한
+    let markerRenderTimer = null;
+
+    // 이동·확대 직후에는 이벤트가 몰려 오므로 잠깐 모았다가 한 번만 그린다
+    function scheduleMarkerRender() {
+      if (markerRenderTimer) clearTimeout(markerRenderTimer);
+      markerRenderTimer = setTimeout(() => {
+        markerRenderTimer = null;
+        renderMapMarkers();
+      }, 160);
+    }
+
+    // 지금 화면에 보이는 위경도 범위와 픽셀당 거리(m/px)
+    function getMapViewMetrics() {
+      const container = document.getElementById('mapContainer');
+      const pxH = container ? container.clientHeight : 0;
+      const pxW = container ? container.clientWidth : 0;
+      if (!pxH || !pxW) return null;
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        try {
+          const b = kakaoMap.getBounds();
+          const sw = b.getSouthWest();
+          const ne = b.getNorthEast();
+          const lat1 = sw.getLat();
+          const lng1 = sw.getLng();
+          const lat2 = ne.getLat();
+          const lng2 = ne.getLng();
+          const heightM = calcDistanceMeters(lat1, lng1, lat2, lng1);
+          return {
+            minLat: Math.min(lat1, lat2), maxLat: Math.max(lat1, lat2),
+            minLng: Math.min(lng1, lng2), maxLng: Math.max(lng1, lng2),
+            pxH, pxW, mpp: heightM > 0 ? heightM / pxH : 0
+          };
+        } catch (e) { return null; }
+      }
+      if (leafletMap) {
+        try {
+          const b = leafletMap.getBounds();
+          const heightM = calcDistanceMeters(b.getSouth(), b.getWest(), b.getNorth(), b.getWest());
+          return {
+            minLat: b.getSouth(), maxLat: b.getNorth(),
+            minLng: b.getWest(), maxLng: b.getEast(),
+            pxH, pxW, mpp: heightM > 0 ? heightM / pxH : 0
+          };
+        } catch (e) { return null; }
+      }
+      return null;
+    }
+
+    // 숫자 클러스터를 누르면 그 근처로 확대한다
+    function zoomIntoCluster(lat, lng) {
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakaoMap.setLevel(Math.max(1, kakaoMap.getLevel() - 2), { anchor: new kakao.maps.LatLng(lat, lng) });
+      } else if (leafletMap) {
+        leafletMap.setView([lat, lng], Math.min(19, leafletMap.getZoom() + 2));
+      }
+      scheduleMarkerRender();
+    }
+
+    function getClusterChipSize(count) {
+      return count < 10 ? 36 : (count < 100 ? 44 : 52);
+    }
+
+    // 로또 횟수 칩(호박색)·카테고리 배지와 헷갈리지 않게 짙은 남색 원 + 주황 테두리로 구분한다
+    function buildClusterMarkerHtml(count, lat, lng) {
+      const size = getClusterChipSize(count);
+      const fontSize = count < 10 ? 15 : (count < 100 ? 16 : 17);
+      return `<div onclick="zoomIntoCluster(${lat.toFixed(6)},${lng.toFixed(6)})" title="이 근처 ${count}곳 · 눌러서 확대" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:#0f172a;color:#ffffff;border:3px solid #f97316;box-shadow:0 4px 14px rgba(15,23,42,0.5);display:inline-flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:900;letter-spacing:-0.05em;">${count}</div>`;
+    }
+
+    function drawSpotMarkerOnMap(item, isSel) {
+      const badgeHtml = buildSpotMarkerHtml(item, isSel);
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        const ov = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(item.lat, item.lng),
+          content: badgeHtml,
+          yAnchor: 1.1,
+          zIndex: isSel ? 30 : 10
+        });
+        ov.setMap(kakaoMap);
+        mapMarkers.push(ov);
+      } else if (leafletMap) {
+        const icon = L.divIcon({ html: badgeHtml, className: '', iconAnchor: [22, 16] });
+        const mk = L.marker([item.lat, item.lng], { icon }).addTo(leafletMap);
+        mk.on('click', () => selectRestroomById(item.id, true));
+        mapMarkers.push(mk);
+      }
+    }
+
+    function drawClusterOnMap(count, lat, lng) {
+      const html = buildClusterMarkerHtml(count, lat, lng);
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        const ov = new kakao.maps.CustomOverlay({
+          position: new kakao.maps.LatLng(lat, lng),
+          content: html,
+          xAnchor: 0.5,
+          yAnchor: 0.5,
+          zIndex: 20
+        });
+        ov.setMap(kakaoMap);
+        mapMarkers.push(ov);
+      } else if (leafletMap) {
+        const size = getClusterChipSize(count);
+        const icon = L.divIcon({ html, className: '', iconSize: [size, size], iconAnchor: [size / 2, size / 2] });
+        const mk = L.marker([lat, lng], { icon, zIndexOffset: 500 }).addTo(leafletMap);
+        mapMarkers.push(mk);
+      }
+    }
+
     function renderMapMarkers() {
       mapMarkers.forEach((m) => {
         try {
@@ -1757,27 +1877,53 @@
         return;
       }
 
-      const items = filteredRestrooms.slice(0, 250);
-      items.forEach((item) => {
-        const isSel = selectedRestroom?.id === item.id;
-        const badgeHtml = buildSpotMarkerHtml(item, isSel);
+      const selectedId = selectedRestroom?.id;
+      const view = getMapViewMetrics();
 
-        if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
-          const ov = new kakao.maps.CustomOverlay({
-            position: new kakao.maps.LatLng(item.lat, item.lng),
-            content: badgeHtml,
-            yAnchor: 1.1,
-            zIndex: isSel ? 30 : 10
-          });
-          ov.setMap(kakaoMap);
-          mapMarkers.push(ov);
-        } else if (leafletMap) {
-          const icon = L.divIcon({ html: badgeHtml, className: '', iconAnchor: [22, 16] });
-          const mk = L.marker([item.lat, item.lng], { icon }).addTo(leafletMap);
-          mk.on('click', () => selectRestroomById(item.id, true));
-          mapMarkers.push(mk);
+      // 지도 크기를 아직 못 읽는 순간에는 예전처럼 가까운 순서로 그린다
+      if (!view || !(view.mpp > 0)) {
+        filteredRestrooms.slice(0, MARKER_VIEW_LIMIT).forEach((item) => {
+          drawSpotMarkerOnMap(item, selectedId === item.id);
+        });
+        return;
+      }
+
+      // 화면 밖 마커는 그리지 않는다 — 반경이 15km라도 화면에 보이는 만큼만 그리므로 상한에 잘리지 않는다
+      const padLat = (view.maxLat - view.minLat) * 0.2;
+      const padLng = (view.maxLng - view.minLng) * 0.2;
+      const visible = filteredRestrooms.filter((item) =>
+        item.lat >= view.minLat - padLat && item.lat <= view.maxLat + padLat &&
+        item.lng >= view.minLng - padLng && item.lng <= view.maxLng + padLng
+      );
+
+      // 화면 픽셀 기준 격자로 묶는다 (축소하면 칸이 커져 겹치는 마커가 숫자 하나로)
+      const cellLat = (CLUSTER_CELL_PX * view.mpp) / 111320;
+      const cellLng = cellLat / Math.max(0.25, Math.cos((currentUserPos.lat * Math.PI) / 180));
+      const buckets = new Map();
+      visible.forEach((item) => {
+        if (item.id === selectedId) return; // 선택한 곳은 항상 따로 보여준다
+        const key = `${Math.floor(item.lat / cellLat)}_${Math.floor(item.lng / cellLng)}`;
+        let bucket = buckets.get(key);
+        if (!bucket) {
+          bucket = [];
+          buckets.set(key, bucket);
         }
+        bucket.push(item);
       });
+
+      buckets.forEach((bucket) => {
+        if (bucket.length === 1) {
+          drawSpotMarkerOnMap(bucket[0], false);
+          return;
+        }
+        let sumLat = 0;
+        let sumLng = 0;
+        bucket.forEach((item) => { sumLat += item.lat; sumLng += item.lng; });
+        drawClusterOnMap(bucket.length, sumLat / bucket.length, sumLng / bucket.length);
+      });
+
+      const selectedVisible = visible.find((item) => item.id === selectedId);
+      if (selectedVisible) drawSpotMarkerOnMap(selectedVisible, true);
     }
 
     async function fetchRealtimeCategorySpots(type) {
@@ -1960,13 +2106,21 @@
       return list;
     }
 
-    async function loadPublicRestroomsNearby(lat, lng) {
-      const cellLat = Math.floor(lat / PUBLIC_TILE_CELL);
-      const cellLng = Math.floor(lng / PUBLIC_TILE_CELL);
+    // 선택한 반경을 덮는 격자 타일만 계산해 받아온다 (3km→3×3, 15km→약 5×5)
+    // 0.1도 격자는 위도 약 11km·경도 약 9km라서 3×3 고정으로는 15km 가장자리가 비었다.
+    async function loadPublicRestroomsNearby(lat, lng, radiusMeters) {
+      const radiusKm = Math.min(Math.max(Number(radiusMeters) || searchRadius, 1000), 15000) / 1000;
+      const spanKm = radiusKm + 1; // 경계에 걸친 화장실까지 포함
+      const dLatDeg = spanKm / 111.32;
+      const dLngDeg = spanKm / (111.32 * Math.max(0.2, Math.cos((lat * Math.PI) / 180)));
+      const y0 = Math.floor((lat - dLatDeg) / PUBLIC_TILE_CELL);
+      const y1 = Math.floor((lat + dLatDeg) / PUBLIC_TILE_CELL);
+      const x0 = Math.floor((lng - dLngDeg) / PUBLIC_TILE_CELL);
+      const x1 = Math.floor((lng + dLngDeg) / PUBLIC_TILE_CELL);
       const cells = [];
-      for (let dy = -1; dy <= 1; dy += 1) {
-        for (let dx = -1; dx <= 1; dx += 1) {
-          cells.push(`${cellLat + dy}_${cellLng + dx}`);
+      for (let cy = y0; cy <= y1; cy += 1) {
+        for (let cx = x0; cx <= x1; cx += 1) {
+          cells.push(`${cy}_${cx}`);
         }
       }
       const tiles = await Promise.all(cells.map((c) => loadPublicRestroomTile(c)));
@@ -2143,7 +2297,8 @@
                             return false;
                           }
                           const exCore = (ex.name || '').replace(/공중화장실|개방화장실|화장실|\s+/g, '');
-                          if (normCoreName && exCore && (normCoreName.includes(exCore) || exCore.includes(normCoreName))) {
+                          // 이름이 완전히 같을 때만 같은 화장실로 본다. 이름이 다르면 같은 공원·건물 안의 다른 화장실일 수 있다.
+                          if (dist <= 80 && normCoreName && exCore && normCoreName === exCore) {
                             return true;
                           }
                           if (isHypermarket && /롯데마트|이마트|홈플러스|코스트코|하나로마트|대형마트|백화점|아울렛/.test(ex.name)) {
@@ -2213,21 +2368,21 @@
 
       // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 카카오 쪽을 남긴다
       try {
-        const pubList = await loadPublicRestroomsNearby(lat, lng);
+        const pubList = await loadPublicRestroomsNearby(lat, lng, Math.min(searchRadius, 15000));
         const pubRadiusLimit = Math.min(searchRadius, 15000) + 500;
         const nameCore = (s) => (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
         pubList.forEach((p) => {
           const dist = calcDistanceMeters(lat, lng, p.lat, p.lng);
           if (dist > pubRadiusLimit) return;
           const coreP = nameCore(p.name);
+          // 중복으로 보는 기준을 좁힌다: 이름이 완전히 같고 45m 이내일 때만 같은 곳.
+          // '서울숲 화장실'과 '서울숲 습지생태원 화장실'처럼 이름이 다르면 같은 공원 안의 다른 화장실이므로 그대로 남긴다.
           const isDup = Array.from(collected.values()).some((ex) => {
             const d = calcDistanceMeters(ex.lat, ex.lng, p.lat, p.lng);
+            if (d <= 5) return true; // 좌표까지 같은 한 곳을 두 번 넣은 경우
+            if (d > 45) return false;
             const coreE = nameCore(ex.name);
-            if (coreP && coreE) {
-              if (d > 50) return false;
-              return coreE.includes(coreP) || coreP.includes(coreE);
-            }
-            return d <= 25;
+            return !!coreP && !!coreE && coreE === coreP;
           });
           if (isDup) return;
           p.distance = dist;
@@ -2856,6 +3011,7 @@
       const container = document.getElementById('mapContainer');
       if (!container || typeof L === 'undefined') return;
       leafletMap = L.map(container, { zoomControl: false }).setView([currentUserPos.lat, currentUserPos.lng], 16);
+      leafletMap.on('zoomend moveend', scheduleMarkerRender);
       L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap &copy; CARTO',
         maxZoom: 19
@@ -2882,6 +3038,8 @@
               center: new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng),
               level: 3
             });
+            // 이동·확대할 때마다 보이는 범위의 마커·숫자 클러스터를 다시 그린다
+            kakao.maps.event.addListener(kakaoMap, 'idle', scheduleMarkerRender);
             updateUserLocationMarker();
             updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
             fetchRealtimeNearbyRestrooms();
