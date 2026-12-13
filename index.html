@@ -133,12 +133,16 @@
       </div>
     </div>
 
-    <!-- 하단 시작 안내 버튼 -->
-    <div class="relative z-10 mb-4 flex flex-col items-center gap-2.5 w-full max-w-xs">
-      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-3.5 rounded-2xl bg-white/95 hover:bg-white text-[#d8342f] font-black text-sm shadow-xl active:scale-95 transition">
-        지금 바로 주변 찾기 →
+    <!-- 하단 시작 안내 버튼: 긴급 모드가 첫 번째 -->
+    <div class="relative z-10 mb-4 flex flex-col items-center gap-2 w-full max-w-xs">
+      <button type="button" onclick="event.stopPropagation(); startEmergencyMode();" class="w-full py-4 rounded-2xl bg-white hover:bg-white text-[#d8342f] font-black text-xl shadow-2xl ring-4 ring-white/25 active:scale-95 transition flex items-center justify-center gap-2">
+        <span>🚨</span>
+        <span>지금 급해요</span>
       </button>
-      <p class="text-[11px] text-white/75 font-medium">화면을 터치하면 즉시 지도로 이동합니다</p>
+      <p class="text-[11px] text-white/85 font-bold">누르면 가장 가까운 화장실을 바로 알려드려요</p>
+      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="mt-1 w-full py-2.5 rounded-2xl bg-white/15 border border-white/35 text-white font-bold text-xs active:scale-95 transition">
+        지도에서 둘러보기 →
+      </button>
     </div>
   </div>
 
@@ -196,7 +200,7 @@
         <i class="fa-solid fa-phone-volume text-xs"></i>
       </button>
 
-      <button onclick="findNearestEmergency()" title="현재 선택한 카테고리에서 가장 가까운 곳 즉시 안내" class="w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center active:scale-95 transition sos-pulse">
+      <button onclick="startEmergencyMode()" title="긴급 모드: 가장 가까운 화장실 바로 안내" class="w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center active:scale-95 transition sos-pulse">
         <i class="fa-solid fa-bolt text-xs"></i>
       </button>
     </div>
@@ -249,9 +253,12 @@
         </button>
       </div>
       <div id="pcRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
-      <div class="p-2.5 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 leading-relaxed flex items-center justify-between gap-2">
-        <span>※ 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수해 주세요.</span>
-        <a href="./privacy.html" target="_blank" class="shrink-0 underline text-slate-500">개인정보처리방침</a>
+      <div class="p-2.5 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 leading-relaxed flex flex-col gap-1">
+        <div class="flex items-center justify-between gap-2">
+          <span>※ 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수해 주세요.</span>
+          <a href="./privacy.html" target="_blank" class="shrink-0 underline text-slate-500">개인정보처리방침</a>
+        </div>
+        <span data-visit-stats class="text-slate-400">📊 방문 수 집계 중…</span>
       </div>
     </aside>
 
@@ -385,8 +392,9 @@
         </button>
       </div>
       <div id="mobileRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
-      <div class="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 text-center leading-relaxed">
-        ※ 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수해 주세요. · <a href="./privacy.html" target="_blank" class="underline text-slate-500">개인정보처리방침</a>
+      <div class="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 text-center leading-relaxed space-y-1">
+        <div>※ 민간·상업시설은 의무 개방 시설이 아니므로 각 시설의 이용 규정을 준수해 주세요. · <a href="./privacy.html" target="_blank" class="underline text-slate-500">개인정보처리방침</a></div>
+        <div data-visit-stats class="text-slate-400">📊 방문 수 집계 중…</div>
       </div>
     </div>
   </div>
@@ -765,6 +773,56 @@
     </div>
   </div>
 
+  <!-- ⚡ 긴급 모드 오버레이: 가장 가까운 화장실 하나만 크게 (목록 없음) -->
+  <div id="emergencyOverlay" class="hidden fixed inset-0 z-[95] flex-col text-white" style="background: linear-gradient(180deg, #e11d48 0%, #dc2626 55%, #ea580c 100%);">
+    <div class="flex items-center justify-between px-4 pt-4 pb-1">
+      <div class="flex items-center gap-1.5">
+        <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+        <span class="text-[13px] font-black tracking-widest">긴급 모드</span>
+      </div>
+      <button type="button" onclick="closeEmergencyMode()" title="닫기·지도로" class="w-9 h-9 rounded-full bg-black/20 hover:bg-black/30 flex items-center justify-center active:scale-95">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- 찾는 중 -->
+    <div id="emergencyFinding" class="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
+      <div class="w-16 h-16 rounded-full border-4 border-white/25 border-t-white animate-spin"></div>
+      <p class="text-xl font-black leading-snug">가장 가까운 화장실을<br />찾고 있어요</p>
+      <p id="emergencyFindingSub" class="text-xs font-bold text-white/85">위치 확인 중…</p>
+    </div>
+
+    <!-- 결과: 이름 · 거리 · 예상 도보 시간 · 도보 경로 버튼 하나 -->
+    <div id="emergencyResult" class="hidden flex-1 flex-col justify-center px-5 pb-4">
+      <p class="text-xs font-black text-white/85 tracking-wide">🚻 가장 가까운 화장실</p>
+      <h2 id="emergencyName" class="text-[30px] leading-tight font-black mt-1.5 break-keep">-</h2>
+      <p id="emergencyAddress" class="text-[12px] font-bold text-white/80 mt-1 truncate">-</p>
+
+      <div class="mt-6 flex items-end gap-6">
+        <div>
+          <p class="text-[11px] font-bold text-white/75">지금 여기서</p>
+          <p id="emergencyDistance" class="text-4xl font-black leading-none mt-1">-</p>
+        </div>
+        <div>
+          <p class="text-[11px] font-bold text-white/75">걸어서</p>
+          <p id="emergencyWalk" class="text-4xl font-black leading-none mt-1">-</p>
+        </div>
+      </div>
+
+      <p id="emergencyNote" class="hidden mt-3 text-[11px] font-bold text-white/90 bg-black/20 rounded-xl px-2.5 py-1.5 leading-relaxed"></p>
+
+      <button type="button" onclick="emergencyStartWalk()" class="mt-6 w-full py-5 rounded-3xl bg-white text-[#d8342f] font-black text-xl shadow-2xl active:scale-95 transition flex items-center justify-center gap-2">
+        <span>🚶</span>
+        <span>도보 경로 안내</span>
+      </button>
+      <p class="mt-2.5 text-center text-[11px] font-bold text-white/70">앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요</p>
+    </div>
+
+    <p class="px-6 pb-5 text-center text-[11px] font-bold text-white/70 leading-relaxed">
+      위치 권한이 없으면 자동으로 동네 이름 검색으로 넘어갑니다
+    </p>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- 6. 핵심 애플리케이션 스크립트 -->
   <!-- ===================================================================== -->
@@ -1044,7 +1102,7 @@
       syncViewportHeightForInAppBrowser(true);
     }
 
-    function showIntroSplash(durationMs = 2000, isManual = false) {
+    function showIntroSplash(durationMs = 3000, isManual = false) {
       if (!isManual && isIntroShownInThisPageLoad) return;
       isIntroShownInThisPageLoad = true;
       const overlay = document.getElementById('introSplashOverlay');
@@ -1055,7 +1113,7 @@
       introSplashTimer = setTimeout(() => dismissIntroSplash(), durationMs);
     }
 
-    introSplashTimer = setTimeout(() => dismissIntroSplash(), 2000);
+    introSplashTimer = setTimeout(() => dismissIntroSplash(), 3000);
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
     const ADMIN_PASSWORD = 'admin';
     const DB_NAME = 'geupddong_sos_db';
@@ -1985,8 +2043,8 @@
       return { closed: false, statusLabel: '영업중', hoursLabel: '운영시간 확인' };
     }
 
-    function isRestroomCurrentlyClosed(item) {
-      if (!item || appMode !== 'restroom') return false;
+    function isRestroomCurrentlyClosed(item, mode = appMode) {
+      if (!item || mode !== 'restroom') return false;
       if (item.open24) return false;
       const now = new Date();
       const day = now.getDay(); // 0: 일, 6: 토
@@ -3152,6 +3210,174 @@
     }
 
     // =========================================================================
+    // ⚡ 긴급 모드 — 목록 없이 가장 가까운 화장실 하나만 크게 (3초 안에 답)
+    // -------------------------------------------------------------------------
+    // 1) 마지막으로 확인된 위치로 곧바로 공공화장실 타일에서 가장 가까운 곳을 찾아 보여주고,
+    // 2) GPS 좌표가 도착하면 그 기준으로 다시 계산해 덮어쓴다.
+    // 위치 권한이 거부되면 기존 '동네 검색' 흐름(위치 안내 + 동네명 검색 모달)으로 넘긴다.
+    // =========================================================================
+    let emergencyState = { best: null, seq: 0, fresh: false };
+
+    function startEmergencyMode() {
+      dismissIntroSplash();
+      const overlay = document.getElementById('emergencyOverlay');
+      if (!overlay) return;
+      emergencyState.best = null;
+      emergencyState.fresh = false;
+      emergencyState.seq += 1;
+      const mySeq = emergencyState.seq;
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+      setEmergencyFinding(true, hasGrantedLocation ? '가장 가까운 곳 계산 중…' : '위치 확인 중…');
+      playTmapChimeSound(true);
+
+      // 1) 지금 알고 있는 위치로 즉시 탐색 (같은 서버의 작은 타일 JSON이라 1초 안에 끝난다)
+      findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, hasGrantedLocation);
+
+      // 2) GPS로 정확한 위치를 받아 다시 계산
+      if (!navigator.geolocation) {
+        handleEmergencyNoLocation();
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          if (emergencyState.seq !== mySeq) return;
+          hasGrantedLocation = true;
+          currentUserPos.lat = pos.coords.latitude;
+          currentUserPos.lng = pos.coords.longitude;
+          saveUserPos(currentUserPos);
+          updateUserLocationMarker();
+          updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
+          findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, true);
+        },
+        (err) => {
+          if (emergencyState.seq !== mySeq) return;
+          // 권한 거부(1)일 때만 동네 검색으로 넘긴다. 일시적 실패(2·3)는 위에서 찾은 결과를 그대로 쓴다.
+          if (err && err.code === 1) handleEmergencyNoLocation('위치 권한이 꺼져 있어요 · 동네 이름으로 찾아주세요');
+          else if (!emergencyState.best) handleEmergencyNoLocation('위치를 확인하지 못했어요 · 동네 이름으로 찾아주세요');
+        },
+        { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+      );
+    }
+
+    function setEmergencyFinding(on, subText) {
+      const finding = document.getElementById('emergencyFinding');
+      const result = document.getElementById('emergencyResult');
+      if (finding) {
+        finding.classList.toggle('hidden', !on);
+        finding.classList.toggle('flex', !!on);
+      }
+      if (result && on) {
+        result.classList.add('hidden');
+        result.classList.remove('flex');
+      }
+      const sub = document.getElementById('emergencyFindingSub');
+      if (sub && subText) sub.textContent = subText;
+    }
+
+    function handleEmergencyNoLocation(message) {
+      closeEmergencyMode();
+      showToast(message || '위치 권한이 없어요 · 동네 이름으로 찾아주세요');
+      const modal = document.getElementById('locationPermissionReminderModal');
+      if (modal) modal.classList.remove('hidden');
+    }
+
+    function closeEmergencyMode() {
+      emergencyState.seq += 1; // 진행 중인 탐색·GPS 응답 취소
+      const overlay = document.getElementById('emergencyOverlay');
+      if (overlay) {
+        overlay.classList.add('hidden');
+        overlay.classList.remove('flex');
+      }
+    }
+
+    async function findEmergencyNearest(lat, lng, mySeq, fresh) {
+      // 늦게 도착한 옛 계산이 새 결과를 덮지 않도록 요청 번호를 둔다
+      emergencyState.req = (emergencyState.req || 0) + 1;
+      const reqId = emergencyState.req;
+      const stale = () => emergencyState.seq !== mySeq || emergencyState.req !== reqId;
+
+      let pool = [];
+      try {
+        for (const radius of [2000, 5000, 15000]) {
+          const tiles = await loadPublicRestroomsNearby(lat, lng, radius);
+          if (stale()) return;
+          if (tiles.length) {
+            pool = tiles;
+            break;
+          }
+        }
+      } catch (e) {}
+      if (stale()) return;
+
+      // 신고(오버라이드)로 숨긴 곳은 빼고, 앱에 내장된 기본 화장실도 후보에 더한다
+      const candidates = applyOverridesToItems([...pool, ...BUILTIN_RESTROOMS])
+        .filter((item) => item && Number.isFinite(item.lat) && Number.isFinite(item.lng))
+        .map((item) => ({ ...item, distance: calcDistanceMeters(lat, lng, item.lat, item.lng) }))
+        .sort((a, b) => a.distance - b.distance);
+
+      if (!candidates.length) {
+        emergencyState.best = null;
+        setEmergencyFinding(true, '주변 화장실 정보를 찾지 못했어요 · 반경을 넓혀보세요');
+        return;
+      }
+
+      // 지금 열려 있는 곳을 먼저 고른다 (없으면 가장 가까운 곳을 안내하되 명시)
+      const openNow = candidates.filter((item) => !isRestroomCurrentlyClosed(item, 'restroom'));
+      const best = openNow[0] || candidates[0];
+      renderEmergencyResult(best, fresh, !openNow.length);
+    }
+
+    function renderEmergencyResult(item, fresh, noneOpen) {
+      emergencyState.best = item;
+      emergencyState.fresh = !!fresh;
+      setEmergencyFinding(false);
+
+      const box = document.getElementById('emergencyResult');
+      if (box) {
+        box.classList.remove('hidden');
+        box.classList.add('flex');
+      }
+      const nameEl = document.getElementById('emergencyName');
+      const addrEl = document.getElementById('emergencyAddress');
+      const distEl = document.getElementById('emergencyDistance');
+      const walkEl = document.getElementById('emergencyWalk');
+      const noteEl = document.getElementById('emergencyNote');
+
+      if (nameEl) nameEl.textContent = item.name || '공중화장실';
+      if (addrEl) addrEl.textContent = item.address || '주소 정보 없음';
+      // 거리·도보 시간은 앱 목록과 같은 기준(약 4km/h, 분당 67m)
+      if (distEl) distEl.textContent = formatDistanceText(item.distance);
+      if (walkEl) walkEl.textContent = `약 ${Math.max(1, Math.round(item.distance / 67))}분`;
+
+      const notes = [];
+      if (noneOpen) notes.push('지금 문 연 곳이 없어 가장 가까운 곳을 보여드려요');
+      if (!fresh) notes.push('최근 확인한 위치 기준이에요 · 위치를 허용하면 더 정확해요');
+      if (noteEl) {
+        noteEl.textContent = notes.join(' · ');
+        noteEl.classList.toggle('hidden', notes.length === 0);
+      }
+    }
+
+    // 긴급 모드 결과 → 앱 지도에서 도보 경로 안내로 이어준다
+    function emergencyStartWalk() {
+      const item = emergencyState.best;
+      if (!item) return;
+      closeEmergencyMode();
+      if (appMode !== 'restroom') switchAppMode('restroom');
+      appMode = 'restroom';
+      selectedRestroom = item;
+      if (!filteredRestrooms.some((r) => r.id === item.id)) {
+        filteredRestrooms = [item, ...filteredRestrooms].sort((a, b) => a.distance - b.distance);
+      }
+      updateMobileSpotlightCard();
+      renderListContainers();
+      renderMapMarkers();
+      startInAppRoute('walk');
+      showToast(`⚡ 「${item.name}」 도보 경로 안내`);
+    }
+
+    // =========================================================================
     // 상세 모달 & 리뷰 (클릭 토글 + 약국 다수결 평균 + 민간 화장실 안내)
     // =========================================================================
     let currentStarDraft = { clean: 5, taste: 5, mood: 5, pharmacy: 5 };
@@ -4146,10 +4372,67 @@
       if (devBtn) devBtn.classList.add('hidden');
     }
 
+    // =========================================================================
+    // 📊 방문자 통계 — 쿠키·개인정보 없이 오늘/전체 방문 횟수만 센다
+    // -------------------------------------------------------------------------
+    // Abacus(abacus.jasoncameron.dev) 무료 카운터에 'all'(전체)과 'd20261213'(오늘) 키를 둔다.
+    // 요청에 기기 식별자·쿠키·개인정보를 붙이지 않는다 (서비스 쪽에는 보통의 웹 요청처럼 접속 IP가 보임).
+    // 한 번 연 화면 안에서는 다시 세지 않는다(sessionStorage). 카운터가 죽어 있어도 앱은 그대로 동작한다.
+    // =========================================================================
+    const VISIT_COUNTER_BASE = 'https://abacus.jasoncameron.dev';
+    const VISIT_COUNTER_NS = 'geupddong';
+    const VISIT_COUNTED_KEY = 'geupddong_visit_counted';
+
+    function visitDayKey(date = new Date()) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `d${date.getFullYear()}${p(date.getMonth() + 1)}${p(date.getDate())}`;
+    }
+
+    async function readCounter(action, key) {
+      try {
+        const res = await fetch(`${VISIT_COUNTER_BASE}/${action}/${VISIT_COUNTER_NS}/${key}`, { cache: 'no-store' });
+        if (!res.ok) return null;
+        const json = await res.json();
+        return Number.isFinite(json && json.value) ? json.value : null;
+      } catch (e) {
+        return null;
+      }
+    }
+
+    async function countVisitAndRenderStats() {
+      let alreadyCounted = false;
+      try {
+        alreadyCounted = sessionStorage.getItem(VISIT_COUNTED_KEY) === '1';
+      } catch (e) {}
+      const action = alreadyCounted ? 'get' : 'hit';
+      const dayKey = visitDayKey();
+
+      const [total, today] = await Promise.all([
+        readCounter(action, 'all'),
+        readCounter(action, dayKey)
+      ]);
+
+      if (!alreadyCounted && (total !== null || today !== null)) {
+        try {
+          sessionStorage.setItem(VISIT_COUNTED_KEY, '1');
+        } catch (e) {}
+      }
+
+      const fmt = (n) => (n === null ? '-' : n.toLocaleString('ko-KR'));
+      const text = total !== null || today !== null
+        ? `📊 오늘 ${fmt(today)}회 · 전체 ${fmt(total)}회 방문`
+        : '📊 방문 수를 불러오지 못했어요';
+      document.querySelectorAll('[data-visit-stats]').forEach((el) => {
+        el.textContent = text;
+      });
+    }
+
     // 화면 리사이즈 및 초기 구동
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
     window.onload = function () {
       syncViewportHeightForInAppBrowser(false);
+      // 방문 수는 앱 화면과 상관없이 조용히 한 번 센다 (실패해도 그대로 진행)
+      countVisitAndRenderStats();
       // 오버라이드를 먼저 받아야 숨긴 화장실이 첫 화면부터 빠진다 (실패해도 그대로 진행)
       Promise.resolve(overridesReady).catch(() => {}).then(() => initKakaoMapEngine());
     };
