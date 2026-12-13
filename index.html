@@ -410,6 +410,26 @@
         </button>
       </div>
 
+      <!-- 공유 링크로 처음 온 방문자에게 앱 설치(홈 화면 추가)를 권하는 배너 — 딥링크로 열렸을 때만 표시 -->
+      <div id="installBanner" class="hidden mt-3">
+        <div class="rounded-2xl p-[1.5px] bg-gradient-to-r from-rose-500 via-red-500 to-orange-500 shadow-lg shadow-rose-500/20">
+          <div class="bg-white rounded-[15px] pl-2.5 pr-2 py-2 flex items-center gap-2">
+            <img src="./icon-192.png" alt="급똥 앱 아이콘" class="w-10 h-10 rounded-xl shadow-sm shrink-0" />
+            <div class="min-w-0 flex-1">
+              <p class="text-[12.5px] font-black text-slate-900 leading-snug">📲 급똥 앱으로 계속 보기</p>
+              <p id="installBannerSub" class="text-[10.5px] font-bold text-slate-500 leading-snug mt-0.5">홈 화면에 추가하면 앱처럼 바로 열려요</p>
+            </div>
+            <button type="button" onclick="handleInstallBannerClick()" class="shrink-0 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white text-[11px] font-black px-3 py-2 rounded-xl shadow active:scale-95 flex items-center gap-1">
+              <i class="fa-solid fa-download text-[10px]"></i>
+              <span id="installBannerBtnLabel">설치</span>
+            </button>
+            <button type="button" onclick="dismissInstallBanner()" aria-label="설치 안내 닫기" title="다시 보지 않기" class="shrink-0 w-6 h-6 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-500 flex items-center justify-center active:scale-95">
+              <i class="fa-solid fa-xmark text-[10px]"></i>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div class="mt-3 space-y-1.5 text-xs text-slate-600">
         <p><i class="fa-solid fa-location-dot text-blue-600 w-4"></i> <span id="detailAddress">-</span></p>
         <p><i class="fa-regular fa-clock text-emerald-600 w-4"></i> <span id="detailHours">-</span></p>
@@ -575,6 +595,37 @@
         <i class="fa-solid fa-flag"></i>
         <span>정보가 달라요 · 없는 화장실 신고</span>
       </button>
+    </div>
+  </div>
+
+  <!-- 앱 설치 방법 안내 시트 (설치 배너 버튼 → 브라우저가 설치 창을 못 띄울 때) -->
+  <div id="installHelpModal" class="hidden fixed inset-0 z-[70] bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <img src="./icon-192.png" alt="급똥 앱 아이콘" class="w-10 h-10 rounded-xl shadow-sm shrink-0" />
+          <div class="min-w-0">
+            <h3 class="text-sm font-black text-slate-900">급똥 앱으로 설치하기</h3>
+            <p class="text-[11px] font-bold text-slate-500 leading-snug">홈 화면에 추가하면 앱처럼 바로 열려요</p>
+          </div>
+        </div>
+        <button type="button" onclick="closeInstallHelpSheet()" aria-label="닫기" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <p id="installHelpNote" class="hidden text-[11px] font-bold text-orange-950 bg-orange-50 border border-orange-200 rounded-xl px-3 py-2 leading-relaxed"></p>
+
+      <div id="installHelpSteps" class="space-y-2"></div>
+
+      <button type="button" id="installHelpOpenBrowserBtn" onclick="openInExternalBrowser()" class="hidden w-full bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-black text-xs py-3 rounded-2xl shadow active:scale-95 flex items-center justify-center gap-1.5">
+        <i class="fa-solid fa-arrow-up-right-from-square text-[11px]"></i>
+        <span>다른 브라우저로 열기</span>
+      </button>
+
+      <p class="text-[10.5px] text-slate-500 leading-relaxed bg-slate-50 rounded-xl px-3 py-2">한 번 홈 화면에 추가하면, 다음부터는 카톡으로 받은 링크를 눌러도 급똥 앱으로 바로 열려요.</p>
+
+      <button type="button" onclick="closeInstallHelpSheet()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 rounded-2xl">나중에</button>
     </div>
   </div>
 
@@ -769,6 +820,188 @@
           if (document.visibilityState === 'visible') reg.update().catch(() => {});
         });
       }).catch(() => {});
+    }
+
+    // =====================================================================
+    // 앱 설치 안내 — 공유 링크(카톡 '급똥에서 열기')로 처음 온 방문자에게
+    // "창이 뜨면 앱 받기도 같이" 뜨게 한다. 딥링크로 상세가 열릴 때만 배너를 보인다.
+    // · beforeinstallprompt 를 잡아 두었으면 버튼으로 바로 설치 창을 띄운다
+    // · 아이폰·카톡 인앱·이미 설치·미지원이면 기기별 설치 방법 시트를 보여준다
+    // · 한 번 닫으면 그 기기에서는 다시 뜨지 않는다(localStorage)
+    // =====================================================================
+    const INSTALL_DISMISS_KEY = 'spoton_install_banner_dismissed';
+    let deferredInstallPrompt = null;
+    let installBannerActive = false; // 공유 딥링크로 열린 장소의 상세에서만 배너 표시
+
+    window.addEventListener('beforeinstallprompt', (event) => {
+      event.preventDefault(); // 브라우저 기본 설치 배너 대신 급똥 배너에서 띄운다
+      deferredInstallPrompt = event;
+      updateInstallBannerText();
+    });
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      markInstallBannerDismissed();
+      installBannerActive = false;
+      renderInstallBanner();
+    });
+
+    function isAppInstalledOrStandalone() {
+      try {
+        if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) return true;
+        if (navigator.standalone === true) return true;
+      } catch (e) {}
+      return false;
+    }
+
+    // 지금 이 화면이 어떤 환경인지(아이폰/안드로이드/카톡·네이버 등 인앱 브라우저)
+    function getInstallEnv() {
+      const ua = navigator.userAgent || '';
+      const isIOS = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      const isAndroid = /Android/.test(ua);
+      let inApp = '';
+      if (/KAKAOTALK/i.test(ua)) inApp = 'kakao';
+      else if (/NAVER\(inapp/i.test(ua)) inApp = 'naver';
+      else if (/Instagram/i.test(ua)) inApp = 'instagram';
+      else if (/FBAN|FBAV|FB_IAB/i.test(ua)) inApp = 'facebook';
+      else if (/Line\//i.test(ua)) inApp = 'line';
+      return { isIOS, isAndroid, isMobile: isIOS || isAndroid, inApp };
+    }
+
+    function isInstallBannerDismissed() {
+      try { return localStorage.getItem(INSTALL_DISMISS_KEY) === '1'; } catch (e) { return false; }
+    }
+    function markInstallBannerDismissed() {
+      try { localStorage.setItem(INSTALL_DISMISS_KEY, '1'); } catch (e) {}
+    }
+
+    // 배너 문구·버튼 이름은 기기·설치 지원 여부에 맞춘다
+    function updateInstallBannerText() {
+      const env = getInstallEnv();
+      const subEl = document.getElementById('installBannerSub');
+      const labelEl = document.getElementById('installBannerBtnLabel');
+      let sub = '홈 화면에 추가하면 앱처럼 바로 열려요';
+      let label = '설치 방법';
+      if (env.inApp) {
+        sub = '지금은 인앱 브라우저예요 · 브라우저로 열어야 설치돼요';
+        label = '설치 방법';
+      } else if (env.isIOS) {
+        sub = '아래 공유 버튼 → 홈 화면에 추가';
+        label = '홈 화면 추가';
+      } else if (env.isAndroid) {
+        sub = '홈 화면에 추가하면 앱처럼 바로 열려요';
+      }
+      if (deferredInstallPrompt) label = '앱 설치';
+      if (subEl) subEl.textContent = sub;
+      if (labelEl) labelEl.textContent = label;
+    }
+
+    function renderInstallBanner() {
+      const el = document.getElementById('installBanner');
+      if (!el) return;
+      updateInstallBannerText();
+      const show = installBannerActive && !isInstallBannerDismissed() && !isAppInstalledOrStandalone();
+      el.classList.toggle('hidden', !show);
+    }
+
+    // 공유 딥링크로 상세가 열렸을 때만 호출된다
+    function showInstallBannerForSharedPlace() {
+      installBannerActive = true;
+      renderInstallBanner();
+    }
+
+    function dismissInstallBanner() {
+      markInstallBannerDismissed();
+      installBannerActive = false;
+      renderInstallBanner();
+    }
+
+    async function handleInstallBannerClick() {
+      if (deferredInstallPrompt) {
+        const promptEvent = deferredInstallPrompt;
+        deferredInstallPrompt = null;
+        try {
+          promptEvent.prompt();
+          const choice = await promptEvent.userChoice;
+          if (choice && choice.outcome === 'accepted') {
+            markInstallBannerDismissed();
+            installBannerActive = false;
+            renderInstallBanner();
+            return;
+          }
+        } catch (e) {}
+        // 설치 창을 닫은 경우: 배너는 둔 직 상태로 안내만 바꿔 둔다
+        updateInstallBannerText();
+        return;
+      }
+      openInstallHelpSheet();
+    }
+
+    // 브라우저가 설치 창을 못 띄우는 환경(아이폰·카톡 인앱·이미 설치)의 단계별 안내
+    function openInstallHelpSheet() {
+      const modal = document.getElementById('installHelpModal');
+      const stepsEl = document.getElementById('installHelpSteps');
+      const noteEl = document.getElementById('installHelpNote');
+      const browserBtn = document.getElementById('installHelpOpenBrowserBtn');
+      if (!modal || !stepsEl) return;
+
+      const env = getInstallEnv();
+      const inAppNames = { kakao: '카카오톡', naver: '네이버 앱', instagram: '인스타그램', facebook: '페이스북', line: '라인' };
+      const steps = [];
+      let note = '';
+      let canOpenBrowser = false;
+
+      if (env.inApp) {
+        note = `지금은 ${inAppNames[env.inApp]} 안에서 열려 있어 설치 메뉴가 보이지 않아요.`;
+        steps.push('오른쪽 위(또는 아래) <b>⋮</b> → <b>다른 브라우저로 열기</b>를 눌러 주세요');
+        if (env.inApp === 'kakao') canOpenBrowser = true;
+      }
+
+      if (env.isIOS) {
+        steps.push('브라우저 아래쪽 <b>공유</b> 버튼(⬆️)을 눌러 주세요');
+        steps.push('목록에서 <b>홈 화면에 추가</b>를 선택해 주세요');
+        steps.push('오른쪽 위 <b>추가</b>를 누르면 홈 화면에 생겨요');
+      } else if (env.isAndroid) {
+        steps.push('Chrome 오른쪽 위 <b>⋮</b> 메뉴를 눌러 주세요');
+        steps.push('<b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 선택해 주세요');
+        steps.push('<b>설치</b>를 누르면 홈 화면에 급똥 아이콘이 생겨요');
+      } else {
+        steps.push('주소창 오른쪽의 <b>설치</b> 아이콘(⊕)을 눌러 주세요');
+        steps.push('<b>설치</b>를 누르면 다른 앱처럼 따로 창이 열려요');
+      }
+
+      stepsEl.innerHTML = steps.map((s, i) => `
+        <div class="flex items-start gap-2">
+          <span class="w-5 h-5 shrink-0 rounded-full bg-rose-100 text-rose-600 text-[10px] font-black flex items-center justify-center mt-0.5">${i + 1}</span>
+          <p class="flex-1 text-xs font-bold text-slate-700 leading-relaxed">${s}</p>
+        </div>`).join('');
+
+      if (noteEl) {
+        noteEl.textContent = note;
+        noteEl.classList.toggle('hidden', !note);
+      }
+      if (browserBtn) browserBtn.classList.toggle('hidden', !canOpenBrowser);
+
+      // 이미 설치돼 있으면 "그냥 닫으셔도 돼요" 안내를 더한다
+      if (isAppInstalledOrStandalone() && noteEl) {
+        noteEl.textContent = '이미 급똥 앱이 설치되어 있어요. 홈 화면의 급똥 아이콘으로 열면 돼요.';
+        noteEl.classList.remove('hidden');
+      }
+
+      modal.classList.remove('hidden');
+    }
+
+    function closeInstallHelpSheet() {
+      const modal = document.getElementById('installHelpModal');
+      if (modal) modal.classList.add('hidden');
+    }
+
+    // 카톡 인앱 브라우저에서 기본 브라우저(Safari/Chrome)로 넘긴다
+    function openInExternalBrowser() {
+      try {
+        location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href);
+      } catch (e) {
+        showToast('오른쪽 위 ⋮ → 다른 브라우저로 열기를 눌러 주세요.');
+      }
     }
 
     // 1) 인트로 2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
@@ -3048,6 +3281,7 @@
       selectedPharmacyVoteTag = '';
       renderPlaceReviews(item.id);
       modal.classList.remove('hidden');
+      renderInstallBanner(); // 공유 딥링크로 열린 상세에서만 설치 배너가 보인다
     }
 
     // 공유받은 장소를 지도에 띄우고 상세 화면까지 연다 — 위치 권한과 상관없이 동작해야 한다
@@ -3074,6 +3308,8 @@
       renderMapMarkers();
       deepLinkDetailOpened = true;
       openSelectedDetailModal();
+      // 카톡으로 받은 링크로 처음 온 방문자에게 "앱 설치"도 함께 권한다
+      showInstallBannerForSharedPlace();
       if (!options.silent) showToast(`공유받은 「${item.name}」 안내를 열었습니다.`);
     }
 
@@ -3082,6 +3318,7 @@
       if (modal) modal.classList.add('hidden');
       // 공유받은 장소는 상세를 닫으면 고정을 풀어, 이후에는 평소처럼 내 주변 목록을 쓴다
       deepLinkPlace = null;
+      installBannerActive = false;
     }
 
     function toggleDetailReviewDrawer() {
