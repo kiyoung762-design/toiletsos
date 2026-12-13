@@ -4090,10 +4090,65 @@
 
     // =========================================================================
     // 인앱 도보 / 자동차 경로 안내 (OSRM 무료 실도로 경로 + 직선 폴백)
+    // 경로선은 바깥 그림자 + 흰 테두리 + 본선의 다중선으로 그린다
+    //   · 도보 = 녹색, 차량 = 파란색  (테두리 덕분에 어떤 지도 위에서도 또렷하게 보인다)
+    //   · 지도 줌에 따라 굵기가 자연스럽게 바뀐다
     // =========================================================================
     let activeInAppRoute = null;
-    let routePolylineObj = null;
+    let routeHaloObj = null;          // 바깥 그림자(가장 아래)
+    let routeCasingObj = null;        // 흰 테두리(중간)
+    let routePolylineObj = null;      // 본선(맨 위)
     let routeDestOverlay = null;
+    let routeLastPath = null;
+    let routeZoomBoundKakao = false;
+    let routeZoomBoundLeaflet = false;
+
+    const ROUTE_STYLE = {
+      walk:  { core: '#059669', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: true  },
+      drive: { core: '#2563eb', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: false }
+    };
+
+    // 지도 줌 → 경로선 굵기 (가까우면 굵게, 멀면 가늘게)
+    function getRouteStrokeWeights() {
+      let z = 16;
+      if (mapEngine === 'kakao' && kakaoMap && typeof kakaoMap.getLevel === 'function') {
+        z = 20 - kakaoMap.getLevel();   // 카카오 level 3(가까움) → 17, level 8 → 12
+      } else if (leafletMap && typeof leafletMap.getZoom === 'function') {
+        z = leafletMap.getZoom();
+      }
+      if (z >= 16) return { core: 8, casing: 13 };
+      if (z >= 14) return { core: 7, casing: 12 };
+      return { core: 6, casing: 10 };
+    }
+
+    function applyRouteWeights() {
+      if (!routeLastPath) return;
+      const w = getRouteStrokeWeights();
+      try {
+        if (mapEngine === 'kakao') {
+          if (routeHaloObj && routeHaloObj.setOptions) routeHaloObj.setOptions({ strokeWeight: w.casing + 3 });
+          if (routeCasingObj && routeCasingObj.setOptions) routeCasingObj.setOptions({ strokeWeight: w.casing });
+          if (routePolylineObj && routePolylineObj.setOptions) routePolylineObj.setOptions({ strokeWeight: w.core });
+        } else {
+          if (routeHaloObj && routeHaloObj.setStyle) routeHaloObj.setStyle({ weight: w.casing + 3 });
+          if (routeCasingObj && routeCasingObj.setStyle) routeCasingObj.setStyle({ weight: w.casing });
+          if (routePolylineObj && routePolylineObj.setStyle) routePolylineObj.setStyle({ weight: w.core });
+        }
+      } catch (e) {}
+    }
+
+    // 지도 엔진별로 줌 변경을 한 번만 구독한다
+    function bindRouteZoomWatcher() {
+      try {
+        if (mapEngine === 'kakao' && kakaoMap && window.kakao && kakao.maps.event && !routeZoomBoundKakao) {
+          kakao.maps.event.addListener(kakaoMap, 'zoom_changed', applyRouteWeights);
+          routeZoomBoundKakao = true;
+        } else if (mapEngine !== 'kakao' && leafletMap && !routeZoomBoundLeaflet) {
+          leafletMap.on('zoomend', applyRouteWeights);
+          routeZoomBoundLeaflet = true;
+        }
+      } catch (e) {}
+    }
 
     async function startInAppRoute(mode = 'walk') {
       if (!selectedRestroom) {
@@ -4154,20 +4209,46 @@
 
     function drawInAppRouteOnMap(latLngList, mode) {
       clearRouteVisuals();
-      const strokeColor = mode === 'walk' ? '#059669' : '#2563eb';
+      const style = ROUTE_STYLE[mode] || ROUTE_STYLE.walk;
+      const w = getRouteStrokeWeights();
       const dest = latLngList[latLngList.length - 1];
       const destPinHtml = `<div style="position:relative;display:flex;flex-direction:column;align-items:center;">
-        <div style="background:${strokeColor};color:#fff;font-size:11px;font-weight:900;padding:4px 9px;border-radius:9999px;border:2px solid #fff;box-shadow:0 4px 12px rgba(0,0,0,0.35);white-space:nowrap;">🏁 ${selectedRestroom?.name || '도착'}</div>
+        <div style="background:${style.core};color:#fff;font-size:11px;font-weight:900;padding:4px 9px;border-radius:9999px;border:2.5px solid #fff;box-shadow:0 6px 16px rgba(15,23,42,0.35);white-space:nowrap;">🏁 ${selectedRestroom?.name || '도착'}</div>
       </div>`;
+
+      routeLastPath = latLngList.slice();
+      bindRouteZoomWatcher();
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         const linePath = latLngList.map(([lat, lng]) => new kakao.maps.LatLng(lat, lng));
+        // 아래 → 위 순서: 그림자 · 흰 테두리 · 본선
+        routeHaloObj = new kakao.maps.Polyline({
+          path: linePath,
+          strokeWeight: w.casing + 3,
+          strokeColor: style.halo,
+          strokeOpacity: 0.9,
+          strokeStyle: 'solid',
+          zIndex: 39
+        });
+        routeHaloObj.setMap(kakaoMap);
+
+        routeCasingObj = new kakao.maps.Polyline({
+          path: linePath,
+          strokeWeight: w.casing,
+          strokeColor: style.casing,
+          strokeOpacity: 0.97,
+          strokeStyle: 'solid',
+          zIndex: 40
+        });
+        routeCasingObj.setMap(kakaoMap);
+
         routePolylineObj = new kakao.maps.Polyline({
           path: linePath,
-          strokeWeight: 6,
-          strokeColor,
-          strokeOpacity: 0.9,
-          strokeStyle: mode === 'walk' ? 'shortdash' : 'solid'
+          strokeWeight: w.core,
+          strokeColor: style.core,
+          strokeOpacity: 1,
+          strokeStyle: mode === 'walk' ? 'dash' : 'solid',
+          zIndex: 41
         });
         routePolylineObj.setMap(kakaoMap);
 
@@ -4183,11 +4264,16 @@
         linePath.forEach((p) => bounds.extend(p));
         kakaoMap.setBounds(bounds, 70, 50, 120, 50);
       } else if (leafletMap) {
+        // 아래 → 위 순서: 그림자 · 흰 테두리 · 본선
+        routeHaloObj = L.polyline(latLngList, {
+          color: style.halo, weight: w.casing + 3, opacity: 0.9, lineCap: 'round', lineJoin: 'round'
+        }).addTo(leafletMap);
+        routeCasingObj = L.polyline(latLngList, {
+          color: style.casing, weight: w.casing, opacity: 0.97, lineCap: 'round', lineJoin: 'round'
+        }).addTo(leafletMap);
         routePolylineObj = L.polyline(latLngList, {
-          color: strokeColor,
-          weight: 6,
-          opacity: 0.9,
-          dashArray: mode === 'walk' ? '8, 8' : null
+          color: style.core, weight: w.core, opacity: 1, lineCap: 'round', lineJoin: 'round',
+          dashArray: mode === 'walk' ? '10, 9' : null
         }).addTo(leafletMap);
 
         const icon = L.divIcon({ html: destPinHtml, className: '', iconAnchor: [40, 28] });
@@ -4198,6 +4284,14 @@
 
     function clearRouteVisuals() {
       try {
+        if (routeHaloObj) {
+          if (mapEngine === 'kakao' && routeHaloObj.setMap) routeHaloObj.setMap(null);
+          else if (routeHaloObj.remove) routeHaloObj.remove();
+        }
+        if (routeCasingObj) {
+          if (mapEngine === 'kakao' && routeCasingObj.setMap) routeCasingObj.setMap(null);
+          else if (routeCasingObj.remove) routeCasingObj.remove();
+        }
         if (routePolylineObj) {
           if (mapEngine === 'kakao' && routePolylineObj.setMap) routePolylineObj.setMap(null);
           else if (routePolylineObj.remove) routePolylineObj.remove();
@@ -4207,8 +4301,11 @@
           else if (routeDestOverlay.remove) routeDestOverlay.remove();
         }
       } catch (e) {}
+      routeHaloObj = null;
+      routeCasingObj = null;
       routePolylineObj = null;
       routeDestOverlay = null;
+      routeLastPath = null;
     }
 
     function stopInAppRoute() {
