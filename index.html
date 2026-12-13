@@ -775,7 +775,7 @@
 
   <!-- ⚡ 긴급 모드 오버레이: 가장 가까운 화장실 하나만 크게 (목록 없음) -->
   <div id="emergencyOverlay" class="hidden fixed inset-0 z-[95] flex-col text-white" style="background: linear-gradient(180deg, #e11d48 0%, #dc2626 55%, #ea580c 100%);">
-    <div class="flex items-center justify-between px-4 pt-4 pb-1">
+    <div class="flex items-center justify-between px-4 pt-4 pb-1 w-full max-w-md mx-auto">
       <div class="flex items-center gap-1.5">
         <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
         <span class="text-[13px] font-black tracking-widest">긴급 모드</span>
@@ -786,14 +786,14 @@
     </div>
 
     <!-- 찾는 중 -->
-    <div id="emergencyFinding" class="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center">
+    <div id="emergencyFinding" class="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center w-full max-w-md mx-auto">
       <div class="w-16 h-16 rounded-full border-4 border-white/25 border-t-white animate-spin"></div>
       <p class="text-xl font-black leading-snug">가장 가까운 화장실을<br />찾고 있어요</p>
       <p id="emergencyFindingSub" class="text-xs font-bold text-white/85">위치 확인 중…</p>
     </div>
 
     <!-- 결과: 이름 · 거리 · 예상 도보 시간 · 도보 경로 버튼 하나 -->
-    <div id="emergencyResult" class="hidden flex-1 flex-col justify-center px-5 pb-4">
+    <div id="emergencyResult" class="hidden flex-1 flex-col justify-center px-5 pb-4 w-full max-w-md mx-auto">
       <p class="text-xs font-black text-white/85 tracking-wide">🚻 가장 가까운 화장실</p>
       <h2 id="emergencyName" class="text-[30px] leading-tight font-black mt-1.5 break-keep">-</h2>
       <p id="emergencyAddress" class="text-[12px] font-bold text-white/80 mt-1 truncate">-</p>
@@ -818,7 +818,7 @@
       <p class="mt-2.5 text-center text-[11px] font-bold text-white/70">앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요</p>
     </div>
 
-    <p class="px-6 pb-5 text-center text-[11px] font-bold text-white/70 leading-relaxed">
+    <p class="px-6 pb-5 text-center text-[11px] font-bold text-white/70 leading-relaxed w-full max-w-md mx-auto">
       위치 권한이 없으면 자동으로 동네 이름 검색으로 넘어갑니다
     </p>
   </div>
@@ -3325,6 +3325,12 @@
       // 지금 열려 있는 곳을 먼저 고른다 (없으면 가장 가까운 곳을 안내하되 명시)
       const openNow = candidates.filter((item) => !isRestroomCurrentlyClosed(item, 'restroom'));
       const best = openNow[0] || candidates[0];
+      // 데이터가 없는 지역(해외 등)에서 엉뚝한 먼 곳을 보여주지 않는다
+      if (!best || best.distance > 30000) {
+        emergencyState.best = null;
+        setEmergencyFinding(true, '주변에서 화장실 정보를 찾지 못했어요 · 동네 이름으로 찾아보세요');
+        return;
+      }
       renderEmergencyResult(best, fresh, !openNow.length);
     }
 
