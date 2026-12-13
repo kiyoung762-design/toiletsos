@@ -2889,6 +2889,8 @@
     function closeDetailModal() {
       const modal = document.getElementById('detailModal');
       if (modal) modal.classList.add('hidden');
+      // 공유받은 장소는 상세를 닫으면 고정을 풀어, 이후에는 평소처럼 내 주변 목록을 쓴다
+      deepLinkPlace = null;
     }
 
     function toggleDetailReviewDrawer() {
