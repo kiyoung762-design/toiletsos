@@ -2291,8 +2291,8 @@
     // =========================================================================
     // 행정안전부 공중·개방화장실 공공데이터 (0.1도 격자 지역 타일)
     // ---------------------------------------------------------------------
-    // data/rr/{위도*10}_{경도*10}.json 파일을 현재 위치의 타일 + 주변 8타일만 받아온다.
-    // 카카오 검색결과와 50m 이내·이름 유사하면 카카오 쪽(전화·플레이스 정보 포함)을 남긴다.
+    // data/rr/{위도*10}_{경도*10}.json 파일을 현재 위치를 덮는 격자 타일만 받아온다.
+    // 카카오 검색결과와 같은 곳으로 보이면(이름 같고 45m 이내) 공공데이터를 남기고 카카오 쪽을 지운다.
     // =========================================================================
     const PUBLIC_TILE_CELL = 0.1;
     const publicTileCache = new Map();
@@ -2593,27 +2593,59 @@
         await Promise.all(tasks);
       }
 
-      // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 카카오 쪽을 남긴다
+      // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 **공공데이터 쪽을 남긴다**
+      // (예전에는 전화·플레이스 정보가 있는 카카오를 남겼는데, 같은 화장실이 두 곳으로 보여 '공공데이터만' 보이게 바꿈)
       try {
         const pubList = await loadPublicRestroomsNearby(lat, lng, Math.min(searchRadius, 15000));
         const pubRadiusLimit = Math.min(searchRadius, 15000) + 500;
         const nameCore = (s) => (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
-        pubList.forEach((p) => {
-          const dist = calcDistanceMeters(lat, lng, p.lat, p.lng);
+        // 카카오에만 있던 정보 보강용 — 공공데이터는 전화번호가 없고, 카카오 영업시간은
+        // 키워드 검색에 없는 값을 앱이 추정해 넣은 것이라 공공데이터의 실제 운영시간을 덮지 않는다.
+        const hasRealPhone = (v) => /^[0-9]/.test((v || '').trim());
+        pubList.forEach((raw) => {
+          const dist = calcDistanceMeters(lat, lng, raw.lat, raw.lng);
           if (dist > pubRadiusLimit) return;
-          const coreP = nameCore(p.name);
-          // 중복으로 보는 기준을 좁힌다: 이름이 완전히 같고 45m 이내일 때만 같은 곳.
+          if (collected.has(raw.id)) return; // 같은 타일 항목을 두 번 넣지 않는다
+          const coreP = nameCore(raw.name);
+          // 같은 곳으로 보는 기준: 이름이 완전히 같고 45m 이내.
           // '서울숲 화장실'과 '서울숲 습지생태원 화장실'처럼 이름이 다르면 같은 공원 안의 다른 화장실이므로 그대로 남긴다.
-          const isDup = Array.from(collected.values()).some((ex) => {
-            const d = calcDistanceMeters(ex.lat, ex.lng, p.lat, p.lng);
-            if (d <= 5) return true; // 좌표까지 같은 한 곳을 두 번 넣은 경우
-            if (d > 45) return false;
+          // 이름이 '공중화장실'처럼 일반명뿐이면 이름으로 구분할 수 없으니 25m 이내만 같은 곳으로 본다.
+          // 카카오 항목은 이름이 달라도 10m 안이면 같은 자리(주유소 브랜드명 차이, '이마트'/'이마트 봉선점' 등)로 보고,
+          // 공공데이터끼리는 이름이 같을 때만 접어 같은 건물의 다른 화장실을 지우지 않는다.
+          const isSameSpot = (ex, d) => {
             const coreE = nameCore(ex.name);
-            return !!coreP && !!coreE && coreE === coreP;
-          });
-          if (isDup) return;
-          p.distance = dist;
-          collected.set(p.id, p);
+            const sameName = !!coreP && !!coreE && coreP === coreE && d <= 45;
+            const genericClose = (!coreP || !coreE) && d <= 25;
+            return sameName || genericClose || (!ex.isPublicData && d <= 10);
+          };
+          let dupPublic = false;
+          const info = {};
+          // 타일이 수천 곳이면 전체 비교가 느려지므로, 50m 상자 안에 드는 후보만 정확한 거리를 잰다
+          const cosLat = Math.cos((raw.lat * Math.PI) / 180);
+          for (const ex of collected.values()) {
+            const dLatM = (ex.lat - raw.lat) * 111320;
+            if (Math.abs(dLatM) > 50) continue;
+            const dLngM = (ex.lng - raw.lng) * 111320 * cosLat;
+            if (dLatM * dLatM + dLngM * dLngM > 2500) continue;
+            const d = calcDistanceMeters(ex.lat, ex.lng, raw.lat, raw.lng);
+            if (!isSameSpot(ex, d)) continue;
+            if (ex.isPublicData) {
+              dupPublic = true; // 공공데이터끼리 같은 곳이면 먼저 들어온 하나만 남긴다
+              break; // 나머지는 이 항목을 넣지 않아도 되므로 더 볼 필요 없다
+            }
+            // 겹친 카카오 결과는 지우고, 이름이 같은 곳일 때만 카카오에 없던 전화번호·안내를 옮겨 붙인다
+            // (이름이 다른데 좌표만 가까운 곳의 전화번호를 가져오면 엉뚱한 번호가 붙는다)
+            collected.delete(ex.id);
+            const coreE = nameCore(ex.name);
+            const nameMatched = !!coreP && !!coreE && coreP === coreE && d <= 45;
+            if (!nameMatched) continue;
+            if (!hasRealPhone(raw.phone) && hasRealPhone(ex.phone)) info.phone = ex.phone.trim();
+            if (!raw.restroomLocationHint && ex.restroomLocationHint) info.restroomLocationHint = ex.restroomLocationHint;
+          }
+          if (dupPublic) return;
+          const item = Object.keys(info).length ? Object.assign({}, raw, info) : raw;
+          item.distance = dist;
+          collected.set(item.id, item);
         });
       } catch (e) {
         console.warn('[급똥] 공공데이터 타일 병합 실패', e);
