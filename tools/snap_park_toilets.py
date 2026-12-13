@@ -16,6 +16,8 @@
      '위치가 잘못되면 안 된다'는 원칙에 따라 정확도만 취한다)
   바뀐 좌표는 타일 파일에 직접 쓴다. 스크립트는 이어서 다시 돌릴 수 있고,
   --dry-run 으로 미리보기, --bbox 로 범위를 좁힐 수 있다(전국도 가능).
+  범위를 나눠 여러 번 돌릴 때는 SNAP_REPORT=tmp/band1.json 처럼 결과 파일을 따로
+  두고 마지막에 합친다(한 번 돌릴 때마다 결과 파일을 새로 쓴다).
 
 실행 순서
   python3 tools/build_rr_tiles.py      # 타일 생성
@@ -44,7 +46,7 @@ HEADERS = {
 }
 BASE = os.path.dirname(os.path.abspath(__file__))
 TILE_DIR = os.path.join(BASE, '../data/rr')
-REPORT = os.path.join(BASE, '../data/park-snap-report.json')
+REPORT = os.environ.get('SNAP_REPORT') or os.path.join(BASE, '../data/park-snap-report.json')
 
 GAP = float(os.environ.get('SNAP_GAP', '0.13'))     # 요청 간 최소 간격(초)
 RADIUS = int(os.environ.get('SNAP_RADIUS', '100'))  # 스냅 탐색 반경(m) — 보수적으로 100m
