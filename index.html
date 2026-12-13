@@ -2057,10 +2057,11 @@
       // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 카카오 쪽을 남긴다
       try {
         const pubList = await loadPublicRestroomsNearby(lat, lng);
+        const pubRadiusLimit = Math.min(searchRadius, 15000) + 500;
         const nameCore = (s) => (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
         pubList.forEach((p) => {
           const dist = calcDistanceMeters(lat, lng, p.lat, p.lng);
-          if (dist > radiusVal + 500) return;
+          if (dist > pubRadiusLimit) return;
           const coreP = nameCore(p.name);
           const isDup = Array.from(collected.values()).some((ex) => {
             const d = calcDistanceMeters(ex.lat, ex.lng, p.lat, p.lng);
@@ -2075,7 +2076,9 @@
           p.distance = dist;
           collected.set(p.id, p);
         });
-      } catch (e) {}
+      } catch (e) {
+        console.warn('[급똥] 공공데이터 타일 병합 실패', e);
+      }
 
       allRestrooms = Array.from(collected.values());
       renderAllUI();
