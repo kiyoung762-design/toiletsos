@@ -4044,7 +4044,7 @@
         const meters = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, r.lat, r.lng);
         if (Number.isFinite(meters)) {
           distanceLine = meters < 1500
-            ? `도보 ${Math.max(1, Math.round(meters / 67))}분`
+            ? `도보 ${Math.max(1, Math.round(meters / (WALK_SPEED_MPS * 60)))}분`
             : `${formatDistanceText(meters)} 거리`;
         }
       }
@@ -4187,8 +4187,8 @@
       updateShareSheetPreview();
 
       const straight = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, r.lat, r.lng);
-      const estWalk = Math.max(60, (straight * 1.3) / 1.2);
-      const estDrive = Math.max(90, (straight * 1.25) / 8.5);
+      const estWalk = Math.max(60, (straight * 1.3) / WALK_SPEED_MPS);
+      const estDrive = Math.max(90, (straight * 1.25) / DRIVE_SPEED_MPS);
 
       if (!hasGrantedLocation || !Number.isFinite(straight)) {
         shareSheetState.loading = false;
@@ -4198,24 +4198,15 @@
       }
       shareSheetState.noLocation = false;
 
-      const fetchOne = async (profile) => {
-        try {
-          const res = await fetch(`https://router.project-osrm.org/route/v1/${profile}/${currentUserPos.lng},${currentUserPos.lat};${r.lng},${r.lat}?overview=false`);
-          if (!res.ok) return null;
-          const json = await res.json();
-          const rt = json.routes && json.routes[0];
-          if (!rt) return null;
-          return profile === 'foot' ? rt.distance / 1.25 : rt.duration;
-        } catch (e) {
-          return null;
-        }
-      };
-
-      const [walkSec, driveSec] = await Promise.all([fetchOne('foot'), fetchOne('driving')]);
+      // 도보는 보행 전용 서버, 차량은 차량 서버에서 실제 경로 시간을 받는다
+      const [walkRoute, driveRoute] = await Promise.all([
+        fetchRouteGeometry('walk', currentUserPos.lat, currentUserPos.lng, r.lat, r.lng, { overview: false }),
+        fetchRouteGeometry('drive', currentUserPos.lat, currentUserPos.lng, r.lat, r.lng, { overview: false })
+      ]);
       // 그사이 다른 장소를 열었거나 시트를 닫았으면 늦게 온 값은 버린다
       if (!selectedRestroom || selectedRestroom.id !== r.id) return;
-      shareSheetState.walkSec = Number.isFinite(walkSec) ? walkSec : estWalk;
-      shareSheetState.driveSec = Number.isFinite(driveSec) ? driveSec : estDrive;
+      shareSheetState.walkSec = walkRoute ? walkRoute.duration : estWalk;
+      shareSheetState.driveSec = driveRoute ? driveRoute.duration : estDrive;
       shareSheetState.loading = false;
       updateShareSheetPreview();
     }
@@ -4363,6 +4354,9 @@
       walk:  { core: '#059669', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: true  },
       drive: { core: '#2563eb', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: false }
     };
+    // 서버가 소요 시간을 주지 않을 때만 쓰는 보정 속도 (도보 1.25m/s = 분당 75m, 차량 8.5m/s)
+    const WALK_SPEED_MPS = 1.25;
+    const DRIVE_SPEED_MPS = 8.5;
 
     // 지도 줌 → 경로선 굵기 (가까우면 굵게, 멀면 가늘게)
     function getRouteStrokeWeights() {
@@ -4406,6 +4400,55 @@
       } catch (e) {}
     }
 
+    // =========================================================================
+    // 경로 탐색 (OSRM) — 도보/차량 경로 서버가 다르다
+    // -------------------------------------------------------------------------
+    // 공용 데모 서버(router.project-osrm.org)는 /route/v1/foot·/bike 로 요청해도
+    // 차량 경로를 그대로 돌려준다 (실제 호출 확인: driving·foot·bike의 distance·
+    // duration·geometry가 완전히 같았음). 그래서 도보 경로는 보행 전용 서버
+    // (FOSSGIS routing.openstreetmap.de)에서 받아야 일방통행·골목·계단이 반영된
+    // 진짜 보행 경로가 나온다.
+    // =========================================================================
+    function getOsrmEndpoints(mode) {
+      if (mode === 'drive') {
+        return [
+          'https://router.project-osrm.org/route/v1/driving',              // 차량(빠르고 안정적)
+          'https://routing.openstreetmap.de/routed-car/route/v1/driving'   // 예비 차량 서버
+        ];
+      }
+      return ['https://routing.openstreetmap.de/routed-foot/route/v1/foot'];
+    }
+
+    async function fetchRouteGeometry(mode, startLat, startLng, endLat, endLng, opts = {}) {
+      const overview = opts.overview || 'full';
+      const speed = mode === 'drive' ? DRIVE_SPEED_MPS : WALK_SPEED_MPS;
+      for (const base of getOsrmEndpoints(mode)) {
+        const url = `${base}/${startLng},${startLat};${endLng},${endLat}?overview=${overview}` +
+          (overview === 'full' ? '&geometries=geojson' : '');
+        let timer = null;
+        try {
+          const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+          if (ctrl) timer = setTimeout(() => ctrl.abort(), 8000);
+          const res = await fetch(url, ctrl ? { signal: ctrl.signal } : undefined);
+          if (timer) clearTimeout(timer);
+          if (!res.ok) continue;
+          const json = await res.json();
+          const rt = json.routes && json.routes[0];
+          if (!rt || !Number.isFinite(rt.distance)) continue;
+          let coords = null;
+          if (overview === 'full') {
+            if (!rt.geometry || !Array.isArray(rt.geometry.coordinates)) continue;
+            coords = rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+          }
+          const duration = Number.isFinite(rt.duration) && rt.duration > 0 ? rt.duration : rt.distance / speed;
+          return { coords, distance: rt.distance, duration, endpoint: base };
+        } catch (e) {
+          if (timer) clearTimeout(timer);
+        }
+      }
+      return null;
+    }
+
     async function startInAppRoute(mode = 'walk') {
       if (!selectedRestroom) {
         showToast('먼저 안내받을 장소를 선택해 주세요.');
@@ -4437,28 +4480,28 @@
 
       let coords = [[startLat, startLng], [endLat, endLng]];
       let distMeters = calcDistanceMeters(startLat, startLng, endLat, endLng);
-      let durationSec = mode === 'walk' ? distMeters / 1.2 : distMeters / 8.5;
+      let durationSec = distMeters / (mode === 'walk' ? WALK_SPEED_MPS : DRIVE_SPEED_MPS);
 
+      let routeReal = false;
       try {
-        const profile = mode === 'walk' ? 'foot' : 'driving';
-        const res = await fetch(`https://router.project-osrm.org/route/v1/${profile}/${startLng},${startLat};${endLng},${endLat}?overview=full&geometries=geojson`);
-        if (res.ok) {
-          const json = await res.json();
-          if (json.routes && json.routes[0]) {
-            const rt = json.routes[0];
-            distMeters = rt.distance;
-            durationSec = mode === 'walk' ? rt.distance / 1.25 : rt.duration;
-            coords = rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
-          }
+        // 도보는 보행 전용 서버(진짜 인도 경로), 차량은 차량 서버에서 받는다
+        const got = await fetchRouteGeometry(mode, startLat, startLng, endLat, endLng);
+        if (got) {
+          routeReal = true;
+          distMeters = got.distance;
+          durationSec = got.duration;
+          coords = got.coords;
         }
       } catch (e) {}
 
       const mins = Math.max(1, Math.round(durationSec / 60));
       document.getElementById('inAppRouteDuration').textContent = `약 ${mins}분`;
       document.getElementById('inAppRouteDistance').textContent = formatDistanceText(distMeters);
-      document.getElementById('inAppRouteSubInfo').textContent = mode === 'walk'
-        ? `도보 기준 · ${selectedRestroom.address || '목적지 안내중'}`
-        : `차량 기준 · ${selectedRestroom.address || '목적지 안내중'}`;
+      // 실제 경로를 못 받으면 직선으로 그린 것이므로 그렇다고 밝힌다
+      const baseLabel = mode === 'walk'
+        ? (routeReal ? '도보 인도 기준' : '도보 직선 기준')
+        : (routeReal ? '차량 도로 기준' : '차량 직선 기준');
+      document.getElementById('inAppRouteSubInfo').textContent = `${baseLabel} · ${selectedRestroom.address || '목적지 안내중'}`;
 
       drawInAppRouteOnMap(coords, mode);
     }
