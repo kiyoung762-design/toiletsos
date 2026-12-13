@@ -235,6 +235,23 @@
     </div>
   </header>
 
+  <!-- 카카오톡·네이버 등 인앱 브라우저: GPS가 막히는 환경이라 바로 대안을 준다 -->
+  <div id="inAppBrowserBar" class="hidden shrink-0 bg-slate-900 text-white px-3 pt-2 pb-2 z-30">
+    <div class="flex items-center gap-2">
+      <span class="text-sm shrink-0">📵</span>
+      <p class="flex-1 text-[11px] font-bold leading-snug">
+        지금은 <span id="inAppBrowserName">앱</span> 안 브라우저예요 · GPS가 막힐 수 있어요
+      </p>
+      <button type="button" onclick="dismissInAppBrowserBar()" aria-label="안내 닫기" class="shrink-0 w-6 h-6 rounded-full bg-white/15 flex items-center justify-center active:scale-95">
+        <i class="fa-solid fa-xmark text-[10px]"></i>
+      </button>
+    </div>
+    <div class="flex gap-1.5 mt-1.5">
+      <button type="button" onclick="startManualLocationPick()" class="flex-1 bg-white text-slate-900 text-[11px] font-black py-1.5 rounded-lg active:scale-95">🗺️ 지도에서 내 위치 찍기</button>
+      <button type="button" onclick="handleInAppBrowserAction()" id="inAppBrowserBtn" class="shrink-0 bg-white/15 border border-white/25 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg active:scale-95">사파리로 열기</button>
+    </div>
+  </div>
+
   <!-- ===================================================================== -->
   <!-- 2. 메인 지도 및 PC 사이드바 레이아웃 -->
   <!-- ===================================================================== -->
@@ -299,6 +316,12 @@
           <div id="mapContainer"></div>
 
           <!-- 지도 상단 통합 플로팅 컨트롤 영역 -->
+          <div id="manualPickHint" class="hidden absolute top-2 left-2 right-2 z-40 items-center gap-2 bg-slate-900/95 text-white rounded-2xl px-3 py-2.5 shadow-2xl">
+            <span class="text-base shrink-0">👆</span>
+            <p class="flex-1 text-[11px] font-bold leading-snug">지도에서 지금 있는 곳을 한 번 눌러 주세요</p>
+            <button type="button" onclick="cancelManualLocationPick()" class="shrink-0 bg-white/20 text-white text-[11px] font-bold px-2.5 py-1.5 rounded-lg active:scale-95">취소</button>
+          </div>
+
           <div id="mapTopFloatingControls" class="absolute top-2.5 left-2 right-2 z-20 flex items-start justify-between gap-1.5 pointer-events-none">
             <!-- 좌측 영역: 6대 모드 전환 버튼 + 인앱 경로 안내 카드 -->
             <div class="flex flex-col items-start gap-2 min-w-0 flex-1 max-w-[calc(100%-46px)] sm:max-w-lg pointer-events-auto">
@@ -893,23 +916,37 @@
 
   <!-- 위치 권한 안내 + 동네명 직접 검색 모달 -->
   <div id="locationPermissionReminderModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-xs flex items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 text-center space-y-3">
+    <div class="bg-white rounded-3xl max-w-sm w-full p-5 shadow-2xl border border-slate-100 text-center space-y-3 max-h-[92vh] overflow-y-auto">
       <div class="w-12 h-12 rounded-2xl bg-red-100 text-red-600 flex items-center justify-center mx-auto text-xl">📍</div>
-      <h3 class="text-base font-black text-slate-900">위치 권한 허용 또는 동네 검색</h3>
-      <p class="text-xs text-slate-600 leading-relaxed">
-        브라우저 주소창 왼쪽 <b>자물쇠 → 위치 → 허용</b>을 켜주시거나, 아래에 <b>동네·역 이름</b>을 직접 입력해 주세요.
+      <h3 class="text-base font-black text-slate-900">위치를 알려주세요</h3>
+      <p id="locationReminderSub" class="text-xs text-slate-600 leading-relaxed">
+        GPS를 못 쓰는 환경(카톡·인앱 브라우저)이에요. 아래 두 가지 방법 중 편한 것을 고르면 모든 기능을 그대로 쓸 수 있어요.
       </p>
-      <div class="bg-slate-50 rounded-2xl p-2.5 text-[11px] text-slate-600 text-left space-y-1">
-        <p><b>• 안드로이드/아이폰:</b> 주소창 자물쇠 → 위치 허용 + 폰 상단 GPS 켜기</p>
-        <p><b>• 카톡/네이버 앱:</b> 우측 하단 <b>⋮ → 다른 브라우저(Chrome/Safari)로 열기</b></p>
+
+      <!-- ① 동네·역 이름 검색 -->
+      <div class="text-left rounded-2xl border border-slate-200 p-2.5 space-y-1.5">
+        <p class="text-[11px] font-black text-slate-800">① 동네·역 이름으로 찾기</p>
+        <form onsubmit="searchByManualRegionName(event)" class="flex gap-1.5">
+          <input id="manualRegionInput" type="text" placeholder="예: 강남역, 첨단, 쌍암공원" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
+          <button type="submit" class="bg-blue-600 text-white text-xs font-black px-3 py-2 rounded-xl shrink-0">찾기</button>
+        </form>
       </div>
-      <form onsubmit="searchByManualRegionName(event)" class="flex gap-1.5">
-        <input id="manualRegionInput" type="text" placeholder="예: 강남역, 첨단, 쌍암공원" class="flex-1 border border-slate-300 rounded-xl px-3 py-2 text-xs" />
-        <button type="submit" class="bg-blue-600 text-white text-xs font-black px-3 py-2 rounded-xl shrink-0">동네이동</button>
-      </form>
-      <div class="grid grid-cols-2 gap-2 pt-1">
-        <button onclick="dismissLocationReminder()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">지도 중심으로 찾기</button>
-        <button onclick="retryLocationFromReminder()" class="py-2.5 rounded-xl bg-red-600 text-white font-black text-xs shadow">위치 다시 시도</button>
+
+      <!-- ② 지도를 눌러 내 위치 찍기 -->
+      <div class="text-left rounded-2xl border border-slate-200 p-2.5 space-y-1.5">
+        <p class="text-[11px] font-black text-slate-800">② 지도를 눌러 내 위치 찍기</p>
+        <p class="text-[10.5px] text-slate-500 leading-snug">지도에서 지금 있는 곳을 한 번 누르면 그 자리를 내 위치로 보고 거리·주변 목록·길안내를 계산해요.</p>
+        <button type="button" onclick="startManualLocationPick()" class="w-full py-3 rounded-xl bg-slate-900 text-white text-xs font-black shadow active:scale-95">🗺️ 지도에서 내 위치 찍기</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="retryLocationFromReminder()" class="py-2.5 rounded-xl bg-red-600 text-white font-black text-xs shadow">위치 다시 시도 (GPS)</button>
+        <button type="button" onclick="dismissLocationReminder()" class="py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs">그냥 닫기</button>
+      </div>
+
+      <div class="space-y-1">
+        <button type="button" id="locationReminderOpenBrowserBtn" onclick="handleInAppBrowserAction()" class="hidden w-full py-2 rounded-xl bg-white border border-slate-200 text-slate-600 text-[11px] font-bold">사파리/크롬으로 열어 GPS 쓰기</button>
+        <p class="text-[10px] text-slate-400 leading-relaxed">브라우저 주소창 왼쪽 <b>자물쇠 → 위치 → 허용</b>을 켜면 GPS로 정확히 찾아요.</p>
       </div>
     </div>
   </div>
@@ -996,6 +1033,9 @@
       <button type="button" onclick="emergencyStartWalk()" class="mt-6 w-full py-5 rounded-3xl bg-white text-[#d8342f] font-black text-xl shadow-2xl active:scale-95 transition flex items-center justify-center gap-2">
         <span>🚶</span>
         <span>도보 경로 안내</span>
+      </button>
+      <button type="button" onclick="closeEmergencyMode(); startManualLocationPick();" class="mt-2 w-full py-3 rounded-2xl bg-white/15 border border-white/30 text-white text-xs font-bold active:scale-95">
+        📍 위치가 틀렸어요 · 지도에서 찍기
       </button>
       <p class="mt-2.5 text-center text-[11px] font-bold text-white/70">앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요</p>
     </div>
@@ -1357,6 +1397,8 @@
     let mapMarkers = [];
     let isCenterLockOnUser = true;
     let hasGrantedLocation = false;
+    let manualPosSet = false; // 지도를 눌러 직접 찍은 위치인지 (GPS 없이도 거리 계산에 사용)
+    let lastLocationAccuracy = null; // m 단위 (아이폰 '대략적 위치'만 켜면 수 km까지 나온다)
     let gpsWatchId = null;
 
     // =====================================================================
@@ -3398,7 +3440,7 @@
     // 2) GPS 좌표가 도착하면 그 기준으로 다시 계산해 덮어쓴다.
     // 위치 권한이 거부되면 기존 '동네 검색' 흐름(위치 안내 + 동네명 검색 모달)으로 넘긴다.
     // =========================================================================
-    let emergencyState = { best: null, seq: 0, fresh: false };
+    let emergencyState = { best: null, seq: 0, fresh: false, accuracy: null, timeoutId: null };
 
     function startEmergencyMode() {
       dismissIntroSplash();
@@ -3406,6 +3448,7 @@
       if (!overlay) return;
       emergencyState.best = null;
       emergencyState.fresh = false;
+      emergencyState.accuracy = null;
       emergencyState.seq += 1;
       const mySeq = emergencyState.seq;
       overlay.classList.remove('hidden');
@@ -3416,30 +3459,37 @@
       // 1) 지금 알고 있는 위치로 즉시 탐색 (같은 서버의 작은 타일 JSON이라 1초 안에 끝난다)
       findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, hasGrantedLocation);
 
-      // 2) GPS로 정확한 위치를 받아 다시 계산
-      if (!navigator.geolocation) {
-        handleEmergencyNoLocation();
-        return;
-      }
-      navigator.geolocation.getCurrentPosition(
-        (pos) => {
-          if (emergencyState.seq !== mySeq) return;
-          hasGrantedLocation = true;
-          currentUserPos.lat = pos.coords.latitude;
-          currentUserPos.lng = pos.coords.longitude;
-          saveUserPos(currentUserPos);
-          updateUserLocationMarker();
-          updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
-          findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, true);
-        },
-        (err) => {
-          if (emergencyState.seq !== mySeq) return;
-          // 권한 거부(1)일 때만 동네 검색으로 넘긴다. 일시적 실패(2·3)는 위에서 찾은 결과를 그대로 쓴다.
-          if (err && err.code === 1) handleEmergencyNoLocation('위치 권한이 꺼져 있어요 · 동네 이름으로 찾아주세요');
-          else if (!emergencyState.best) handleEmergencyNoLocation('위치를 확인하지 못했어요 · 동네 이름으로 찾아주세요');
-        },
-        { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
-      );
+      // GPS가 없거나 막혀 있어도(카톡·인앱, 권한 거부) 최근 위치·직접 찍은 위치로 결과를 그대로 보여준다.
+      // 4초 안에 아무 결과도 못 내면 동네 검색·지도 찍기 모달로 넘긴다.
+      clearTimeout(emergencyState.timeoutId);
+      emergencyState.timeoutId = setTimeout(() => {
+        if (emergencyState.seq !== mySeq || emergencyState.best) return;
+        handleEmergencyNoLocation('위치를 가져오지 못했어요 · 동네 이름으로 찾거나 지도를 눌러 주세요');
+      }, 4000);
+
+      if (!navigator.geolocation) return; // 결과는 지금 위치 기준으로 그대로 뜬다
+      try {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            if (emergencyState.seq !== mySeq) return;
+            hasGrantedLocation = true;
+            emergencyState.accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+            lastLocationAccuracy = emergencyState.accuracy;
+            warnIfLocationImprecise(emergencyState.accuracy);
+            currentUserPos.lat = pos.coords.latitude;
+            currentUserPos.lng = pos.coords.longitude;
+            manualPosSet = false;
+            saveUserPos(currentUserPos);
+            updateUserLocationMarker();
+            updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
+            findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, true);
+          },
+          () => {
+            // 실패해도 위에서 찾은 결과를 유지한다 (4초 타이머가 둘 다 없을 때만 모달)
+          },
+          { enableHighAccuracy: true, timeout: 6000, maximumAge: 60000 }
+        );
+      } catch (e) {}
     }
 
     function setEmergencyFinding(on, subText) {
@@ -3466,6 +3516,7 @@
 
     function closeEmergencyMode() {
       emergencyState.seq += 1; // 진행 중인 탐색·GPS 응답 취소
+      clearTimeout(emergencyState.timeoutId);
       const overlay = document.getElementById('emergencyOverlay');
       if (overlay) {
         overlay.classList.add('hidden');
@@ -3519,6 +3570,7 @@
     function renderEmergencyResult(item, fresh, noneOpen) {
       emergencyState.best = item;
       emergencyState.fresh = !!fresh;
+      clearTimeout(emergencyState.timeoutId);
       setEmergencyFinding(false);
 
       const box = document.getElementById('emergencyResult');
@@ -3540,7 +3592,13 @@
 
       const notes = [];
       if (noneOpen) notes.push('지금 문 연 곳이 없어 가장 가까운 곳을 보여드려요');
-      if (!fresh) notes.push('최근 확인한 위치 기준이에요 · 위치를 허용하면 더 정확해요');
+      if (!fresh) {
+        notes.push(manualPosSet
+          ? '내가 찍은 위치 기준이에요 · 지도에서 다시 찍으면 바뀝니다'
+          : '최근 확인한 위치 기준이에요 · 지도를 눌러 위치를 찍으면 정확해져요');
+      }
+      const accNote = locationAccuracyText(emergencyState.accuracy);
+      if (accNote) notes.push(accNote);
       if (noteEl) {
         noteEl.textContent = notes.join(' · ');
         noteEl.classList.toggle('hidden', notes.length === 0);
@@ -4222,6 +4280,8 @@
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           hasGrantedLocation = true;
+          lastLocationAccuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
+          warnIfLocationImprecise(lastLocationAccuracy);
           currentUserPos.lat = pos.coords.latitude;
           currentUserPos.lng = pos.coords.longitude;
           saveUserPos(currentUserPos);
@@ -4253,8 +4313,7 @@
             return;
           }
           if (!hasGrantedLocation) {
-            const modal = document.getElementById('locationPermissionReminderModal');
-            if (modal) modal.classList.remove('hidden');
+            showLocationReminder(); // 두 가지 대안(동네 검색·지도 찍기)을 바로 보여준다
           }
         },
         { enableHighAccuracy: true, timeout: 8000, maximumAge: 10000 }
@@ -4325,7 +4384,8 @@
             updateUserLocationMarker();
             updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
             fetchRealtimeNearbyRestrooms();
-            moveToMyCurrentLocation(false);
+            // 아이폰 사파리·인앱 브라우저는 로드 직후 요청을 막으므로 제스처/폴백으로 넘긴다
+            initLocationFlow();
             // 지도 준비 후 카카오톡 공유 SDK를 미리 받아 둔다(첫 공유 때 지연·팝업 차단 방지)
             ensureKakaoShareSdk();
             // 카톡으로 받은 공유 링크로 열렸으면 그 장소를 바로 띄운다
@@ -4664,6 +4724,215 @@
     function geupLiveCloseOverlay() { geupLiveCall('closeOverlay'); }
     function geupLiveRestore() { geupLiveCall('restore'); }
     function geupLiveClearDest() { geupLiveCall('clearDest'); }
+
+    // 아이폰·인앱 브라우저 위치 대책
+    // -------------------------------------------------------------------------
+    // - iOS 사파리는 페이지 로드가 아니라 사용자 탭(제스처) 안에서 위치를 요청해야
+    //   권한 팝업이 제대로 뜬다 → 첫 터치 때 요청하도록 예약한다.
+    // - 카톡·네이버 등 인앱 브라우저는 위치 API가 막혀 있다 → 안내 바 + 동네 검색 폴백.
+    // =========================================================================
+    const INAPP_BAR_DISMISS_KEY = 'spoton_inapp_bar_dismissed';
+    const ACCURACY_NOTICE_KEY = 'spoton_accuracy_notice_shown';
+    let locationGestureArmed = false;
+    let armedLocationGesture = null;
+
+    // 위치 권한 안내 + 동네명 직접 검색 모달 (이미 열려 있으면 그대로)
+    function showLocationReminder() {
+      const modal = document.getElementById('locationPermissionReminderModal');
+      if (!modal) return;
+      const env = getInstallEnv();
+      const subEl = document.getElementById('locationReminderSub');
+      if (subEl) {
+        subEl.textContent = env.inApp
+          ? '지금은 앱 안 브라우저라 GPS가 막혀 있을 수 있어요. 아래 두 가지 방법 중 편한 것을 고르면 거리·목록·길안내를 그대로 쓸 수 있어요.'
+          : '위치 권한이 꺼져 있어요. GPS를 켜거나, 동네 이름으로 찾거나, 지도를 눌러 위치를 찍으면 돼요.';
+      }
+      const browserBtn = document.getElementById('locationReminderOpenBrowserBtn');
+      if (browserBtn) browserBtn.classList.toggle('hidden', !env.inApp);
+      modal.classList.remove('hidden');
+    }
+
+    function showInAppBrowserBar() {
+      const env = getInstallEnv();
+      if (!env.inApp) return;
+      try {
+        if (sessionStorage.getItem(INAPP_BAR_DISMISS_KEY) === '1') return;
+      } catch (e) {}
+      const bar = document.getElementById('inAppBrowserBar');
+      if (!bar) return;
+      const names = { kakao: '카카오톡', naver: '네이버', instagram: '인스타그램', facebook: '페이스북', line: '라인' };
+      const nameEl = document.getElementById('inAppBrowserName');
+      if (nameEl) nameEl.textContent = names[env.inApp] || '앱';
+      const btn = document.getElementById('inAppBrowserBtn');
+      if (btn) btn.textContent = env.inApp === 'kakao' ? '사파리/크롬으로 열기' : '여는 방법';
+      bar.classList.remove('hidden');
+    }
+
+    function dismissInAppBrowserBar() {
+      try {
+        sessionStorage.setItem(INAPP_BAR_DISMISS_KEY, '1');
+      } catch (e) {}
+      const bar = document.getElementById('inAppBrowserBar');
+      if (bar) bar.classList.add('hidden');
+    }
+
+    function handleInAppBrowserAction() {
+      const env = getInstallEnv();
+      if (env.inApp === 'kakao') {
+        openInExternalBrowser(); // kakaotalk://web/openExternal → 사파리/크롬으로 넘긴다
+        return;
+      }
+      // 그 외 앱(네이버·인스타·페이스북·라인)은 메뉴 위치가 달라 단계 안내로 보여준다
+      showLocationReminder();
+      showToast('오른쪽 위(또는 아래) ⋮ → 다른 브라우저로 열기(Safari/Chrome)를 눌러 주세요');
+    }
+
+    // iOS·인앱: 첫 터치 안에서 위치를 요청한다
+    function armLocationRequestOnFirstGesture() {
+      if (locationGestureArmed) return;
+      locationGestureArmed = true;
+      armedLocationGesture = (ev) => {
+        // 긴급 모드 버튼은 startEmergencyMode 안에서 직접 위치를 요청한다 (중복 요청 방지)
+        if (ev && ev.target && ev.target.closest && ev.target.closest('[onclick*="startEmergencyMode"]')) {
+          disarmLocationGesture();
+          return;
+        }
+        disarmLocationGesture();
+        if (hasGrantedLocation) return;
+        moveToMyCurrentLocation(false);
+      };
+      ['touchend', 'click', 'keydown'].forEach((t) => document.addEventListener(t, armedLocationGesture, true));
+    }
+
+    function disarmLocationGesture() {
+      if (armedLocationGesture) {
+        ['touchend', 'click', 'keydown'].forEach((t) => document.removeEventListener(t, armedLocationGesture, true));
+      }
+      armedLocationGesture = null;
+      locationGestureArmed = false;
+    }
+
+    // 지도가 준비된 뒤 처음 위치를 어떻게 잡을지 (아이폰·인앱은 제스처 뒤로 미룬다)
+    function initLocationFlow() {
+      const env = getInstallEnv();
+      if (env.inApp) {
+        showInAppBrowserBar();
+        // 스플래시가 걷힌 뒤 동네 검색 폴백을 바로 보여준다
+        setTimeout(showLocationReminder, 3200);
+      }
+      if (env.isIOS || env.inApp) armLocationRequestOnFirstGesture();
+      else moveToMyCurrentLocation(false);
+    }
+
+    // 아이폰 '대략적 위치'만 켜 둔 경우(정확도 나쁨) — 세션에 한 번만 안내
+    function warnIfLocationImprecise(accuracy) {
+      if (!Number.isFinite(accuracy) || accuracy <= 1000) return;
+      try {
+        if (sessionStorage.getItem(ACCURACY_NOTICE_KEY) === '1') return;
+        sessionStorage.setItem(ACCURACY_NOTICE_KEY, '1');
+      } catch (e) {}
+      showToast('위치가 부정확해요 · 설정 → 위치 서비스 → 정확한 위치를 켜 주세요');
+    }
+
+    // 긴급 모드 결과 화면에 붙는 정확도 안내 문구
+    function locationAccuracyText(accuracy) {
+      if (!Number.isFinite(accuracy) || accuracy <= 1000) return '';
+      return `위치 정확도가 낮아요(±${(accuracy / 1000).toFixed(1)}km) · 아이폰 설정 → 개인정보 보호 및 보안 → 위치 서비스 → 이 브라우저 → 정확한 위치 켜기`;
+    }
+
+    // =========================================================================
+    // 지도를 눌러 내 위치 찍기 — GPS(권한·인앱 제한)가 없어도 거리·목록·길안내가 그대로 동작
+    // -------------------------------------------------------------------------
+    // 찍은 지점을 currentUserPos로 삼는다. 이후 검색·목록·경로는 모두 이 좌표를 기준으로 돌아간다.
+    // =========================================================================
+    let manualLocationPickMode = false;
+
+    function startManualLocationPick() {
+      document.getElementById('locationPermissionReminderModal')?.classList.add('hidden');
+      dismissInAppBrowserBar();
+      manualLocationPickMode = true;
+      showManualPickHint(true);
+      if (!bindManualPickOnce()) {
+        setTimeout(() => {
+          if (!manualLocationPickMode) return;
+          if (!bindManualPickOnce()) showToast('지도가 아직 준비 중이에요 · 잠시 뒤 다시 눌러 주세요');
+        }, 900);
+      }
+      showToast('지도에서 지금 있는 곳을 한 번 눌러 주세요');
+    }
+
+    function bindManualPickOnce() {
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakao.maps.event.removeListener(kakaoMap, 'click', onManualPickKakao);
+        kakao.maps.event.addListener(kakaoMap, 'click', onManualPickKakao);
+        return true;
+      }
+      if (leafletMap) {
+        leafletMap.off('click', onManualPickLeaflet);
+        leafletMap.on('click', onManualPickLeaflet);
+        return true;
+      }
+      return false;
+    }
+
+    function onManualPickKakao(mouseEvent) {
+      if (!manualLocationPickMode) return;
+      const ll = mouseEvent && mouseEvent.latLng;
+      if (!ll) return;
+      applyManualLocation(ll.getLat(), ll.getLng());
+    }
+
+    function onManualPickLeaflet(e) {
+      if (!manualLocationPickMode) return;
+      if (!e || !e.latlng) return;
+      applyManualLocation(e.latlng.lat, e.latlng.lng);
+    }
+
+    function applyManualLocation(lat, lng) {
+      manualLocationPickMode = false;
+      showManualPickHint(false);
+      try {
+        if (kakaoMap && window.kakao && window.kakao.maps) kakao.maps.event.removeListener(kakaoMap, 'click', onManualPickKakao);
+        if (leafletMap) leafletMap.off('click', onManualPickLeaflet);
+      } catch (e) {}
+
+      currentUserPos.lat = lat;
+      currentUserPos.lng = lng;
+      manualPosSet = true;
+      saveUserPos(currentUserPos);
+      isCenterLockOnUser = true;
+      // 찍은 지점을 화면 가운데로 (주변을 바로 볼 수 있게)
+      try {
+        if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+          kakaoMap.setLevel(3);
+          kakaoMap.setCenter(new kakao.maps.LatLng(lat, lng));
+        } else if (leafletMap) {
+          leafletMap.setView([lat, lng], Math.max(leafletMap.getZoom(), 15));
+        }
+      } catch (e) {}
+      updateUserLocationMarker();
+      updateCurrentRegionLabel(lat, lng);
+      if (appMode === 'restroom') fetchRealtimeNearbyRestrooms();
+      else fetchRealtimeCategorySpots(appMode);
+      renderAllUI();
+      showToast('여기를 내 위치로 잡았어요 · 주변을 다시 찾았습니다');
+    }
+
+    function cancelManualLocationPick() {
+      manualLocationPickMode = false;
+      showManualPickHint(false);
+      try {
+        if (kakaoMap && window.kakao && window.kakao.maps) kakao.maps.event.removeListener(kakaoMap, 'click', onManualPickKakao);
+        if (leafletMap) leafletMap.off('click', onManualPickLeaflet);
+      } catch (e) {}
+    }
+
+    function showManualPickHint(on) {
+      const el = document.getElementById('manualPickHint');
+      if (!el) return;
+      el.classList.toggle('hidden', !on);
+      el.classList.toggle('flex', !!on);
+    }
 
     // 화면 리사이즈 및 초기 구동
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
