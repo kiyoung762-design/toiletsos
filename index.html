@@ -25,6 +25,9 @@
   <!-- Font Awesome 아이콘 -->
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" crossorigin="anonymous" />
 
+  <!-- 카카오톡 공유(카카오 JS SDK): 카카오맵 SDK와 같은 JavaScript 키·사이트 도메인을 씀 -->
+  <script src="https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&family=Noto+Serif+KR:wght@600;900&display=swap');
     html, body {
@@ -562,7 +565,7 @@
           <span>🚗</span>
           <span>자동차경로</span>
         </button>
-        <button type="button" onclick="copyRestroomShareLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1 active:scale-95">
+        <button type="button" onclick="shareRestroom()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-share-nodes"></i>
           <span>공유</span>
         </button>
@@ -2749,16 +2752,128 @@
       }
     }
 
-    function copyRestroomShareLink() {
+    // =========================================================================
+    // 장소 공유: 카카오톡 공유 → OS 공유 시트 → 링크 복사 (3단 폴백)
+    // -------------------------------------------------------------------------
+    // kakao.min.js(카카오 JS SDK)는 카카오맵 SDK와 같은 JavaScript 키를 쓰고,
+    // 플랫폼 Web 사이트 도메인(kiyoung762-design.github.io) 등록도 그대로 적용된다.
+    // SDK가 없거나 초기화에 실패하는 환경(인앱 브라우저 등)에서는
+    // navigator.share, 그것도 없으면 기존처럼 클립보드 복사로 내려간다.
+    // =========================================================================
+    function getShareKakaoKey() {
+      try {
+        return localStorage.getItem('spoton_kakao_js_key') || DEFAULT_KAKAO_KEY;
+      } catch (e) {
+        return DEFAULT_KAKAO_KEY;
+      }
+    }
+
+    function buildRestroomSharePayload(r) {
+      const mapUrl = `https://map.kakao.com/link/map/${encodeURIComponent(r.name)},${r.lat},${r.lng}`;
+      const appUrl = new URL('./', location.href).href;
+      const iconUrl = new URL('icon-512.png', location.href).href;
+
+      // 내 위치를 실제로 받아온 경우에만 도보 시간을 붙인다(검색으로 이동한 지도 중심과 혼동 방지)
+      let distanceLine = '';
+      if (hasGrantedLocation && Number.isFinite(currentUserPos.lat) && Number.isFinite(currentUserPos.lng)) {
+        const meters = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, r.lat, r.lng);
+        if (Number.isFinite(meters)) {
+          distanceLine = meters < 1500
+            ? `도보 ${Math.max(1, Math.round(meters / 67))}분`
+            : `${formatDistanceText(meters)} 거리`;
+        }
+      }
+
+      const title = `🚻 [급똥] ${r.name}`;
+      const description = [r.address || '', distanceLine].filter(Boolean).join(' · ');
+      const text = [title, description, mapUrl].filter(Boolean).join('\n');
+      return { title, description, text, mapUrl, appUrl, iconUrl };
+    }
+
+    // 1단계: 카카오톡 공유 (SDK 미지원·초기화 실패면 false)
+    function tryKakaoShareRestroom(payload) {
+      try {
+        if (!(window.Kakao && window.Kakao.Share)) return false;
+        if (!window.Kakao.isInitialized()) window.Kakao.init(getShareKakaoKey());
+        if (!window.Kakao.isInitialized()) return false;
+        const link = { mobileWebUrl: payload.mapUrl, webUrl: payload.mapUrl };
+        window.Kakao.Share.sendDefault({
+          objectType: 'feed',
+          content: {
+            title: payload.title,
+            description: payload.description,
+            imageUrl: payload.iconUrl,
+            link
+          },
+          buttons: [
+            { title: '카카오맵에서 길찾기', link },
+            { title: '급똥에서 열기', link: { mobileWebUrl: payload.appUrl, webUrl: payload.appUrl } }
+          ]
+        });
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function copyTextToClipboard(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        return true;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    async function shareRestroom() {
       if (!selectedRestroom) return;
-      const text = `[급똥] ${selectedRestroom.name} (${selectedRestroom.address || ''}) https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      document.body.removeChild(ta);
-      showToast('장소 위치 정보가 클립보드에 복사되었습니다!');
+      const payload = buildRestroomSharePayload(selectedRestroom);
+
+      // 1) 카카오톡 공유
+      if (tryKakaoShareRestroom(payload)) {
+        showToast('카카오톡으로 장소를 공유합니다.');
+        return;
+      }
+
+      // 2) OS 공유 시트 (카카오톡·문자·메신저)
+      if (navigator.share) {
+        try {
+          await navigator.share({
+            title: payload.title,
+            text: [payload.title, payload.description].filter(Boolean).join('\n'),
+            url: payload.mapUrl
+          });
+          return;
+        } catch (e) {
+          if (e && e.name === 'AbortError') return; // 사용자가 공유를 닫음
+        }
+      }
+
+      // 3) 링크 복사
+      if (copyTextToClipboard(payload.text)) {
+        showToast('공유 문구와 위치 링크를 복사했습니다. 카카오톡에 붙여넣어 보내세요.');
+      } else {
+        showToast('공유 링크: ' + payload.mapUrl);
+      }
+    }
+
+    // 예전 이름(다른 곳에서 부르던 경우 대비)
+    function copyRestroomShareLink() {
+      return shareRestroom();
     }
 
     // 정보 오류 신고 — 카카오 지도 데이터에 없는/잘못된 화장실을 앱 소유자 메일로 접수
