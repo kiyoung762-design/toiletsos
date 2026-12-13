@@ -1837,7 +1837,9 @@
           const text = `${pName} ${pCat}`;
           // 1) 민간·상업시설 (주유소·충전소·대형마트·백화점·종합병원·직매장 등) — 공원으로 표기하지 않는다
           const isRealDeptStore = /백화점/.test(text) && !/자재|건축|공구|조명|가구|타일|인테리어/.test(text);
-          if (isRealDeptStore || PHYSICAL_RETAIL_REGEX.test(text) || /주유소|충전소|LPG|가스충전|종합병원|대학병원|의료원|직매장|로컬푸드|식자재|지식산업센터|비즈센터|오피스빌딩/.test(text)) {
+          // '가정,생활 > 화장실'처럼 카테고리에 업종이 안 남는 경우가 있어 이름도 함께 본다
+          const isFuelOrShopNamed = /주유소|충전소|엘피지|LPG|가스충전|오일뱅크|오일|oil/i.test(pName);
+          if (isRealDeptStore || isFuelOrShopNamed || PHYSICAL_RETAIL_REGEX.test(text) || /주유소|충전소|LPG|가스충전|종합병원|대학병원|의료원|직매장|로컬푸드|식자재|지식산업센터|비즈센터|오피스빌딩/.test(text)) {
             const is24 = /주유소|충전소|LPG|가스충전|종합병원|대학병원|응급/.test(text);
             return { category: '민간 눈치ZERO · 상업/복합시설', open24: is24, isPrivate: true, hours: is24 ? '24시간 개방' : '08:00 ~ 22:00' };
           }
