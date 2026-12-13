@@ -1131,6 +1131,98 @@
       }
     }
 
+    // =====================================================================
+    // 신고 처리 오버라이드 (data/overrides.json)
+    // ---------------------------------------------------------------------
+    // 공공데이터 타일과 카카오 검색 결과는 매번 새로 만들어지므로, 신고로 확인된
+    // '없는 화장실 숨기기'·'정보 고치기'는 원본 대신 이 파일에 적어 둔다.
+    // 파일이 없거나 404·형식 오류여도 앱은 원본 데이터 그대로 정상 동작한다.
+    //
+    // {
+    //   "removed": [ { "id": "pub_352_1268_32", "n": "느티나무어린이공원", "y": 35.2226, "x": 126.8495, "reason": "화장실 없음", "date": "2026-12-13" } ],
+    //   "patched": [ { "n": "쉼터 화장실", "y": 35.1, "x": 126.8, "set": { "hours": "09:00~18:00", "open24": false }, "reason": "운영시간 정정", "date": "2026-12-13" } ]
+    // }
+    // 항목 식별: id가 같거나, 좌표가 50m(r로 조정 가능) 이내이면서 이름이 같은(화장실·공백·기호 제거 후) 곳을 같은 항목으로 본다.
+    // =====================================================================
+    let overrideData = { removed: [], patched: [] };
+    let overridePromise = null;
+
+    const OVERRIDE_NAME_NOISE = /공중화장실|개방화장실|간이화장실|이동화장실|화장실/g;
+    const OVERRIDE_SYMBOLS = /[^0-9a-z\uAC00-\uD7A3]/g;
+
+    function normalizeOverrideName(name) {
+      return (name || '')
+        .toString()
+        .normalize('NFKC')
+        .toLowerCase()
+        .replace(OVERRIDE_NAME_NOISE, '')
+        .replace(OVERRIDE_SYMBOLS, '');
+    }
+
+    // 오버라이드 한 건이 이 항목에 해당하는지 (id 우선, 없으면 좌표+이름)
+    function overrideEntryMatches(entry, item) {
+      if (!entry || !item) return false;
+      if (entry.id && (entry.id === item.id || entry.id === item.rawPlaceId)) return true;
+      const y = Number(entry.y);
+      const x = Number(entry.x);
+      if (!Number.isFinite(y) || !Number.isFinite(x)) return false;
+      if (typeof item.lat !== 'number' || typeof item.lng !== 'number') return false;
+      const range = Number(entry.r) > 0 ? Number(entry.r) : 50;
+      if (calcDistanceMeters(y, x, item.lat, item.lng) > range) return false;
+      const entryName = normalizeOverrideName(entry.n);
+      if (!entryName) return true; // 이름이 없으면 좌표만으로 판단
+      return normalizeOverrideName(item.name) === entryName;
+    }
+
+    const OVERRIDE_PATCH_KEYS = ['name', 'address', 'category', 'hours', 'phone', 'open24', 'disabled', 'diaper', 'bell', 'isPrivate', 'lat', 'lng', 'restroomLocationHint'];
+
+    function applyOverridePatch(item, entry) {
+      const set = entry && entry.set;
+      if (!set || typeof set !== 'object') return item;
+      const next = { ...item };
+      OVERRIDE_PATCH_KEYS.forEach((key) => {
+        if (!Object.prototype.hasOwnProperty.call(set, key)) return;
+        if ((key === 'lat' || key === 'lng') && !Number.isFinite(Number(set[key]))) return;
+        next[key] = key === 'lat' || key === 'lng' ? Number(set[key]) : set[key];
+      });
+      next.overridden = true;
+      return next;
+    }
+
+    // 숨김(removed)·수정(patched)을 목록에 적용한다. renderAllUI가 항상 거치므로
+    // 목록·지도·상세 어디에도 숨긴 항목이 남지 않는다.
+    function applyOverridesToItems(list) {
+      if (!Array.isArray(list)) return [];
+      if (!overrideData.removed.length && !overrideData.patched.length) return list;
+      const out = [];
+      list.forEach((item) => {
+        if (overrideData.removed.some((entry) => overrideEntryMatches(entry, item))) return;
+        const patch = overrideData.patched.find((entry) => overrideEntryMatches(entry, item));
+        out.push(patch ? applyOverridePatch(item, patch) : item);
+      });
+      return out;
+    }
+
+    function loadOverrides() {
+      if (overridePromise) return overridePromise;
+      overridePromise = fetch('./data/overrides.json', { cache: 'no-cache' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (data && typeof data === 'object') {
+            overrideData = {
+              removed: Array.isArray(data.removed) ? data.removed : [],
+              patched: Array.isArray(data.patched) ? data.patched : []
+            };
+          }
+          return overrideData;
+        })
+        .catch(() => overrideData);
+      return overridePromise;
+    }
+
+    // 앱을 띄울 때 한 번 받아 둔다 — 지도·데이터 요청 전에 끝나도록 window.onload에서 기다린다
+    const overridesReady = loadOverrides();
+
     function getActiveSourceList() {
       if (appMode === 'coffee') return allCoffeeShops;
       if (appMode === 'convenience') return allConvenienceStores;
@@ -1239,7 +1331,8 @@
     }
 
     function renderAllUI() {
-      const source = getActiveSourceList();
+      // 신고 오버라이드(숨김·수정)를 먼저 적용한다 — 목록·지도·상세가 모두 filteredRestrooms를 쓴다
+      const source = applyOverridesToItems(getActiveSourceList());
       const enriched = source
         .map((item) => ({
           ...item,
@@ -2427,7 +2520,8 @@
         console.warn('[급똥] 공공데이터 타일 병합 실패', e);
       }
 
-      allRestrooms = Array.from(collected.values());
+      // 신고로 숨긴 곳은 원본 목록에도 남기지 않는다 (내보내기·경로안내에도 안 나오게)
+      allRestrooms = applyOverridesToItems(Array.from(collected.values()));
       renderAllUI();
     }
 
@@ -3454,7 +3548,8 @@
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
     window.onload = function () {
       syncViewportHeightForInAppBrowser(false);
-      initKakaoMapEngine();
+      // 오버라이드를 먼저 받아야 숨긴 화장실이 첫 화면부터 빠진다 (실패해도 그대로 진행)
+      Promise.resolve(overridesReady).catch(() => {}).then(() => initKakaoMapEngine());
     };
   </script>
 
