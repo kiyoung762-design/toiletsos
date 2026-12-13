@@ -2792,18 +2792,29 @@
     // SDK가 없거나 초기화에 실패하는 환경(인앱 브라우저 등)에서는
     // navigator.share, 그것도 없으면 기존처럼 클립보드 복사로 내려간다.
     // =========================================================================
-    // 카카오맵 SDK가 window.Kakao를 자체 코어로 덮어쓰기 때문에,
-    // 공유 SDK(kakao.min.js)는 지도 준비가 끝난 뒤에 따로 불러온다(순서를 바꾸면 Share가 사라진다).
+    // 카카오 공유 SDK(kakao.min.js)는 지도 SDK와 별개로 한 번 더 불러와야 한다.
+    // 그리고 모듈(Share·Auth·API…)은 Kakao.init()을 호출해야 window.Kakao에 붙는다.
     let kakaoShareSdkPromise = null;
+    function initKakaoShareIfPossible() {
+      try {
+        if (!window.Kakao || typeof window.Kakao.init !== 'function') return false;
+        if (!window.Kakao.Share) {
+          try { window.Kakao.init(getShareKakaoKey()); } catch (e) {}
+        }
+        return !!(window.Kakao.Share && window.Kakao.isInitialized && window.Kakao.isInitialized());
+      } catch (e) {
+        return false;
+      }
+    }
+
     function ensureKakaoShareSdk() {
-      if (window.Kakao && window.Kakao.Share) return Promise.resolve(true);
+      if (initKakaoShareIfPossible()) return Promise.resolve(true);
       if (kakaoShareSdkPromise) return kakaoShareSdkPromise;
       kakaoShareSdkPromise = new Promise((resolve) => {
         const s = document.createElement('script');
         s.src = 'https://t1.kakaocdn.net/kakao_js_sdk/2.7.4/kakao.min.js';
         s.async = true;
-        s.crossOrigin = 'anonymous';
-        s.onload = () => resolve(!!(window.Kakao && window.Kakao.Share));
+        s.onload = () => resolve(initKakaoShareIfPossible());
         s.onerror = () => resolve(false);
         document.head.appendChild(s);
       });
@@ -2843,9 +2854,7 @@
     // 1단계: 카카오톡 공유 (SDK 미지원·초기화 실패면 false)
     function tryKakaoShareRestroom(payload) {
       try {
-        if (!(window.Kakao && window.Kakao.Share)) return false;
-        if (!window.Kakao.isInitialized()) window.Kakao.init(getShareKakaoKey());
-        if (!window.Kakao.isInitialized()) return false;
+        if (!initKakaoShareIfPossible()) return false;
         const link = { mobileWebUrl: payload.mapUrl, webUrl: payload.mapUrl };
         window.Kakao.Share.sendDefault({
           objectType: 'feed',
@@ -2894,7 +2903,7 @@
       const payload = buildRestroomSharePayload(selectedRestroom);
 
       // 1) 카카오톡 공유
-      if (!(window.Kakao && window.Kakao.Share)) {
+      if (!initKakaoShareIfPossible()) {
         try { await ensureKakaoShareSdk(); } catch (e) {}
       }
       if (tryKakaoShareRestroom(payload)) {
