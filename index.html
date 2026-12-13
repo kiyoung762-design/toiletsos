@@ -3521,7 +3521,8 @@
       if (stale()) return;
 
       // 신고(오버라이드)로 숨긴 곳은 빼고, 앱에 내장된 기본 화장실도 후보에 더한다
-      const candidates = applyOverridesToItems([...pool, ...BUILTIN_RESTROOMS])
+      // 공공데이터 타일 + 이미 받아 둔 카카오 검색 결과(공원·역 화장실 등) + 내장 데이터
+      const candidates = applyOverridesToItems([...pool, ...allRestrooms, ...BUILTIN_RESTROOMS])
         .filter((item) => item && Number.isFinite(item.lat) && Number.isFinite(item.lng))
         .map((item) => ({ ...item, distance: calcDistanceMeters(lat, lng, item.lat, item.lng) }))
         .sort((a, b) => a.distance - b.distance);
