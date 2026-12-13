@@ -397,6 +397,7 @@
         <div>
           <div class="flex items-center gap-1.5">
             <span id="detailCategory" class="inline-block text-[11px] font-bold bg-blue-50 text-blue-700 px-2.5 py-0.5 rounded-lg">공중화장실</span>
+            <span id="detailSourceBadge" class="hidden text-[11px] font-black bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-lg">🗂️ 공공데이터</span>
             <span id="detailClosedBadge" class="hidden text-[11px] font-black bg-slate-600 text-white px-2.5 py-0.5 rounded-lg">🔒 문닫음</span>
           </div>
           <h2 id="detailName" class="text-lg font-black text-slate-900 mt-1.5">화장실 상세명</h2>
@@ -414,6 +415,12 @@
       </div>
 
       <div id="detailFacilities" class="flex flex-wrap gap-1.5 mt-2.5"></div>
+
+      <!-- 행정안전부 공공데이터로 받은 화장실에만 표시되는 출처 안내 -->
+      <div id="detailPublicDataBox" class="hidden mt-2.5 text-[11px] text-emerald-950 bg-emerald-50 border border-emerald-200 rounded-2xl px-3 py-2 leading-relaxed space-y-1">
+        <p class="font-black text-emerald-900">🗂️ 행정안전부 공공데이터</p>
+        <p>전국 공중·개방화장실 표준데이터를 주소로 좌표 변환해 표시합니다. 실제 출입구와 수십 m 차이가 날 수 있고, 운영시간은 지자체 갱신 시점에 따라 다를 수 있어요. 정보가 다르면 아래 <b>정보가 달라요</b>로 알려주세요.</p>
+      </div>
 
       <!-- 민간 화장실 전용: 민간 화장실 클릭 시에만 설명 창 내부에 표시되는 시설 이용 안내 -->
       <div id="detailPrivateRestroomNoticeBox" class="hidden mt-3 text-[11px] text-orange-950 bg-orange-50 border border-orange-200 rounded-2xl px-3.5 py-3 leading-relaxed space-y-1.5">
@@ -1330,6 +1337,14 @@
       if (closed) {
         return { bg: '#64748b', emoji: '🔒', label: '문닫음', closed: true };
       }
+      // 행정안전부 공공데이터 화장실: 공중(청록) · 개방(보라)으로 구분해 표시
+      if (item.isPublicData) {
+        const pt = (item.category || '').toString();
+        if (pt.includes('개방')) return { bg: '#7c3aed', emoji: '🚻', label: '개방', closed: false };
+        if (pt.includes('간이')) return { bg: '#0891b2', emoji: '🚻', label: '간이', closed: false };
+        if (pt.includes('이동')) return { bg: '#65a30d', emoji: '🚻', label: '이동', closed: false };
+        return { bg: '#0d9488', emoji: '🚻', label: '공중', closed: false };
+      }
       const cat = (item.category || '').toString();
       const name = (item.name || '').toString();
       if (
@@ -1354,9 +1369,15 @@
     function renderListContainers() {
       const pcList = document.getElementById('pcRestroomList');
       const mobList = document.getElementById('mobileRestroomList');
+      // 공공데이터가 합쳐지면 목록이 수백~수천 건이 될 수 있어 가까운 300곳만 그린다
+      const LIST_LIMIT = 300;
+      const listItems = filteredRestrooms.slice(0, LIST_LIMIT);
+      const overflowNote = filteredRestrooms.length > LIST_LIMIT
+        ? `<div class="p-3 text-center text-[11px] font-bold text-slate-500 bg-slate-50">가까운 ${LIST_LIMIT}곳만 표시합니다 · 반경을 좁히면 더 정확히 볼 수 있어요</div>`
+        : '';
       const html = filteredRestrooms.length === 0
         ? '<div class="p-6 text-center text-xs text-slate-400">조건에 맞는 장소가 없습니다. 반경을 넓혀보세요.</div>'
-        : filteredRestrooms.map((item) => {
+        : listItems.map((item) => {
             const isSel = selectedRestroom?.id === item.id;
             const st = getMarkerVisualStyle(item);
             const subBadge = appMode === 'restroom'
@@ -1382,7 +1403,7 @@
                 </div>
               </div>
             `;
-          }).join('');
+          }).join('') + overflowNote;
       if (pcList) pcList.innerHTML = html;
       if (mobList) mobList.innerHTML = html;
     }
@@ -1737,6 +1758,64 @@
       renderAllUI();
     }
 
+    // =========================================================================
+    // 행정안전부 공중·개방화장실 공공데이터 (0.1도 격자 지역 타일)
+    // ---------------------------------------------------------------------
+    // data/rr/{위도*10}_{경도*10}.json 파일을 현재 위치의 타일 + 주변 8타일만 받아온다.
+    // 카카오 검색결과와 50m 이내·이름 유사하면 카카오 쪽(전화·플레이스 정보 포함)을 남긴다.
+    // =========================================================================
+    const PUBLIC_TILE_CELL = 0.1;
+    const publicTileCache = new Map();
+
+    function buildPublicRestroomItem(cell, raw) {
+      const open24 = !!raw.o;
+      return {
+        id: raw.id || `pub_${cell}_${raw.y}_${raw.x}`,
+        name: raw.n || '공중화장실',
+        category: raw.t || '공중화장실',
+        address: raw.a || '',
+        lat: raw.y,
+        lng: raw.x,
+        open24,
+        disabled: !!raw.d,
+        diaper: !!raw.g,
+        bell: !!raw.b,
+        hours: open24 ? '24시간 상시 개방' : (raw.h || '운영시간 미확인 · 방문 전 확인'),
+        phone: '안내번호 없음',
+        isPublicData: true,
+        publicCell: cell
+      };
+    }
+
+    async function loadPublicRestroomTile(cell) {
+      if (publicTileCache.has(cell)) return publicTileCache.get(cell);
+      let list = [];
+      try {
+        const res = await fetch(`./data/rr/${cell}.json`, { cache: 'no-cache' });
+        if (res.ok) {
+          const data = await res.json();
+          list = (data.items || [])
+            .filter((raw) => raw && typeof raw.y === 'number' && typeof raw.x === 'number')
+            .map((raw) => buildPublicRestroomItem(cell, raw));
+        }
+      } catch (e) {}
+      publicTileCache.set(cell, list);
+      return list;
+    }
+
+    async function loadPublicRestroomsNearby(lat, lng) {
+      const cellLat = Math.floor(lat / PUBLIC_TILE_CELL);
+      const cellLng = Math.floor(lng / PUBLIC_TILE_CELL);
+      const cells = [];
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          cells.push(`${cellLat + dy}_${cellLng + dx}`);
+        }
+      }
+      const tiles = await Promise.all(cells.map((c) => loadPublicRestroomTile(c)));
+      return tiles.reduce((acc, cur) => acc.concat(cur), []);
+    }
+
     async function fetchRealtimeNearbyRestrooms() {
       const lat = currentUserPos.lat;
       const lng = currentUserPos.lng;
@@ -1975,6 +2054,29 @@
         await Promise.all(tasks);
       }
 
+      // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 카카오 쪽을 남긴다
+      try {
+        const pubList = await loadPublicRestroomsNearby(lat, lng);
+        const nameCore = (s) => (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
+        pubList.forEach((p) => {
+          const dist = calcDistanceMeters(lat, lng, p.lat, p.lng);
+          if (dist > radiusVal + 500) return;
+          const coreP = nameCore(p.name);
+          const isDup = Array.from(collected.values()).some((ex) => {
+            const d = calcDistanceMeters(ex.lat, ex.lng, p.lat, p.lng);
+            const coreE = nameCore(ex.name);
+            if (coreP && coreE) {
+              if (d > 50) return false;
+              return coreE.includes(coreP) || coreP.includes(coreE);
+            }
+            return d <= 25;
+          });
+          if (isDup) return;
+          p.distance = dist;
+          collected.set(p.id, p);
+        });
+      } catch (e) {}
+
       allRestrooms = Array.from(collected.values());
       renderAllUI();
     }
@@ -2113,6 +2215,10 @@
           closedEl.classList.add('hidden');
         }
       }
+      const srcBadge = document.getElementById('detailSourceBadge');
+      const srcBox = document.getElementById('detailPublicDataBox');
+      if (srcBadge) srcBadge.classList.toggle('hidden', !item.isPublicData);
+      if (srcBox) srcBox.classList.toggle('hidden', !item.isPublicData);
       if (nameEl) nameEl.textContent = item.name || '장소 상세';
       if (addrEl) addrEl.textContent = item.address || '주소 정보 미등록';
       if (hoursEl) hoursEl.textContent = appMode === 'pharmacy' ? getPharmacyOperatingInfo(item).scheduleText : (item.hours || st.hoursLabel);
