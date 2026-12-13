@@ -60,7 +60,6 @@ out = {
     'v': 1,
     'from': min(int(r['draw']) for r in rows),
     'to': max(int(r['draw']) for r in rows),
-    'year': rows[0]['date'][:4] + '-' + max(r['date'] for r in rows)[:4],
     'src': '동행복권 공개 1등 당첨 판매점(회차별) 집계',
     'cols': ['k', 'area', 'c', 'last', 'road', 'no'],
     'rows': out_rows,
