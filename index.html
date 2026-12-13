@@ -3,16 +3,17 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>급할땐 - 내 주변 화장실 · 커피숍 · 편의점 · 다이소 · 약국</title>
+  <title>급똥 - 내 주변 화장실 · 커피숍 · 편의점 · 다이소 · 약국</title>
 
   <!-- 모바일 네이티브 앱(PWA) 설정 메타 태그 -->
-  <meta name="application-name" content="급할땐" />
+  <meta name="application-name" content="급똥" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="default" />
-  <meta name="apple-mobile-web-app-title" content="급할땐" />
+  <meta name="apple-mobile-web-app-title" content="급똥" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="theme-color" content="#ffffff" />
   <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
 
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -100,59 +101,44 @@
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 0. 오프닝 스플래시 화면 (감성 배경 사진 + 앱 이름 '급할땐') -->
+  <!-- 0. 오프닝 스플래시 화면 (앱 아이콘 이미지 + 앱 이름 '급똥') -->
   <!-- ===================================================================== -->
-  <div id="introSplashOverlay" onclick="dismissIntroSplash()" class="fixed inset-0 z-[100] flex flex-col items-center justify-between p-8 text-white cursor-pointer overflow-hidden bg-slate-950 transition-opacity duration-500">
-    <!-- 감성 도시 야경 고화질 배경 사진 (오프라인·차단 시에도 아름다운 오로라 그라데이션 자동 폴백) -->
-    <img
-      src="https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=1400&q=85"
-      onerror="this.style.display='none'"
-      alt="급할땐 도시 야경 배경"
-      class="absolute inset-0 w-full h-full object-cover object-center scale-105 opacity-75 pointer-events-none"
-    />
-    <!-- 시인성을 높이는 다크 오로라 비네팅 오버레이 -->
-    <div class="absolute inset-0 bg-gradient-to-b from-slate-950/75 via-indigo-950/55 to-slate-950/90 pointer-events-none"></div>
+  <div id="introSplashOverlay" onclick="dismissIntroSplash()" style="background: linear-gradient(180deg, #f83e3f 0%, #f84a3e 55%, #f95e32 100%);" class="fixed inset-0 z-[100] flex flex-col items-center p-8 text-white cursor-pointer overflow-hidden transition-opacity duration-500">
+    <!-- 아이콘과 같은 색 계열의 부드러운 광원 효과 -->
+    <div style="background: radial-gradient(circle at 50% 38%, rgba(255,255,255,0.18), rgba(255,255,255,0) 62%);" class="absolute inset-0 pointer-events-none"></div>
 
-    <!-- 상단 작은 배지 -->
-    <div class="relative z-10 mt-6">
-      <span class="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-[11px] font-bold tracking-wider text-amber-200 shadow-lg">
-        <span>✨</span>
-        <span>내 주변 초고속 생활 길잡이</span>
-      </span>
-    </div>
-
-    <!-- 중앙 메인 앱 이름 & 타이틀 -->
-    <div class="relative z-10 flex flex-col items-center text-center space-y-4 my-auto">
-      <div class="w-20 h-20 rounded-3xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-600 p-0.5 shadow-2xl shadow-amber-500/30">
-        <div class="w-full h-full rounded-[22px] bg-slate-950/80 backdrop-blur-md flex items-center justify-center text-4xl">
-          ⚡
-        </div>
-      </div>
+    <!-- 중앙: 앱 아이콘 + 앱 이름 -->
+    <div class="relative z-10 flex flex-col items-center text-center space-y-5 my-auto">
+      <img
+        src="./icon-512.png"
+        alt="급똥 앱 아이콘"
+        class="w-32 h-32 rounded-[28px] shadow-2xl shadow-black/35 ring-1 ring-white/25"
+      />
 
       <div class="space-y-2">
-        <h1 class="font-serif-kr text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.65)]">
-          급할땐
+        <h1 class="font-serif-kr text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
+          급똥
         </h1>
-        <p class="text-xs sm:text-sm font-bold text-slate-200/95 tracking-wide">
+        <p class="text-xs sm:text-sm font-bold text-white/90 tracking-wide">
           화장실 · 커피숍 · 편의점 · 다이소 · 약국 · 로또
         </p>
       </div>
 
-      <div class="pt-2 flex flex-wrap items-center justify-center gap-1.5 max-w-xs">
-        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-emerald-200">🚻 개방화장실</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-amber-200">☕ 브랜드커피</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-sky-200">🏪 편의점</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-teal-200">💊 영업중약국</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/10 backdrop-blur-xs border border-white/15 text-[11px] font-bold text-yellow-200">🍀 로또판매점</span>
+      <div class="pt-1 flex flex-wrap items-center justify-center gap-1.5 max-w-xs">
+        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🚻 개방화장실</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">☕ 브랜드커피</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🏪 편의점</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">💊 영업중약국</span>
+        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🍀 로또판매점</span>
       </div>
     </div>
 
     <!-- 하단 시작 안내 버튼 -->
     <div class="relative z-10 mb-4 flex flex-col items-center gap-2.5 w-full max-w-xs">
-      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-3.5 rounded-2xl bg-white/95 hover:bg-white text-slate-950 font-black text-sm shadow-xl active:scale-95 transition">
+      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-3.5 rounded-2xl bg-white/95 hover:bg-white text-[#d8342f] font-black text-sm shadow-xl active:scale-95 transition">
         지금 바로 주변 찾기 →
       </button>
-      <p class="text-[11px] text-slate-300/80 font-medium">화면을 터치하면 즉시 지도로 이동합니다</p>
+      <p class="text-[11px] text-white/75 font-medium">화면을 터치하면 즉시 지도로 이동합니다</p>
     </div>
   </div>
 
@@ -161,9 +147,9 @@
   <!-- ===================================================================== -->
   <header id="appHeader" class="bg-white border-b border-slate-200 px-2.5 h-14 flex items-center justify-between gap-1.5 z-30 shrink-0 shadow-2xs">
     <div class="flex items-center gap-1.5 min-w-0">
-      <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0" title="급할땐">
-        <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-red-600 via-blue-600 to-indigo-700 text-white flex items-center justify-center font-black text-base shadow-xs">⚡</span>
-        <span class="font-black text-slate-900 text-sm tracking-tight">급할땐</span>
+      <button onclick="handleLogoSecretTap()" class="flex items-center gap-1.5 shrink-0" title="급똥">
+        <img src="./icon-192.png" alt="급똥 로고" class="w-8 h-8 rounded-xl shadow-xs" />
+        <span class="font-black text-slate-900 text-sm tracking-tight">급똥</span>
       </button>
       <button onclick="moveToMyCurrentLocation(true)" title="내 현재 위치를 지도 중심으로 고정" class="flex items-center gap-1 bg-slate-100 hover:bg-slate-200 active:scale-95 text-slate-800 px-2 py-1.5 rounded-xl text-xs font-bold shrink-0 transition">
         <i id="gpsStatusIcon" class="fa-solid fa-location-crosshairs text-blue-600 shrink-0"></i>
@@ -621,7 +607,7 @@
       <div class="w-14 h-14 rounded-2xl bg-amber-400/20 border border-amber-400/50 text-amber-300 flex items-center justify-center mx-auto text-2xl">👑</div>
       <h3 class="text-lg font-black text-amber-200">3일 무료 체험 기간이 종료되었습니다</h3>
       <p class="text-xs text-stone-300 leading-relaxed">
-        「급할땐」 프리미엄 이용권을 구독하시면 전국 화장실·커피숍·편의점·다이소·약국 실시간 탐색 및 길안내를 무제한으로 이용하실 수 있습니다.
+        「급똥」 프리미엄 이용권을 구독하시면 전국 화장실·커피숍·편의점·다이소·약국 실시간 탐색 및 길안내를 무제한으로 이용하실 수 있습니다.
       </p>
       <div class="bg-stone-950/80 border border-stone-800 rounded-2xl p-3.5 text-left space-y-1">
         <p class="text-xs font-black text-amber-300">월간 프리미엄 패스 · ₩1,900 / 월</p>
@@ -712,7 +698,7 @@
       navigator.serviceWorker.register('./sw.js').catch(() => {});
     }
 
-    // 1) 인트로 3.2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
+    // 1) 인트로 2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
     let introSplashTimer = null;
     let isIntroShownInThisPageLoad = true;
     let orientationSyncTimers = [];
@@ -752,7 +738,7 @@
       syncViewportHeightForInAppBrowser(true);
     }
 
-    function showIntroSplash(durationMs = 3200, isManual = false) {
+    function showIntroSplash(durationMs = 2000, isManual = false) {
       if (!isManual && isIntroShownInThisPageLoad) return;
       isIntroShownInThisPageLoad = true;
       const overlay = document.getElementById('introSplashOverlay');
@@ -763,7 +749,7 @@
       introSplashTimer = setTimeout(() => dismissIntroSplash(), durationMs);
     }
 
-    introSplashTimer = setTimeout(() => dismissIntroSplash(), 3200);
+    introSplashTimer = setTimeout(() => dismissIntroSplash(), 2000);
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
     const ADMIN_PASSWORD = 'admin';
     const DB_NAME = 'geupddong_sos_db';
@@ -2288,7 +2274,7 @@
 
     function copyRestroomShareLink() {
       if (!selectedRestroom) return;
-      const text = `[급할땐] ${selectedRestroom.name} (${selectedRestroom.address || ''}) https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
+      const text = `[급똥] ${selectedRestroom.name} (${selectedRestroom.address || ''}) https://map.kakao.com/link/map/${encodeURIComponent(selectedRestroom.name)},${selectedRestroom.lat},${selectedRestroom.lng}`;
       const ta = document.createElement('textarea');
       ta.value = text;
       document.body.appendChild(ta);

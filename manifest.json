@@ -1,13 +1,13 @@
 {
-  "name": "급할땐 - 내 주변 화장실 · 커피숍 · 편의점 · 다이소 · 약국",
-  "short_name": "급할땐",
+  "name": "급동 - 내 주변 화장실 · 커피숍 · 편의점 · 다이소 · 약국",
+  "short_name": "급동",
   "description": "내 주변 개방화장실, 커피숍, 편의점, 다이소, 약국, 로또판매점을 바로 찾아주는 앱",
   "lang": "ko",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#ffffff",
+  "background_color": "#f83e3f",
   "theme_color": "#ffffff",
   "categories": ["navigation", "utilities", "lifestyle"],
   "icons": [
