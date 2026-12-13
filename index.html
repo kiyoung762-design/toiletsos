@@ -3584,7 +3584,14 @@
       // 행정안전부 공공데이터 타일 병합 — 카카오 결과·기본 내장 데이터와 중복되면 **공공데이터 쪽을 남긴다**
       // (예전에는 전화·플레이스 정보가 있는 카카오를 남겼는데, 같은 화장실이 두 곳으로 보여 '공공데이터만' 보이게 바꿈)
       try {
-        const pubList = await loadPublicRestroomsNearby(lat, lng, Math.min(searchRadius, 15000));
+        const pubRawList = await loadPublicRestroomsNearby(lat, lng, Math.min(searchRadius, 15000));
+        // 신고로 이름·좌표를 고친 항목(overrides.patched)은 합치기 전에 먼저 반영한다.
+        // 고친 이름·좌표로 비교해야 같은 화장실의 카카오 결과를 중복으로 남기지 않는다.
+        const pubPatchFor = (it) => overrideData.patched.find((entry) => overrideEntryMatches(entry, it));
+        const pubList = pubRawList.map((it) => {
+          const patch = pubPatchFor(it);
+          return patch ? applyOverridePatch(it, patch) : it;
+        });
         const pubRadiusLimit = Math.min(searchRadius, 15000) + 500;
         const nameCore = (s) => (s || '').replace(/공중화장실|개방화장실|화장실|\(|\)|\[|\]|\s+/g, '');
         // 카카오에만 있던 정보 보강용 — 공공데이터는 전화번호가 없고, 카카오 영업시간은

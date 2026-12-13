@@ -100,7 +100,7 @@ python3 tools/snap_park_toilets.py   # 공원 화장실을 카카오 화장실 P
 
 **`removed` (숨김)** — 신고로 확인한 '없는 화장실'은 목록·지도·상세 어디에도 나오지 않습니다(내보내기·경로안내 포함). `reason`과 `date`는 기록용이며 앱 동작에는 쓰이지 않습니다.
 
-**`patched` (정보 수정)** — `set`에 적은 값만 바꿔 보여줍니다. 쓸 수 있는 키: `name`, `address`, `category`, `hours`, `phone`, `open24`, `disabled`, `diaper`, `bell`, `isPrivate`, `lat`, `lng`, `restroomLocationHint`. 좌표(`lat`/`lng`)를 바로잡을 때는 숫자로 적습니다.
+**`patched` (정보 수정)** — `set`에 적은 값만 바꿔 보여줍니다. 쓸 수 있는 키: `name`, `address`, `category`, `hours`, `phone`, `open24`, `disabled`, `diaper`, `bell`, `isPrivate`, `lat`, `lng`, `restroomLocationHint`. 좌표(`lat`/`lng`)를 바로잡을 때는 숫자로 적습니다. 고친 이름·좌표는 카카오 검색 결과와 **합치기 전에** 먼저 적용되므로, 고친 자리에 같은 이름의 카카오 화장실이 있으면 하나로 접혀 공공데이터 쪽만 남습니다.
 
 **절차**
 
