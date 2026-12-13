@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v36';
+const CACHE_NAME = 'toiletsos-v37'; // v37: 인앱(카톡) '사파리로 열기' 버튼을 맨 앞에 · 공유 카드에 아이폰 사파리 안내
 const APP_SHELL = ['./index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {

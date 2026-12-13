@@ -934,7 +934,7 @@ const FIREBASE_CONFIG = {
           objectType: 'feed',
           content: {
             title: '📍 실시간 위치 공유 - 급똥',
-            description: (state.nick ? state.nick + '님이 ' : '') + '지금 있는 곳이 지도에 실시간으로 보여요.',
+            description: (state.nick ? state.nick + '님이 ' : '') + '지금 있는 곳이 지도에 실시간으로 보여요. 아이폰은 사파리로 열어 주세요.',
             imageUrl: new URL('icon-512.png', location.href).href,
             link
           },

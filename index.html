@@ -238,6 +238,7 @@
   </header>
 
   <!-- 카카오톡·네이버 등 인앱 브라우저: GPS가 막히는 환경이라 바로 대안을 준다 -->
+  <!-- 카톡으로 링크를 받은 사람이 처음 보는 화면 — '사파리로 열기'가 가장 눈에 띄어야 한다 -->
   <div id="inAppBrowserBar" class="hidden shrink-0 bg-slate-900 text-white px-3 pt-2 pb-2 z-30">
     <div class="flex items-center gap-2">
       <span class="text-sm shrink-0">📵</span>
@@ -248,9 +249,10 @@
         <i class="fa-solid fa-xmark text-[10px]"></i>
       </button>
     </div>
+    <p id="inAppBrowserGuide" class="text-[10.5px] font-semibold text-white/70 leading-snug mt-1">아이폰은 사파리 · 안드로이드는 크롬으로 열어 주세요</p>
     <div class="flex gap-1.5 mt-1.5">
-      <button type="button" onclick="startManualLocationPick()" class="flex-1 bg-white text-slate-900 text-[11px] font-black py-1.5 rounded-lg active:scale-95">🗺️ 지도에서 내 위치 찍기</button>
-      <button type="button" onclick="handleInAppBrowserAction()" id="inAppBrowserBtn" class="shrink-0 bg-white/15 border border-white/25 text-white text-[11px] font-bold px-2 py-1.5 rounded-lg active:scale-95">사파리로 열기</button>
+      <button type="button" onclick="handleInAppBrowserAction()" id="inAppBrowserBtn" class="flex-1 bg-gradient-to-r from-rose-500 to-red-600 text-white text-[12px] font-black py-2 rounded-lg shadow active:scale-95">사파리로 열기</button>
+      <button type="button" onclick="startManualLocationPick()" class="shrink-0 bg-white/15 border border-white/25 text-white text-[11px] font-bold px-2 py-2 rounded-lg active:scale-95">지도에서 위치 찍기</button>
     </div>
   </div>
 
@@ -4358,11 +4360,13 @@
       }
 
       const title = `🚻 [급똥] ${r.name}`;
+      // 카톡 카드는 카톡 인앱 브라우저에서 열려 GPS가 막힌다 — 받는 사람에게 여는 방법을 카드 안에서 알려 준다
       const description = [
         r.address || '',
         durationSec ? `${modeLabel} 약 ${fmtDurationKorean(durationSec)}` : distanceLine,
         etaLine,
-        meetLine
+        meetLine,
+        '아이폰은 사파리로 열어 주세요'
       ].filter(Boolean).join(' · ');
       const text = [title, description, appUrl].filter(Boolean).join('\n');
       return { title, description, text, mapUrl, mapRedirectUrl, appUrl, iconUrl, etaLine, meetLine };
@@ -5457,7 +5461,14 @@
       const nameEl = document.getElementById('inAppBrowserName');
       if (nameEl) nameEl.textContent = names[env.inApp] || '앱';
       const btn = document.getElementById('inAppBrowserBtn');
-      if (btn) btn.textContent = env.inApp === 'kakao' ? '사파리/크롬으로 열기' : '여는 방법';
+      if (btn) btn.textContent = env.inApp === 'kakao' ? (env.isIOS ? '사파리로 열기' : '크롬으로 열기') : '여는 방법';
+      // 카톡은 버튼 한 번으로 사파리/크롬으로 넘어가고, 인스타·네이버 등은 메뉴 위치가 달라 단계 안내
+      const guideEl = document.getElementById('inAppBrowserGuide');
+      if (guideEl) {
+        guideEl.textContent = env.inApp === 'kakao'
+          ? (env.isIOS ? '아이폰은 사파리로 열기 → 공유 버튼 → 홈 화면에 추가' : '크롬으로 열면 설치·GPS가 제대로 돼요')
+          : '오른쪽 위(또는 아래) ⋮ → 다른 브라우저로 열기';
+      }
       bar.classList.remove('hidden');
     }
 
