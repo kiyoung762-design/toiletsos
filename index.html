@@ -4351,7 +4351,7 @@
     let routeZoomBoundLeaflet = false;
 
     const ROUTE_STYLE = {
-      walk:  { core: '#059669', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: true  },
+      walk:  { core: '#059669', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: false },
       drive: { core: '#2563eb', casing: '#ffffff', halo: 'rgba(15, 23, 42, 0.22)', dash: false }
     };
     // 서버가 소요 시간을 주지 않을 때만 쓰는 보정 속도 (도보 1.25m/s = 분당 75m, 차량 8.5m/s)
@@ -4546,7 +4546,7 @@
           strokeWeight: w.core,
           strokeColor: style.core,
           strokeOpacity: 1,
-          strokeStyle: mode === 'walk' ? 'dash' : 'solid',
+          strokeStyle: style.dash ? 'dash' : 'solid',
           zIndex: 41
         });
         routePolylineObj.setMap(kakaoMap);
@@ -4572,7 +4572,7 @@
         }).addTo(leafletMap);
         routePolylineObj = L.polyline(latLngList, {
           color: style.core, weight: w.core, opacity: 1, lineCap: 'round', lineJoin: 'round',
-          dashArray: mode === 'walk' ? '10, 9' : null
+          dashArray: style.dash ? '10, 9' : null
         }).addTo(leafletMap);
 
         const icon = L.divIcon({ html: destPinHtml, className: '', iconAnchor: [40, 28] });
