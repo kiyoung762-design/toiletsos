@@ -1910,11 +1910,11 @@
       return count < 10 ? 38 : (count < 100 ? 46 : 54);
     }
 
-    // 로또 횟수 칩(호박색)·카테고리 배지와 헷갈리지 않게 짙은 남색 원 + 주황 테두리로 구분한다
+    // 구글맵처럼 연한 회색 반투명 원 + 숫자로 묶어 보여 준다
     function buildClusterMarkerHtml(count, lat, lng) {
       const size = getClusterChipSize(count);
       const fontSize = count < 10 ? 15 : (count < 100 ? 16 : 17);
-      return `<div onclick="zoomIntoCluster(${lat.toFixed(6)},${lng.toFixed(6)})" title="이 근처 ${count}곳 · 눌러서 확대" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:#0f172a;color:#ffffff;border:3px solid #f97316;box-shadow:0 4px 14px rgba(15,23,42,0.5);display:inline-flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:900;letter-spacing:-0.05em;">${count}</div>`;
+      return `<div onclick="zoomIntoCluster(${lat.toFixed(6)},${lng.toFixed(6)})" title="이 근처 ${count}곳 · 눌러서 확대" style="cursor:pointer;width:${size}px;height:${size}px;border-radius:9999px;background:rgba(75,85,99,0.42);color:#1f2937;border:2px solid rgba(255,255,255,0.9);box-shadow:0 2px 8px rgba(31,41,55,0.25);backdrop-filter:blur(2px);display:inline-flex;align-items:center;justify-content:center;font-size:${fontSize}px;font-weight:800;letter-spacing:-0.05em;">${count}</div>`;
     }
 
     function drawSpotMarkerOnMap(item, isSel) {
