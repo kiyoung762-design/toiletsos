@@ -96,6 +96,35 @@
     .route-pin-ring {
       animation: routePinPulse 2.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
     }
+
+    /* ── 실시간 위치 공유 지도 마커 (live.js 가 그린다) ── */
+    .live-icon { background: none; border: 0; }
+    .live-marker {
+      position: absolute; left: 0; top: 0; transform: translate(-50%, -15px);
+      display: flex; flex-direction: column; align-items: center; pointer-events: none;
+    }
+    .live-marker-dot {
+      width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-size: 15px; color: #fff; background: #0f766e; border: 2px solid #fff;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.35);
+    }
+    .live-marker.is-host .live-marker-dot { background: #e11d48; }
+    .live-marker.is-me .live-marker-dot { box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.25), 0 2px 8px rgba(15, 23, 42, 0.35); }
+    .live-marker-label {
+      margin-top: 2px; background: rgba(15, 23, 42, 0.85); color: #fff; font-size: 10px; font-weight: 800;
+      padding: 1px 6px; border-radius: 6px; white-space: nowrap; max-width: 96px; overflow: hidden; text-overflow: ellipsis;
+    }
+    .live-dest-pin { position: absolute; left: 0; top: 0; transform: translate(-50%, -50%); font-size: 26px; filter: drop-shadow(0 2px 4px rgba(15, 23, 42, 0.4)); pointer-events: none; }
+    .live-dest-label {
+      position: absolute; left: 0; top: 0; transform: translate(-50%, 14px);
+      background: #1d4ed8; color: #fff; font-size: 10px; font-weight: 800; padding: 1px 6px; border-radius: 6px; white-space: nowrap;
+    }
+    .live-pulse { animation: livePulse 2s infinite; }
+    @keyframes livePulse {
+      0% { box-shadow: 0 0 0 0 rgba(225, 29, 72, 0.5); }
+      70% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+      100% { box-shadow: 0 0 0 10px rgba(225, 29, 72, 0); }
+    }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
@@ -339,6 +368,10 @@
               </button>
               <button onclick="forceReloadMapTiles()" title="지도 화면 새로고침" class="w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-emerald-600 flex items-center justify-center active:scale-95">
                 <i class="fa-solid fa-layer-group text-xs"></i>
+              </button>
+              <!-- 실시간 위치 공유: 링크를 보내면 서로의 위치가 지도에 보인다 -->
+              <button onclick="geupLiveOpenStart()" data-live-btn title="실시간 위치 공유 (카톡 링크로 내 위치 보여주기)" class="relative w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-rose-600 flex items-center justify-center active:scale-95">
+                <span class="text-sm leading-none">📍</span>
               </button>
             </div>
           </div>
@@ -598,6 +631,13 @@
         </button>
       </div>
 
+      <!-- 실시간 위치 공유: 켜는 동안에만 위치가 전송되고, 끄면 바로 멈춘다 -->
+      <button type="button" onclick="geupLiveOpenStart()" data-live-btn class="w-full mt-2 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1.5 active:scale-95">
+        <span class="text-sm leading-none">📍</span>
+        <span>실시간 위치 공유</span>
+        <span data-live-state class="hidden text-[9.5px] font-black bg-white/25 px-1.5 py-0.5 rounded-md">준비 중</span>
+      </button>
+
       <!-- 정보 오류 신고: 없는 화장실·공원 오분류처럼 소스 데이터로는 고칠 수 없는 부분을 앱 소유자 메일로 접수 -->
       <button type="button" onclick="reportRestroomInfo()" class="w-full mt-2.5 text-[11px] font-bold text-slate-500 hover:text-slate-800 underline underline-offset-2 flex items-center justify-center gap-1.5 active:scale-95">
         <i class="fa-solid fa-flag"></i>
@@ -635,6 +675,148 @@
 
       <button type="button" onclick="closeInstallHelpSheet()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-2.5 rounded-2xl">나중에</button>
     </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 실시간 위치 공유: 시작 시트 (방장) -->
+  <!-- ===================================================================== -->
+  <div id="liveStartModal" class="hidden fixed inset-0 z-[78] bg-black/60 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl space-y-3 max-h-[88vh] overflow-y-auto">
+      <div class="flex items-start justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center shrink-0 text-lg">📍</div>
+          <div class="min-w-0">
+            <h3 class="text-sm font-black text-slate-900">실시간 위치 공유</h3>
+            <p class="text-[11px] font-bold text-slate-500 leading-snug">링크를 보낸 사람에게 내 위치가 지도에 보여요</p>
+          </div>
+        </div>
+        <button type="button" onclick="geupLiveCloseStart()" aria-label="닫기" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div class="bg-slate-50 rounded-2xl px-3 py-2.5 text-[11px] text-slate-600 leading-relaxed space-y-1">
+        <p>· 위치는 <b>공유를 켠 동안에만</b> 5초 간격으로 전송되고, 끄면 바로 멈춥니다.</p>
+        <p>· 링크를 받은 사람은 앱 설치 없이 이름만 적고 참여할 수 있어요.</p>
+        <p>· 공유를 끄면 서버의 위치 기록도 함께 지워지고, 링크는 <b>2시간 뒤 자동 종료</b>됩니다.</p>
+      </div>
+
+      <label class="block space-y-1">
+        <span class="text-[11px] font-black text-slate-700">참여자에게 보여 줄 내 이름</span>
+        <input id="liveNickInput" type="text" maxlength="12" autocomplete="nickname" placeholder="예: 홍길동" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-rose-500" />
+      </label>
+
+      <label id="liveDestRow" class="hidden flex items-start gap-2 bg-blue-50/70 border border-blue-200 rounded-2xl px-3 py-2.5 cursor-pointer">
+        <input id="liveDestCheck" type="checkbox" class="mt-0.5 w-4 h-4 accent-blue-600 shrink-0" />
+        <span class="min-w-0">
+          <span class="block text-[11px] font-black text-blue-900">지금 보는 장소를 목적지로 표시 (🎯)</span>
+          <span id="liveDestNameInputLabel" class="block text-[11px] font-bold text-blue-700 truncate">-</span>
+        </span>
+      </label>
+
+      <div id="liveReadyNotice" class="hidden text-[11px] font-bold text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2 leading-relaxed">
+        실시간 위치 공유는 아직 <b>준비 중</b>입니다. Firebase 설정값을 넣으면 이 버튼이 바로 켜집니다.
+      </div>
+      <p id="liveStartError" class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 leading-relaxed"></p>
+
+      <div class="grid grid-cols-2 gap-2 pt-1">
+        <button type="button" onclick="geupLiveCloseStart()" class="bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs py-3 rounded-2xl">취소</button>
+        <button type="button" id="liveStartBtn" onclick="geupLiveStart()" class="bg-gradient-to-r from-rose-500 to-red-600 text-white font-black text-xs py-3 rounded-2xl shadow active:scale-95">공유 시작</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 실시간 위치 공유: 초대받은 사람 첫 화면 -->
+  <!-- ===================================================================== -->
+  <div id="liveJoinModal" class="hidden fixed inset-0 z-[79] bg-slate-900/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-5 shadow-2xl space-y-3">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mx-auto text-xl">📍</div>
+        <h3 class="text-sm font-black text-slate-900">실시간 위치 공유에 초대되었어요</h3>
+        <p id="liveJoinSub" class="text-[11px] font-bold text-slate-500 leading-relaxed">이름을 알려 주면 서로의 위치가 지도에 보여요.</p>
+      </div>
+
+      <input id="liveJoinNickInput" type="text" maxlength="12" autocomplete="nickname" placeholder="내 이름 (예: 홍길동)" class="w-full border border-slate-300 rounded-xl px-3 py-2.5 text-xs font-bold focus:outline-none focus:border-rose-500" />
+
+      <p id="liveJoinInAppNote" class="hidden text-[10.5px] font-bold text-orange-950 bg-orange-50 border border-orange-200 rounded-xl px-2.5 py-2 leading-relaxed">
+        카톡·네이버 앱 안에서는 위치가 안 잡힐 수 있어요. 오른쪽 위 <b>⋮ → 다른 브라우저로 열기</b>로 열어 주세요.
+      </p>
+      <p id="liveJoinError" class="hidden text-[11px] font-bold text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3 py-2 leading-relaxed"></p>
+
+      <button type="button" id="liveJoinBtn" onclick="geupLiveJoin()" class="w-full bg-gradient-to-r from-rose-500 to-red-600 text-white font-black text-xs py-3 rounded-2xl shadow active:scale-95">참여하기</button>
+      <button type="button" onclick="geupLiveDeclineJoin()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-600 font-bold text-xs py-2.5 rounded-2xl">나중에</button>
+      <p class="text-[10px] text-slate-400 leading-relaxed text-center">참여하면 내 위치도 이 방의 사람들에게 보입니다.</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 실시간 위치 공유 지도 화면 -->
+  <!-- ===================================================================== -->
+  <div id="liveShareOverlay" class="hidden fixed inset-0 z-[80] bg-slate-200 flex flex-col">
+    <div id="liveShareMap" class="absolute inset-0"></div>
+
+    <div class="absolute top-0 left-0 right-0 z-10 p-2.5" style="padding-top: calc(env(safe-area-inset-top) + 8px);">
+      <div class="bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 px-2.5 py-2 flex items-center gap-2">
+        <button type="button" onclick="geupLiveCloseOverlay()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0" aria-label="지도 접기">
+          <i class="fa-solid fa-chevron-down text-xs"></i>
+        </button>
+        <div class="min-w-0 flex-1">
+          <p class="text-[12.5px] font-black text-slate-900 flex items-center gap-1.5 truncate">
+            <span class="w-2 h-2 rounded-full bg-rose-500 live-pulse shrink-0"></span>
+            <span id="liveHeaderTitle" class="truncate">실시간 위치 공유</span>
+          </p>
+          <p id="liveHeaderSub" class="text-[10.5px] font-bold text-slate-500 truncate">위치를 받는 중…</p>
+        </div>
+        <span id="liveMemberCount" class="text-[10px] font-black text-rose-700 bg-rose-50 border border-rose-100 px-2 py-1 rounded-lg shrink-0">1명</span>
+      </div>
+      <p id="liveStatusNote" class="hidden mt-1.5 text-[10.5px] font-bold text-white bg-slate-900/80 rounded-xl px-2.5 py-1.5 leading-relaxed"></p>
+    </div>
+
+    <div class="absolute bottom-0 left-0 right-0 z-10 p-2.5 space-y-2" style="padding-bottom: calc(env(safe-area-inset-bottom) + 10px);">
+      <div id="liveDestCard" class="hidden bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 px-3 py-2 flex items-center gap-2">
+        <span class="text-base leading-none">🎯</span>
+        <div class="min-w-0 flex-1">
+          <p class="text-[9.5px] font-black text-slate-400">목적지</p>
+          <p id="liveDestName" class="text-[12px] font-black text-slate-900 truncate">-</p>
+        </div>
+        <span id="liveDestDistance" class="text-[11px] font-black text-blue-600 shrink-0"></span>
+        <button type="button" id="liveDestClear" onclick="geupLiveClearDest()" class="hidden w-7 h-7 rounded-full bg-slate-100 text-slate-500 flex items-center justify-center shrink-0" aria-label="목적지 해제">
+          <i class="fa-solid fa-xmark text-[10px]"></i>
+        </button>
+      </div>
+
+      <div class="bg-white/95 backdrop-blur rounded-2xl shadow-lg border border-slate-200 p-3 space-y-2.5 max-h-[46vh] overflow-y-auto">
+        <div class="flex items-center justify-between gap-2">
+          <p class="text-[11px] font-black text-slate-700">함께 보는 사람</p>
+          <p class="text-[10px] font-bold text-slate-400">5초마다 갱신</p>
+        </div>
+        <div id="liveMemberList" class="flex flex-wrap gap-1.5"></div>
+
+        <div id="liveShareBox" class="space-y-2">
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" onclick="geupLiveShareKakao()" class="bg-[#FEE500] hover:brightness-95 text-[#3c1e1e] font-black text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-comment text-[11px]"></i><span>카톡으로 보내기</span>
+            </button>
+            <button type="button" onclick="geupLiveCopyLink()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-2.5 rounded-xl flex items-center justify-center gap-1.5 active:scale-95">
+              <i class="fa-solid fa-link text-[11px]"></i><span>링크 복사</span>
+            </button>
+          </div>
+          <p id="liveShareHint" class="text-[10.5px] text-slate-500 leading-relaxed">링크를 받은 사람은 앱 설치 없이 바로 참여할 수 있어요.</p>
+        </div>
+
+        <button type="button" id="liveExitBtn" onclick="geupLiveExit()" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-black text-xs py-3 rounded-2xl active:scale-95">공유 종료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 공유를 접었을 때 다시 열 수 있는 알림 -->
+  <div id="liveMiniBar" class="hidden fixed bottom-28 md:bottom-6 left-1/2 -translate-x-1/2 z-[45]">
+    <button type="button" onclick="geupLiveRestore()" class="flex items-center gap-2 bg-slate-900/95 text-white text-[11px] font-black px-3.5 py-2.5 rounded-2xl shadow-2xl border border-white/15 active:scale-95">
+      <span class="w-2 h-2 rounded-full bg-rose-500 live-pulse shrink-0"></span>
+      <span id="liveMiniBarText">위치 공유 중</span>
+      <span class="text-white/60">· 다시 보기</span>
+    </button>
   </div>
 
   <!-- ===================================================================== -->
@@ -4433,6 +4615,56 @@
       });
     }
 
+    // =========================================================================
+    // 실시간 위치 공유 — live.js 모듈과 연결 (Firebase 설정 전에는 '준비 중')
+    // firebase 설정값은 live.js 맨 위 FIREBASE_CONFIG 한 곳만 채우면 된다.
+    // =========================================================================
+    function liveShareModule() {
+      return window.GeupddongLive || null;
+    }
+    function isLiveShareConfigured() {
+      try {
+        const m = liveShareModule();
+        return !!(m && m.isConfigured && m.isConfigured());
+      } catch (e) {
+        return false;
+      }
+    }
+    // live.js 가 지금 보고 있는 장소를 목적지 기본값으로 쓸 수 있게 넘긴다
+    function getCurrentLivePlace() {
+      const r = selectedRestroom;
+      if (!r || !Number.isFinite(Number(r.lat)) || !Number.isFinite(Number(r.lng))) return null;
+      return { name: r.name || '', lat: Number(r.lat), lng: Number(r.lng), address: r.address || '' };
+    }
+    // 설정이 채워지면 버튼의 '준비 중' 표시를 자동으로 내린다
+    function geupLiveSyncConfig() {
+      const on = isLiveShareConfigured();
+      document.querySelectorAll('[data-live-state]').forEach((el) => {
+        el.textContent = on ? '' : '준비 중';
+        el.classList.toggle('hidden', on);
+      });
+      document.querySelectorAll('[data-live-btn]').forEach((el) => el.classList.toggle('opacity-70', !on));
+    }
+    function geupLiveCall(fn, arg) {
+      const m = liveShareModule();
+      if (!m || typeof m[fn] !== 'function') {
+        showToast('실시간 위치 공유를 아직 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+        return;
+      }
+      m[fn](arg);
+    }
+    function geupLiveOpenStart() { geupLiveCall('openStartSheet'); }
+    function geupLiveCloseStart() { geupLiveCall('closeStartSheet'); }
+    function geupLiveStart() { geupLiveCall('startShare'); }
+    function geupLiveJoin() { geupLiveCall('join'); }
+    function geupLiveDeclineJoin() { geupLiveCall('declineJoin'); }
+    function geupLiveShareKakao() { geupLiveCall('shareKakao'); }
+    function geupLiveCopyLink() { geupLiveCall('copyLink'); }
+    function geupLiveExit() { geupLiveCall('exitShare'); }
+    function geupLiveCloseOverlay() { geupLiveCall('closeOverlay'); }
+    function geupLiveRestore() { geupLiveCall('restore'); }
+    function geupLiveClearDest() { geupLiveCall('clearDest'); }
+
     // 화면 리사이즈 및 초기 구동
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
     window.onload = function () {
@@ -4456,5 +4688,8 @@
       <div id="mobileRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
     </div>
   </div>
+
+  <!-- 실시간 위치 공유 모듈 (Firebase 설정값·동작은 이 파일 안에 있다) -->
+  <script type="module" src="./live.js"></script>
 </body>
 </html>
