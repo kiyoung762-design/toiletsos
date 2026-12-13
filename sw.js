@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v15';
+const CACHE_NAME = 'toiletsos-v16';
 const APP_SHELL = ['./index.html', './manifest.json'];
 
 self.addEventListener('install', (event) => {
@@ -35,7 +35,9 @@ self.addEventListener('fetch', (event) => {
   // 페이지 이동 요청: 네트워크 우선, 실패 시 캐시된 앱 껍데기
   if (request.mode === 'navigate') {
     event.respondWith(
-      fetch(request)
+      // no-cache: 브라우저 HTTP 캐시(HTML 10분)에 기대지 않고 서버에 재확인(ETag)한다
+      // — 새 버전이 배포되면 앱을 다시 열 때 바로 받는다
+      fetch(request, { cache: 'no-cache' })
         .then((response) => {
           const copy = response.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
