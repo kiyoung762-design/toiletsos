@@ -1954,6 +1954,41 @@
       const collected = new Map();
       const radiusVal = Math.min(searchRadius, 15000);
 
+      // 같은 가게가 이름만 살짝 다르게(예: '동행복권판매점 ○○'와 '○○') 두 번 올라오거나
+      // 같은 좌표에 다른 이름으로 중복 등록된 경우를 하나로 합칩니다. (로또·약국·편의점·다이소 모두 적용)
+      const dedupeCategorySpots = (list) => {
+        const brandNoise = /동행복권\s*판매점|동행복권|로또\s*판매점|로또|복권\s*판매점|복권방|복권|판매점/g;
+        const nameCore = (name) => (name || '')
+          .toLowerCase()
+          .replace(brandNoise, '')
+          .replace(/[\s()\[\]{}·・.,'"~!&+\-_/]/g, '');
+        // 커피는 한 건물에 다른 브랜드가 같이 있을 수 있어 좌표만으로 묶지 않는다
+        const blindMeters = type === 'coffee' ? 0 : 8;
+        const sorted = list.slice().sort((a, b) => {
+          const da = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, a.lat, a.lng);
+          const db = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, b.lat, b.lng);
+          if (Math.abs(da - db) > 1) return da - db;
+          return (b.name || '').length - (a.name || '').length;
+        });
+        const kept = [];
+        sorted.forEach((item) => {
+          const core = nameCore(item.name);
+          const isDup = kept.some((k) => {
+            const d = calcDistanceMeters(k.lat, k.lng, item.lat, item.lng);
+            if (blindMeters && d <= blindMeters) return true;
+            if (d > 45) return false;
+            const kCore = nameCore(k.name);
+            if (core.length < 3 || kCore.length < 3) return false;
+            if (core === kCore) return true;
+            const shorter = core.length <= kCore.length ? core : kCore;
+            const longer = core.length <= kCore.length ? kCore : core;
+            return shorter.length >= 4 && longer.includes(shorter);
+          });
+          if (!isDup) kept.push(item);
+        });
+        return kept;
+      };
+
       const BRAND_COFFEE_REGEX = /스타벅스|STARBUCKS|메가MGC|메가커피|메가엠지씨|MEGA\s*COFFEE|컴포즈|COMPOSE|투썸플레이스|TWOSOME|이디야|EDIYA|빽다방|PAIK|할리스|HOLLYS|폴바셋|PAUL\s*BASSETT|텐퍼센트|TEN\s*PERCENT|10%|더벤티|VENTI|매머드|MAMMOTH|파스쿠찌|PASCUCCI|커피빈|COFFEE\s*BEAN|탐앤탐스|TOM\s*N\s*TOMS|엔제리너스|엔젤리너스|ANGEL|바나프레소|BANAPRESSO|감성커피|하삼동|달콤커피|DAL\.KOMM|만랩커피|우지커피|OOZY|카페봄봄|봄봄|드롭탑|DROPTOP|요거프레소|YOGERPRESSO|더리터|THE\s*LITER|블루보틀|BLUE\s*BOTTLE|테라로사|TERAROSA|커피베이|COFFEE\s*BAY|아마스빈|AMASVIN|공차|GONG\s*CHA|팔공티/i;
 
       const addPlaceDoc = (d) => {
@@ -2049,7 +2084,7 @@
         ...keywords.map((kw) => searchOneKeyword(kw))
       ]);
 
-      const list = Array.from(collected.values());
+      const list = dedupeCategorySpots(Array.from(collected.values()));
       if (type === 'coffee') allCoffeeShops = list;
       else if (type === 'convenience') allConvenienceStores = list;
       else if (type === 'daiso') allDaisoStores = list;
