@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>카카오맵으로 이동 · 급똥</title>
+  <style>
+    html, body { margin: 0; height: 100%; }
+    body {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 14px; padding: 24px; box-sizing: border-box;
+      font-family: -apple-system, BlinkMacSystemFont, 'Noto Sans KR', sans-serif;
+      background: #f8fafc; color: #0f172a; text-align: center;
+    }
+    .pin { font-size: 40px; }
+    h1 { font-size: 17px; margin: 0; }
+    p { font-size: 13px; color: #64748b; margin: 0; line-height: 1.5; }
+    a.btn {
+      display: inline-block; text-decoration: none; font-weight: 800; font-size: 14px;
+      padding: 13px 22px; border-radius: 16px; background: #f83e3f; color: #fff;
+    }
+    a.sub { background: #e2e8f0; color: #0f172a; }
+  </style>
+</head>
+<body>
+  <div class="pin">📍</div>
+  <h1 id="placeName">카카오맵으로 이동 중…</h1>
+  <p id="hint">잠시만 기다려 주세요. 자동으로 열리지 않으면 아래 버튼을 눌러 주세요.</p>
+  <a id="mapBtn" class="btn" href="https://map.kakao.com" rel="noopener">카카오맵에서 열기</a>
+  <a id="appBtn" class="btn sub" href="./" hidden>급똥에서 이 장소 보기</a>
+  <script>
+    // 급똥 카톡 카드의 「카카오맵에서 길찾기」 버튼이 거치는 페이지.
+    // 카카오톡 메시지 링크는 [제품 링크 관리]에 등록된 도메인만 허용되므로,
+    // 카카오맵(map.kakao.com)으로 바로 보내지 않고 우리 도메인의 이 페이지를 거친다.
+    // 파라미터: ?to=kakaomap&name=&lat=&lng=  (외부 주소를 그대로 받지 않는다 — 오픈 리다이렉트 방지)
+    (function () {
+      var sp = new URLSearchParams(location.search || '');
+      var name = (sp.get('name') || '').trim();
+      var lat = parseFloat(sp.get('lat'));
+      var lng = parseFloat(sp.get('lng'));
+      var hasCoords = Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180;
+
+      var mapTarget = hasCoords
+        ? 'https://map.kakao.com/link/map/' + encodeURIComponent(name || '장소') + ',' + lat + ',' + lng
+        : 'https://map.kakao.com';
+
+      var nameEl = document.getElementById('placeName');
+      var mapBtn = document.getElementById('mapBtn');
+      var appBtn = document.getElementById('appBtn');
+
+      if (name) nameEl.textContent = name + ' · 카카오맵으로 이동 중…';
+      mapBtn.href = mapTarget;
+
+      if (hasCoords) {
+        var appSp = new URLSearchParams();
+        appSp.set('place', name);
+        appSp.set('lat', lat.toFixed(6));
+        appSp.set('lng', lng.toFixed(6));
+        appBtn.href = './?' + appSp.toString();
+        appBtn.hidden = false;
+      }
+
+      // 카카오맵 앱이 있으면 앱으로, 없으면 카카오맵 웹으로 넘어간다
+      setTimeout(function () { location.replace(mapTarget); }, 250);
+    })();
+  </script>
+</body>
+</html>

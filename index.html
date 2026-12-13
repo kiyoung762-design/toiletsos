@@ -716,9 +716,57 @@
   <!-- 6. 핵심 애플리케이션 스크립트 -->
   <!-- ===================================================================== -->
   <script>
-    // 서비스 워커 등록
+    // 서비스 워커 등록 + 새 버전 감지(새 버전이 준비되면 "눌러서 새로고침" 토스트)
+    let swReloadingForNewVersion = false;
+    function showUpdateAvailableToast() {
+      const el = document.getElementById('toastMessage');
+      if (!el) return;
+      el.textContent = '🔄 새 버전이 있어요 · 눌러서 새로고침';
+      el.classList.add('cursor-pointer');
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      const onClick = () => {
+        el.removeEventListener('click', onClick);
+        el.classList.add('hidden');
+        el.classList.remove('cursor-pointer');
+        swReloadingForNewVersion = true;
+        try {
+          navigator.serviceWorker.getRegistration().then((reg) => {
+            if (reg && reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
+            else location.reload();
+          }).catch(() => location.reload());
+        } catch (e) {
+          location.reload();
+        }
+      };
+      el.addEventListener('click', onClick);
+      toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+        el.removeEventListener('click', onClick);
+      }, 15000);
+    }
+
     if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-      navigator.serviceWorker.register('./sw.js').catch(() => {});
+      navigator.serviceWorker.addEventListener('controllerchange', () => {
+        if (!swReloadingForNewVersion) return;
+        location.reload();
+      });
+      navigator.serviceWorker.register('./sw.js').then((reg) => {
+        const notifyIfReady = (worker) => {
+          if (!worker) return;
+          const check = () => {
+            if (worker.state === 'installed' && navigator.serviceWorker.controller) showUpdateAvailableToast();
+          };
+          check();
+          worker.addEventListener('statechange', check);
+        };
+        if (reg.waiting && navigator.serviceWorker.controller) showUpdateAvailableToast();
+        reg.addEventListener('updatefound', () => notifyIfReady(reg.installing));
+        // 앱을 다시 앞으로 올릴 때마다(몇 분에 한 번이 아니라) 새 버전만 확인
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
+      }).catch(() => {});
     }
 
     // 1) 인트로 2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
@@ -3092,7 +3140,12 @@
     function buildRestroomSharePayload(r) {
       const mapUrl = `https://map.kakao.com/link/map/${encodeURIComponent(r.name)},${r.lat},${r.lng}`;
       const appUrl = buildRestroomDeepLink(r); // 받는 사람이 누르면 급똥에서 이 장소가 바로 열린다
+      // 카카오톡 메시지의 링크는 [카카오디벨로퍼스 > 제품 링크 관리 > 웹 도메인]에 등록한
+      // 도메인만 연결된다. map.kakao.com은 우리 도메인이 아니라 등록할 수 없으므로,
+      // 버튼 링크는 우리 도메인의 리다이렉트 페이지(go.html)를 거쳐 카카오맵으로 보낸다.
+      const mapRedirectUrl = buildMapRedirectLink(r);
       const iconUrl = new URL('icon-512.png', location.href).href;
+
 
       // 내 위치를 실제로 받아온 경우에만 도보 시간을 붙인다(검색으로 이동한 지도 중심과 혼동 방지)
       let distanceLine = '';
@@ -3108,14 +3161,28 @@
       const title = `🚻 [급똥] ${r.name}`;
       const description = [r.address || '', distanceLine].filter(Boolean).join(' · ');
       const text = [title, description, appUrl].filter(Boolean).join('\n');
-      return { title, description, text, mapUrl, appUrl, iconUrl };
+      return { title, description, text, mapUrl, mapRedirectUrl, appUrl, iconUrl };
+    }
+
+    // 같은 도메인(급똥 사이트) 안의 리다이렉트 페이지 주소 — 카톡 버튼은 이 주소만 쓸 수 있다
+    function buildMapRedirectLink(r) {
+      const u = new URL('go.html', location.href);
+      const sp = new URLSearchParams();
+      sp.set('to', 'kakaomap');
+      sp.set('name', r.name || '');
+      sp.set('lat', Number(r.lat).toFixed(6));
+      sp.set('lng', Number(r.lng).toFixed(6));
+      u.search = sp.toString();
+      u.hash = '';
+      return u.href;
     }
 
     // 1단계: 카카오톡 공유 (SDK 미지원·초기화 실패면 false)
     function tryKakaoShareRestroom(payload) {
       try {
         if (!initKakaoShareIfPossible()) return false;
-        const link = { mobileWebUrl: payload.mapUrl, webUrl: payload.mapUrl };
+        // 버튼 링크는 제품 링크 관리에 등록할 수 있는 우리 도메인 주소를 쓴다
+        const link = { mobileWebUrl: payload.mapRedirectUrl || payload.mapUrl, webUrl: payload.mapRedirectUrl || payload.mapUrl };
         const appLink = { mobileWebUrl: payload.appUrl, webUrl: payload.appUrl };
         window.Kakao.Share.sendDefault({
           objectType: 'feed',
