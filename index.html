@@ -515,7 +515,7 @@
             <img src="./icon-192.png" alt="급똥 앱 아이콘" class="w-10 h-10 rounded-xl shadow-sm shrink-0" />
             <div class="min-w-0 flex-1">
               <p class="text-[12.5px] font-black text-slate-900 leading-snug">📲 급똥 앱으로 계속 보기</p>
-              <p id="installBannerSub" class="text-[10.5px] font-bold text-slate-500 leading-snug mt-0.5">홈 화면에 추가하면 앱처럼 바로 열려요</p>
+              <p id="installBannerSub" class="text-[10.5px] font-bold text-slate-500 leading-snug mt-0.5">🤖 안드로이드는 플레이 스토어 · 🍎 아이폰은 사파리로 설치</p>
             </div>
             <button type="button" onclick="handleInstallBannerClick()" class="shrink-0 bg-gradient-to-r from-rose-500 to-red-600 hover:from-rose-600 hover:to-red-700 text-white text-[11px] font-black px-3 py-2 rounded-xl shadow active:scale-95 flex items-center gap-1">
               <i class="fa-solid fa-download text-[10px]"></i>
@@ -711,7 +711,7 @@
           <img src="./icon-192.png" alt="급똥 앱 아이콘" class="w-10 h-10 rounded-xl shadow-sm shrink-0" />
           <div class="min-w-0">
             <h3 class="text-sm font-black text-slate-900">급똥 앱으로 설치하기</h3>
-            <p class="text-[11px] font-bold text-slate-500 leading-snug">홈 화면에 추가하면 앱처럼 바로 열려요</p>
+            <p class="text-[11px] font-bold text-slate-500 leading-snug">🤖 안드로이드는 플레이 스토어 · 🍎 아이폰은 사파리로 설치</p>
           </div>
         </div>
         <button type="button" onclick="closeInstallHelpSheet()" aria-label="닫기" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
@@ -1169,6 +1169,13 @@
     // · 한 번 닫으면 그 기기에서는 다시 뜨지 않는다(localStorage)
     // =====================================================================
     const INSTALL_DISMISS_KEY = 'spoton_install_banner_dismissed';
+
+    // 설치 안내 문구 — 앱 3개(급똥·산타박스·서식왕)에서 같은 문구를 쓴다.
+    // 플레이 스토어 링크는 아직 없으므로(출시 전) '출시 준비 중'으로 정직하게 적는다.
+    const INSTALL_TEXT = {
+      android: "플레이 스토어에서 '급똥' (출시 준비 중 — 그 전까지 크롬에서 '홈 화면에 추가')",
+      ios: "사파리로 열기 → 공유 버튼 → '홈 화면에 추가'"
+    };
     let deferredInstallPrompt = null;
     let installBannerActive = false; // 공유 딥링크로 열린 장소의 상세에서만 배너 표시
 
@@ -1218,16 +1225,17 @@
       const env = getInstallEnv();
       const subEl = document.getElementById('installBannerSub');
       const labelEl = document.getElementById('installBannerBtnLabel');
-      let sub = '홈 화면에 추가하면 앱처럼 바로 열려요';
+      let sub = '🤖 안드로이드는 플레이 스토어 · 🍎 아이폰은 사파리로 설치';
       let label = '설치 방법';
       if (env.inApp) {
-        sub = '지금은 인앱 브라우저예요 · 브라우저로 열어야 설치돼요';
+        sub = '지금은 인앱 브라우저예요 · 사파리/크롬으로 열어 설치해요';
         label = '설치 방법';
       } else if (env.isIOS) {
-        sub = '아래 공유 버튼 → 홈 화면에 추가';
-        label = '홈 화면 추가';
+        // 아이폰은 사파리 안내를 먼저 보여 준다
+        sub = "🍎 " + INSTALL_TEXT.ios;
+        label = '설치 방법';
       } else if (env.isAndroid) {
-        sub = '홈 화면에 추가하면 앱처럼 바로 열려요';
+        sub = "🤖 플레이 스토어에서 '급똥' (출시 준비 중) · 지금은 크롬에서 '홈 화면에 추가'";
       }
       if (deferredInstallPrompt) label = '앱 설치';
       if (subEl) subEl.textContent = sub;
@@ -1285,34 +1293,36 @@
 
       const env = getInstallEnv();
       const inAppNames = { kakao: '카카오톡', naver: '네이버 앱', instagram: '인스타그램', facebook: '페이스북', line: '라인' };
-      const steps = [];
       let note = '';
       let canOpenBrowser = false;
 
+      // 앱 3개 공통 문구 — 안드로이드/아이폰 두 줄을 같은 말로 보여 주고,
+      // 지금 쓰는 기기의 줄을 위로 올려 강조한다(아이폰이면 사파리 안내가 먼저).
+      const rows = [
+        { key: 'android', icon: '🤖', name: '안드로이드', text: INSTALL_TEXT.android },
+        { key: 'ios', icon: '🍎', name: '아이폰', text: INSTALL_TEXT.ios }
+      ];
+      const activeKey = env.isIOS ? 'ios' : (env.isAndroid ? 'android' : '');
+      if (activeKey === 'ios') rows.reverse();
+
       if (env.inApp) {
-        note = `지금은 ${inAppNames[env.inApp]} 안에서 열려 있어 설치 메뉴가 보이지 않아요.`;
-        steps.push('오른쪽 위(또는 아래) <b>⋮</b> → <b>다른 브라우저로 열기</b>를 눌러 주세요');
+        note = `지금은 ${inAppNames[env.inApp]} 안이에요. 오른쪽 위(또는 아래) ⋮ → 다른 브라우저로 열기로 사파리/크롬에서 열면 설치할 수 있어요.`;
         if (env.inApp === 'kakao') canOpenBrowser = true;
+      } else if (!env.isMobile) {
+        note = 'PC에서는 주소창 오른쪽의 설치 아이콘(⊕)을 누르면 설치돼요.';
       }
 
-      if (env.isIOS) {
-        steps.push('브라우저 아래쪽 <b>공유</b> 버튼(⬆️)을 눌러 주세요');
-        steps.push('목록에서 <b>홈 화면에 추가</b>를 선택해 주세요');
-        steps.push('오른쪽 위 <b>추가</b>를 누르면 홈 화면에 생겨요');
-      } else if (env.isAndroid) {
-        steps.push('Chrome 오른쪽 위 <b>⋮</b> 메뉴를 눌러 주세요');
-        steps.push('<b>홈 화면에 추가</b>(또는 <b>앱 설치</b>)를 선택해 주세요');
-        steps.push('<b>설치</b>를 누르면 홈 화면에 급똥 아이콘이 생겨요');
-      } else {
-        steps.push('주소창 오른쪽의 <b>설치</b> 아이콘(⊕)을 눌러 주세요');
-        steps.push('<b>설치</b>를 누르면 다른 앱처럼 따로 창이 열려요');
-      }
-
-      stepsEl.innerHTML = steps.map((s, i) => `
-        <div class="flex items-start gap-2">
-          <span class="w-5 h-5 shrink-0 rounded-full bg-rose-100 text-rose-600 text-[10px] font-black flex items-center justify-center mt-0.5">${i + 1}</span>
-          <p class="flex-1 text-xs font-bold text-slate-700 leading-relaxed">${s}</p>
-        </div>`).join('');
+      stepsEl.innerHTML = rows.map((r) => {
+        const active = r.key === activeKey;
+        return `
+        <div class="flex items-start gap-2.5 rounded-xl border px-3 py-2.5 ${active ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white'}">
+          <span class="text-base leading-none mt-0.5">${r.icon}</span>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11.5px] font-black ${active ? 'text-rose-700' : 'text-slate-700'}">${r.name}${active ? ' · 지금 이 기기' : ''}</p>
+            <p class="text-[11.5px] font-bold ${active ? 'text-rose-900' : 'text-slate-500'} leading-relaxed mt-0.5">${r.text}</p>
+          </div>
+        </div>`;
+      }).join('');
 
       if (noteEl) {
         noteEl.textContent = note;
