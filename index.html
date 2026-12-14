@@ -298,9 +298,15 @@
             <span class="text-[10px] font-bold text-slate-600 bg-slate-200 px-1.5 py-0.5 rounded">●문닫음</span>
           </span>
         </div>
-        <button onclick="searchAtCurrentMapCenter()" class="text-[11px] font-bold text-blue-600 hover:underline shrink-0">
-          <i class="fa-solid fa-rotate-right mr-0.5"></i>재검색
-        </button>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="openFavorites()" class="text-[11px] font-bold text-amber-600 hover:underline flex items-center gap-1 shrink-0" title="내 즐겨찾기">
+            <i class="fa-solid fa-star"></i>찜
+            <span id="favCountPc" class="hidden text-[10px] font-black text-white bg-amber-500 px-1.5 py-0.5 rounded-full">0</span>
+          </button>
+          <button onclick="searchAtCurrentMapCenter()" class="text-[11px] font-bold text-blue-600 hover:underline shrink-0">
+            <i class="fa-solid fa-rotate-right mr-0.5"></i>재검색
+          </button>
+        </div>
       </div>
       <div id="pcRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
       <div class="p-2.5 border-t border-slate-100 bg-slate-50 text-[10px] text-slate-400 leading-relaxed flex flex-col gap-1">
@@ -416,6 +422,8 @@
               <button onclick="geupLiveOpenStart()" data-live-btn title="실시간 위치 공유 (카톡 링크로 내 위치 보여주기)" class="relative w-10 h-10 bg-white/95 backdrop-blur rounded-full shadow-md border border-slate-200 text-rose-600 flex items-center justify-center active:scale-95">
                 <span class="text-sm leading-none">📍</span>
               </button>
+              <!-- 구글 로그인(선택): G 원 → 로그인하면 프로필 사진 원(누르면 로그아웃) -->
+              <div id="pklAuth" class="flex items-center justify-center"></div>
             </div>
           </div>
         </div>
@@ -455,9 +463,16 @@
               <i class="fa-solid fa-list-ul text-blue-600"></i>
               <span><span id="mobileListTitle">주변 화장실 목록 전체보기</span> (<span id="mobileListCount">0</span>곳)</span>
             </button>
-            <button onclick="openSelectedDetailModal()" class="text-[11px] font-bold text-blue-600">
-              상세정보 &gt;
-            </button>
+            <div class="flex items-center gap-2.5 shrink-0">
+              <button onclick="openFavorites()" class="text-[11px] font-bold text-amber-600 flex items-center gap-1">
+                <i class="fa-solid fa-star"></i>
+                <span>찜</span>
+                <span id="favCount" class="hidden text-[10px] font-black text-white bg-amber-500 px-1.5 py-0.5 rounded-full">0</span>
+              </button>
+              <button onclick="openSelectedDetailModal()" class="text-[11px] font-bold text-blue-600">
+                상세정보 &gt;
+              </button>
+            </div>
           </div>
           <span id="drawerLegendCoffee" class="hidden text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">☕ 브랜드 커피</span>
           <span id="drawerLegendConvenience" class="hidden text-[10px] font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded">🏪 편의점</span>
@@ -505,6 +520,9 @@
           </div>
           <h2 id="detailName" class="text-lg font-black text-slate-900 mt-1.5">화장실 상세명</h2>
         </div>
+        <button id="detailFavBtn" onclick="toggleFavoriteCurrent()" title="즐겨찾기" aria-label="즐겨찾기" class="w-8 h-8 rounded-full bg-slate-100 text-amber-500 flex items-center justify-center shrink-0">
+          <i class="fa-regular fa-star"></i>
+        </button>
         <button onclick="closeDetailModal()" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
           <i class="fa-solid fa-xmark"></i>
         </button>
@@ -1109,6 +1127,7 @@
   <!-- ===================================================================== -->
   <!-- 6. 핵심 애플리케이션 스크립트 -->
   <!-- ===================================================================== -->
+  <script src="pkl-auth.js"></script>
   <script>
     // 서비스 워커 등록 + 새 버전 감지(새 버전이 준비되면 "눌러서 새로고침" 토스트)
     let swReloadingForNewVersion = false;
@@ -3971,6 +3990,7 @@
       const item = selectedRestroom;
       if (!modal || !item) return;
 
+      paintFavoriteUI();
       const st = getStoreOperatingStatus(item, appMode);
       const vis = getMarkerVisualStyle(item);
 
@@ -4128,6 +4148,132 @@
       // 공유받은 장소는 상세를 닫으면 고정을 풀어, 이후에는 평소처럼 내 주변 목록을 쓴다
       deepLinkPlace = null;
       installBannerActive = false;
+    }
+
+    /* ── 즐겨찾기(★) + 구글 로그인(선택) ───────────────────────────────────
+       로그인하지 않아도 즐겨찾기는 이 기기에만 저장된다. 로그인하면 이 기기의
+       즐겨찾기와 계정의 즐겨찾기를 합쳐 기기 사이에 이어진다. */
+    const FAV_KEY = 'spoton_favorites_v1';
+    const FAV_COL = 'favorites';
+    let favorites = loadFavoritesFromDevice();
+
+    function loadFavoritesFromDevice() {
+      try {
+        const o = JSON.parse(localStorage.getItem(FAV_KEY) || '{}');
+        return o && typeof o === 'object' ? o : {};
+      } catch (e) { return {}; }
+    }
+    function saveFavoritesToDevice() {
+      try { localStorage.setItem(FAV_KEY, JSON.stringify(favorites)); } catch (e) {}
+    }
+    function isFavorite(id) { return Object.prototype.hasOwnProperty.call(favorites, String(id)); }
+
+    function paintFavoriteUI() {
+      const n = Object.keys(favorites).length;
+      ['favCount', 'favCountPc'].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.textContent = n > 99 ? '99+' : String(n);
+        el.classList.toggle('hidden', n === 0);
+      });
+      const btn = document.getElementById('detailFavBtn');
+      if (!btn) return;
+      const on = !!(selectedRestroom && isFavorite(selectedRestroom.id));
+      btn.innerHTML = on ? '<i class="fa-solid fa-star"></i>' : '<i class="fa-regular fa-star"></i>';
+      btn.title = on ? '즐겨찾기 해제' : '즐겨찾기';
+      btn.setAttribute('aria-label', btn.title);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.style.background = on ? '#fef3c7' : '#f1f5f9';
+    }
+
+    function toggleFavoriteCurrent() {
+      const item = selectedRestroom;
+      if (!item) return;
+      const id = String(item.id);
+      if (favorites[id]) {
+        delete favorites[id];
+        saveFavoritesToDevice(); paintFavoriteUI();
+        showToast('즐겨찾기에서 뺐어요.');
+        try { if (window.PKL && window.PKL.user()) window.PKL.del(FAV_COL, id); } catch (e) {}
+      } else {
+        favorites[id] = {
+          name: item.name || '', address: item.address || '', lat: item.lat, lng: item.lng,
+          cat: item.category || '', mode: appMode, at: Date.now()
+        };
+        saveFavoritesToDevice(); paintFavoriteUI();
+        showToast('즐겨찾기에 담았어요. 로그인하면 기기 사이에 이어져요.');
+        try { if (window.PKL && window.PKL.user()) window.PKL.put(FAV_COL, id, favorites[id]); } catch (e) {}
+      }
+    }
+
+    function openFavoriteOnMap(id) {
+      const item = filteredRestrooms.find((r) => String(r.id) === id)
+        || getActiveSourceList().find((r) => String(r.id) === id);
+      if (item) { selectRestroomById(item.id, true); return; }
+      const f = favorites[id];
+      if (!f || !isFinite(f.lat) || !isFinite(f.lng)) { showToast('지도에서 이 장소를 찾지 못했어요.'); return; }
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakaoMap.setLevel(3);
+        kakaoMap.setCenter(new kakao.maps.LatLng(f.lat, f.lng));
+      } else if (leafletMap) {
+        leafletMap.setView([f.lat, f.lng], 16);
+      }
+      showToast(`「${f.name}」 위치로 지도를 옮겼어요. 반경을 넓히면 목록에서도 볼 수 있어요.`);
+    }
+
+    function openFavorites() {
+      if (!window.PKL || !window.PKL.sheet) { showToast('즐겨찾기 목록을 열지 못했어요.'); return; }
+      window.PKL.sheet(function () {
+        const ids = Object.keys(favorites).sort((a, b) => (favorites[b].at || 0) - (favorites[a].at || 0));
+        return {
+          title: '★ 내 즐겨찾기',
+          subtitle: window.PKL.user() ? '로그인한 계정과 이어지는 중' : '이 기기에만 저장돼요',
+          accent: '#2563eb',
+          empty: '아직 즐겨찾기한 곳이 없어요.\n장소 상세에서 ★를 눌러 담아 보세요.',
+          items: ids.map((id) => {
+            const f = favorites[id] || {};
+            return {
+              id: id,
+              title: f.name || id,
+              sub: f.address || '',
+              openLabel: '지도',
+              onOpen: function () { openFavoriteOnMap(id); },
+              onRemove: function () {
+                delete favorites[id];
+                saveFavoritesToDevice(); paintFavoriteUI();
+                showToast('즐겨찾기에서 뺐어요.');
+                try { if (window.PKL && window.PKL.user()) window.PKL.del(FAV_COL, id); } catch (e) {}
+              }
+            };
+          })
+        };
+      });
+    }
+
+    function mergeFavoritesFromCloud() {
+      try { if (!window.PKL || !window.PKL.user()) return; } catch (e) { return; }
+      window.PKL.pull(FAV_COL).then((remote) => {
+        let added = 0;
+        Object.keys(remote).forEach((id) => {
+          if (!favorites[id]) { favorites[id] = remote[id]; added += 1; }
+        });
+        const push = Object.keys(favorites)
+          .filter((id) => !remote[id])
+          .map((id) => ({ id: id, data: favorites[id] }));
+        if (push.length) window.PKL.putMany(FAV_COL, push);
+        if (added) {
+          saveFavoritesToDevice();
+          paintFavoriteUI();
+          showToast(`계정의 즐겨찾기 ${added}곳을 이 기기에 담았어요.`);
+        }
+      }).catch(() => {});
+    }
+
+    function initFavoriteLogin() {
+      paintFavoriteUI();
+      if (!window.PKL) return;
+      window.PKL.mount(document.getElementById('pklAuth'), { key: 'toiletsos', iconOnly: true, toast: showToast });
+      window.PKL.onUser(function (u) { if (u) mergeFavoritesFromCloud(); });
     }
 
     function toggleDetailReviewDrawer() {
@@ -5646,6 +5792,7 @@
       countVisitAndRenderStats();
       // 오버라이드를 먼저 받아야 숨긴 화장실이 첫 화면부터 빠진다 (실패해도 그대로 진행)
       Promise.resolve(overridesReady).catch(() => {}).then(() => initKakaoMapEngine());
+      initFavoriteLogin();
     };
   </script>
 
