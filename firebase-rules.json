@@ -26,7 +26,7 @@
         },
         "members": {
           "$uid": {
-            ".write": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && (auth.uid === $uid || auth.uid === root.child('live').child($roomId).child('meta/hostUid').val())",
             ".validate": "!newData.exists() || (newData.hasChildren(['name', 'joinedAt']) && newData.child('name').isString() && newData.child('name').val().length > 0 && newData.child('name').val().length <= 20)",
             "name": { ".validate": "!newData.exists() || (newData.isString() && newData.val().length > 0 && newData.val().length <= 20)" },
             "lat": { ".validate": "!newData.exists() || (newData.isNumber() && newData.val() >= -90 && newData.val() <= 90)" },

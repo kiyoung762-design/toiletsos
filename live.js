@@ -824,16 +824,18 @@ const FIREBASE_CONFIG = {
     if (state.unsub) { try { state.unsub(); } catch (e) {} state.unsub = null; }
     hide($('liveShareOverlay'));
     hide($('liveMiniBar'));
+    let closed = true;
     try {
       if (sdk) {
         await sdk.dbMod.update(sdk.dbMod.ref(sdk.db, 'live/' + roomId + '/meta'), { status: 'ended', endedAt: Date.now() });
         await sdk.dbMod.remove(sdk.dbMod.ref(sdk.db, 'live/' + roomId));
       }
     } catch (e) {
+      closed = false;
       toast('방을 닫는 중 문제가 생겼어요. 링크는 2시간 뒤 자동으로 만료됩니다.');
     }
     teardown();
-    toast('위치 공유를 종료하고 데이터를 지웠습니다.');
+    if (closed) toast('위치 공유를 종료하고 데이터를 지웠습니다.');
   }
 
   async function leaveRoom() {
