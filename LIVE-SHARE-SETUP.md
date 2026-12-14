@@ -1,5 +1,9 @@
 # 실시간 위치 공유 — 켜는 방법 (Firebase 설정)
 
+> **설정 완료 (2026-12-14)**: Firebase 프로젝트 `giyeong-apps`(Spark 무료)로 이미 연결되어 있습니다.
+> `live.js`의 `FIREBASE_CONFIG`가 채워져 있고, Realtime Database(asia-southeast1)·익명 로그인·`firebase-rules.json` 규칙도 게시되어 있습니다.
+> 아래는 나중에 프로젝트를 다시 만들거나 값을 바꿀 때를 위한 설명입니다.
+
 앱의 「📍 실시간 위치 공유」는 **Firebase Realtime Database + 익명 인증**(무료 Spark 요금제)으로 동작합니다.
 코드는 이미 들어가 있고, **아래 설정값만 채우면** 버튼의 `준비 중` 표시가 사라지고 바로 켜집니다.
 

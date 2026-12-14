@@ -23,13 +23,13 @@
  * ==========================================================================*/
 
 const FIREBASE_CONFIG = {
-  apiKey: '',
-  authDomain: '',
-  databaseURL: '',
-  projectId: '',
-  storageBucket: '',
-  messagingSenderId: '',
-  appId: ''
+  apiKey: 'AIzaSyCOt6SBU_DNb_3qNi0wrFjXN8BrtZAFRdg',
+  authDomain: 'giyeong-apps.firebaseapp.com',
+  databaseURL: 'https://giyeong-apps-default-rtdb.asia-southeast1.firebasedatabase.app',
+  projectId: 'giyeong-apps',
+  storageBucket: 'giyeong-apps.firebasestorage.app',
+  messagingSenderId: '519286222465',
+  appId: '1:519286222465:web:b43695aaeace100498a780'
 };
 
 (function () {
