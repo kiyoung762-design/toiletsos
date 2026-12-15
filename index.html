@@ -151,8 +151,11 @@
         <h1 class="font-serif-kr text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
           급똥
         </h1>
-        <p class="text-xs sm:text-sm font-bold text-white/90 tracking-wide">
-          화장실 · 커피숍 · 편의점 · 다이소 · 약국 · 로또
+        <p class="text-sm sm:text-base font-black text-white tracking-tight">
+          급할 때, 가장 가까운 곳으로
+        </p>
+        <p class="text-xs sm:text-sm font-bold text-white/85 tracking-wide">
+          화장실 · 편의점 · 약국 · 커피 · 다이소 · 로또
         </p>
       </div>
 
@@ -165,16 +168,13 @@
       </div>
     </div>
 
-    <!-- 하단 시작 안내 버튼: 긴급 모드가 첫 번째 -->
+    <!-- 하단 시작 버튼: 입구에서는 지도로만 — 급한 안내는 상단 ⚡ 하나로 모았다 -->
     <div class="relative z-10 mb-4 flex flex-col items-center gap-2 w-full max-w-xs">
-      <button type="button" onclick="event.stopPropagation(); startEmergencyMode();" class="w-full py-4 rounded-2xl bg-white hover:bg-white text-[#d8342f] font-black text-xl shadow-2xl ring-4 ring-white/25 active:scale-95 transition flex items-center justify-center gap-2">
-        <span>🚨</span>
-        <span>지금 급해요</span>
+      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-4 rounded-2xl bg-white hover:bg-white text-[#d8342f] font-black text-lg shadow-2xl ring-4 ring-white/25 active:scale-95 transition flex items-center justify-center gap-2">
+        <span>🗺️</span>
+        <span>지도에서 둘러보기</span>
       </button>
-      <p class="text-[11px] text-white/85 font-bold">누르면 카테고리별 가장 가까운 곳을 바로 알려드려요</p>
-      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="mt-1 w-full py-2.5 rounded-2xl bg-white/15 border border-white/35 text-white font-bold text-xs active:scale-95 transition">
-        지도에서 둘러보기 →
-      </button>
+      <p class="text-[11px] text-white/85 font-bold leading-snug">급하면 지도 위 ⚡ 를 누르면 가장 가까운 곳을 알려드려요</p>
     </div>
   </div>
 
@@ -429,58 +429,19 @@
         </div>
       </div>
 
-      <!-- 모바일 하단 플로팅 스포트라이트 액션 카드 -->
-      <div id="mobileBottomCardContainer" class="md:hidden absolute bottom-3 left-3 right-3 z-20 space-y-2">
-        <div id="mobileSpotlightCard" class="bg-white/95 backdrop-blur-md rounded-2xl p-3.5 shadow-xl border border-slate-200/80">
-          <div class="flex items-center justify-between gap-2">
-            <div onclick="openSelectedDetailModal()" class="min-w-0 flex-1 cursor-pointer">
-              <div class="flex items-center gap-1.5">
-                <span id="spotDistanceBadge" class="text-[11px] font-black text-blue-600 bg-blue-50 px-2 py-0.5 rounded-md">0m</span>
-                <span id="spotCategoryBadge" class="text-[11px] font-bold text-slate-500 truncate">공중화장실</span>
-                <span id="spotClosedBadge" class="hidden text-[10px] font-black bg-slate-600 text-white px-1.5 py-0.5 rounded">문닫음</span>
-              </div>
-              <h3 id="spotName" class="text-sm font-black text-slate-900 truncate mt-1">주변 화장실 탐색 중...</h3>
-              <p id="spotAddress" class="text-[11px] text-slate-500 truncate">잠시만 기다려 주세요</p>
-            </div>
-
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button onclick="cycleSelectedRestroom()" title="다음 가까운 장소" class="w-9 h-10 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center active:scale-95">
-                <i class="fa-solid fa-forward-step text-xs"></i>
-              </button>
-              <button onclick="startInAppRoute('walk')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-black px-2.5 h-10 rounded-xl shadow flex items-center gap-1 active:scale-95">
-                <span>🚶</span>
-                <span>도보</span>
-              </button>
-              <button onclick="startInAppRoute('drive')" class="bg-blue-600 hover:bg-blue-700 text-white text-xs font-black px-2.5 h-10 rounded-xl shadow flex items-center gap-1 active:scale-95">
-                <span>🚗</span>
-                <span>자동차</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="mt-2.5 pt-2 border-t border-slate-100 flex items-center justify-between">
-            <button onclick="toggleMobileListDrawer(true)" class="text-[11px] font-bold text-slate-600 flex items-center gap-1">
-              <i class="fa-solid fa-list-ul text-blue-600"></i>
-              <span><span id="mobileListTitle">주변 화장실 목록 전체보기</span> (<span id="mobileListCount">0</span>곳)</span>
-            </button>
-            <div class="flex items-center gap-2.5 shrink-0">
-              <button onclick="openFavorites()" class="text-[11px] font-bold text-amber-600 flex items-center gap-1">
-                <i class="fa-solid fa-star"></i>
-                <span>찜</span>
-                <span id="favCount" class="hidden text-[10px] font-black text-white bg-amber-500 px-1.5 py-0.5 rounded-full">0</span>
-              </button>
-              <button onclick="openSelectedDetailModal()" class="text-[11px] font-bold text-blue-600">
-                상세정보 &gt;
-              </button>
-            </div>
-          </div>
-          <span id="drawerLegendCoffee" class="hidden text-[10px] font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded">☕ 브랜드 커피</span>
-          <span id="drawerLegendConvenience" class="hidden text-[10px] font-bold text-teal-800 bg-teal-100 px-2 py-0.5 rounded">🏪 편의점</span>
-          <span id="drawerLegendDaiso" class="hidden text-[10px] font-bold text-rose-800 bg-rose-100 px-2 py-0.5 rounded">🛍️ 다이소</span>
+      <!-- 모바일 하단 플로팅 바 — 첫 화면에 가까운 곳 이름·주소는 띄우지 않고, 목록과 찜만 얇게 -->
+      <div id="mobileBottomCardContainer" class="md:hidden absolute bottom-3 left-3 right-3 z-20">
+        <div class="flex items-center justify-between gap-1.5 bg-white/95 backdrop-blur-md rounded-2xl px-1.5 py-1.5 shadow-lg border border-slate-200/80">
+          <button onclick="toggleMobileListDrawer(true)" class="flex-1 min-w-0 flex items-center gap-1.5 px-2 py-2 rounded-xl text-slate-700 active:scale-95 transition">
+            <i class="fa-solid fa-list-ul text-blue-600 text-xs shrink-0"></i>
+            <span class="text-[12px] font-black truncate"><span id="mobileListTitle">주변 화장실</span> <span id="mobileListCount" class="text-blue-600">0</span>곳</span>
+          </button>
+          <button onclick="openFavorites()" class="shrink-0 flex items-center gap-1 px-2.5 py-2 rounded-xl text-amber-600 active:scale-95 transition">
+            <i class="fa-solid fa-star text-xs"></i>
+            <span class="text-[12px] font-black">찜</span>
+            <span id="favCount" class="hidden text-[10px] font-black text-white bg-amber-500 px-1.5 py-0.5 rounded-full">0</span>
+          </button>
         </div>
-        <button onclick="toggleMobileListDrawer(false)" class="w-8 h-8 rounded-full bg-slate-100 text-slate-600 flex items-center justify-center">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
       </div>
       <div id="mobileRestroomList" class="flex-1 overflow-y-auto divide-y divide-slate-100"></div>
       <div class="p-3 bg-slate-50 border-t border-slate-100 text-[10px] text-slate-400 text-center leading-relaxed space-y-1">
@@ -1851,7 +1812,7 @@
 
       if (mode === 'restroom') {
         if (pcTitle) pcTitle.textContent = '주변 화장실';
-        if (mobTitle) mobTitle.textContent = '주변 화장실 목록 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 화장실';
         if (drawerTitle) drawerTitle.textContent = '주변 개방 화장실 목록';
         if (legRest) {
           legRest.classList.remove('hidden');
@@ -1860,7 +1821,7 @@
         fetchRealtimeNearbyRestrooms();
       } else if (mode === 'coffee') {
         if (pcTitle) pcTitle.textContent = '주변 커피숍';
-        if (mobTitle) mobTitle.textContent = '주변 커피숍 목록 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 커피숍';
         if (drawerTitle) drawerTitle.textContent = '주변 커피숍 · 카페 목록';
         if (legCof) {
           legCof.classList.remove('hidden');
@@ -1869,7 +1830,7 @@
         fetchRealtimeCategorySpots('coffee');
       } else if (mode === 'convenience') {
         if (pcTitle) pcTitle.textContent = '주변 편의점';
-        if (mobTitle) mobTitle.textContent = '주변 편의점 목록 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 편의점';
         if (drawerTitle) drawerTitle.textContent = '주변 편의점 전체 목록';
         if (legConv) {
           legConv.classList.remove('hidden');
@@ -1878,7 +1839,7 @@
         fetchRealtimeCategorySpots('convenience');
       } else if (mode === 'daiso') {
         if (pcTitle) pcTitle.textContent = '주변 다이소';
-        if (mobTitle) mobTitle.textContent = '주변 다이소 목록 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 다이소';
         if (drawerTitle) drawerTitle.textContent = '주변 다이소 매장 목록';
         if (legDai) {
           legDai.classList.remove('hidden');
@@ -1887,7 +1848,7 @@
         fetchRealtimeCategorySpots('daiso');
       } else if (mode === 'pharmacy') {
         if (pcTitle) pcTitle.textContent = '주변 약국';
-        if (mobTitle) mobTitle.textContent = '주변 약국 · 영업시간 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 약국';
         if (drawerTitle) drawerTitle.textContent = '주변 약국 영업 현황';
         if (legPhar) {
           legPhar.classList.remove('hidden');
@@ -1896,7 +1857,7 @@
         fetchRealtimeCategorySpots('pharmacy');
       } else if (mode === 'lotto') {
         if (pcTitle) pcTitle.textContent = '주변 로또판매점';
-        if (mobTitle) mobTitle.textContent = '주변 로또판매점 목록 전체보기';
+        if (mobTitle) mobTitle.textContent = '주변 로또';
         if (drawerTitle) drawerTitle.textContent = '주변 로또 · 복권판매점 목록';
         if (legLotto) {
           legLotto.classList.remove('hidden');
