@@ -4270,16 +4270,19 @@
 
     // -------------------------------------------------------------------------
     // 🔊 긴급 모드 음성 안내 (TTS)
-    // 결과가 나오면 한 번만 읽어 준다. 예) "문 연 가장 가까운 화장실,
-    // 롯데마트 수완점이에요. 걸어서 3분, 200미터, 북쪽이에요."
+    // 결과가 나오면 한 번만 읽어 준다. 예) "문 열어 둔 곳 중에 제일 가까운 약국은
+    // 24시새벽약국이에요. 여기서 걸어서 10분이면 도착해요. 거리는 650미터 정도예요."
     // 네비(티맵) 안내처럼 들리게 다듬은 것:
     // · 목소리 — 기기에 있는 한국어 목소리를 점수로 줄 세워 가장 자연스러운 것부터
     //   (안드로이드 크롬 'Google 한국어' > iOS 'Yuna' > 삼성 TTS 등 기기 내장 > 기타 ko-KR,
     //    기계음으로 유명한 espeak·compact는 뒤로), 목록이 늦게 뜨면 voiceschanged에서 다시 고름
-    // · 문장 — '...입니다' 대신 '...이에요', 긴 문장 하나 대신 짧은 마디를 쉼표로 끊어
-    //   숨을 넣는다 (예: "걸어서 10분, 650미터, 북쪽이에요")
+    // · 문장 — '문 연 가장 가까운 약국, OO이에요'처럼 명사를 늘어놓던 것을 주어·서술어가 있는
+    //   완결된 대화체로 바꾼다 ("문 열어 둔 곳 중에 제일 가까운 약국은 OO이에요").
+    //   '...입니다' 대신 '...이에요', 마침표로 문장을 끊어 TTS가 숨을 고르게 한다
+    // · 방위 — '남쪽이에요' 같은 방향은 읽지 않는다(귀로는 도움이 안 되고 말만 길어진다).
+    //   화면 카드의 방향 화살표는 그대로 둔다 — 음성에서만 뺀다
     // · 숫자 — 화면 숫자를 그대로 읽히되 1.2km는 '1킬로미터 200미터'처럼 귀로 듣기 좋게
-    // · 속도 — rate 0.98(Google 목소리)/1.0, pitch 1.0. 너무 빠르면 급하게 들린다
+    // · 속도 — rate 0.98(Google 목소리)/0.95(기기 내장), pitch 1.0. 너무 빠르면 급하게 들린다
     // 문 닫은 곳(또는 영업시간 미확인)을 건너뛰었으면 그 사실을 먼저 말한다.
     // 자동 재생이 막히면(제스처 없는 호출) 화면의 🔊 버튼을 띄워 직접 듣게 한다.
     // -------------------------------------------------------------------------
@@ -4388,6 +4391,7 @@
     }
 
     // 안내 문장 만들기 — opts.openMode: open | unknown | closed, opts.skippedClosed/skippedUnknown: 건너뛴 가까운 곳 수
+    // 말투는 사람이 말해 주듯 대화체로. 명사를 나열하지 않고 문장을 끝까지 맺는다.
     function buildEmergencySpeech(item, type, opts = {}) {
       if (!item) return '';
       const cat = EMERGENCY_CATS[type] || EMERGENCY_CATS.restroom;
@@ -4397,43 +4401,53 @@
       const openMode = opts.openMode || 'open';
       const skippedClosed = opts.skippedClosed || 0;
       const skippedUnknown = opts.skippedUnknown || 0;
+      const hasName = name !== label; // 이름이 없어 카테고리로 대신한 경우
       const sentences = [];
+      // 바로 앞 상황 문장에서 '문 열어 둔 곳'을 이미 말했는지 — 다음 문장은 '그중에'로 잇는다
+      const saidOpenPhrase = openMode === 'open' && skippedClosed > 0;
+      const openLead = saidOpenPhrase ? '그중에' : '문 열어 둔 곳 중에';
 
-      // 1) 실제 판정을 먼저 알린다 — 문 닫은 곳을 건너뛰었는지, 문 연 곳이 하나도 없었는지
+      // 1) 상황을 먼저 다정하게 알린다 — 문 닫은 곳을 건너뛰었는지, 문 연 곳이 하나도 없었는지
       if (openMode === 'closed') {
         sentences.push(type === 'lotto'
-          ? '지금은 로또 판매 시간이 아니에요.'
-          : `지금 문 연 ${label}${emergencyJosa(label, '은', '는')} 없어요. 가장 가까운 곳으로 안내할게요.`);
+          ? '지금은 로또 살 수 있는 시간이 아니네요.'
+          : `지금 문 열어 둔 ${label}${emergencyJosa(label, '은', '는')} 없네요.`);
       } else if (skippedClosed > 0) {
         sentences.push(skippedClosed === 1
-          ? `더 가까운 ${label}${emergencyJosa(label, '은', '는')} 문을 닫았어요.`
-          : `더 가까운 ${label} ${skippedClosed}곳이 문을 닫았어요.`);
-        sentences.push('문 연 곳으로 안내할게요.');
+          ? `더 가까운 ${label}${emergencyJosa(label, '은', '는')} 있는데, 벌써 문을 닫았네요.`
+          : `더 가까운 ${label} 몇 곳이 벌써 문을 닫았네요.`);
+        sentences.push(openMode === 'open'
+          ? '문 열어 둔 곳으로 안내해 드릴게요.'
+          : '확인된 곳으로 안내해 드릴게요.');
       } else if (skippedUnknown > 0) {
-        sentences.push(`더 가까운 ${label}${emergencyJosa(label, '은', '는')} 영업시간이 안 나와 있어서, 확인된 곳으로 안내할게요.`);
+        sentences.push(`더 가까운 ${label}${emergencyJosa(label, '은', '는')} 영업시간이 안 나와 있어서, 확인된 곳으로 안내해 드릴게요.`);
       }
 
-      // 2) 본 문장 — '카테고리, 이름이에요'로 짧게 끊는다 (네비 안내 리듬)
-      let lead;
-      if (type === 'lotto') lead = openMode === 'closed' ? '가장 가까운 로또판매점' : '지금 판매 중인 가장 가까운 로또판매점';
-      else if (openMode === 'open') lead = `문 연 가장 가까운 ${label}`;
-      else lead = `가장 가까운 ${label}`;
-      if (name === label) {
+      // 2) 본 문장 — 이름을 문장 속에 넣어 끝까지 맺는다
+      //    "문 열어 둔 곳 중에 제일 가까운 약국은 24시새벽약국이에요."
+      if (!hasName) {
         // 이름이 없어 카테고리로 대신한 경우 '화장실, 화장실이에요'처럼 겹쳐 읽지 않는다
-        sentences.push(`${lead}${emergencyJosa(label, '을', '를')} 찾았어요.`);
+        sentences.push(openMode === 'open'
+          ? `${openLead} 제일 가까운 ${cat.obj} 찾았어요.`
+          : `${openMode === 'closed' ? '그래도 ' : ''}제일 가까운 ${cat.obj} 찾았어요.`);
+      } else if (type === 'lotto') {
+        sentences.push(openMode === 'closed'
+          ? `그래도 제일 가까운 판매점은 ${name}${emergencyCopula(name)}.`
+          : `지금 로또 살 수 있는 곳 중에 제일 가까운 판매점은 ${name}${emergencyCopula(name)}.`);
+      } else if (openMode === 'open') {
+        sentences.push(`${openLead} 제일 가까운 ${label}${emergencyJosa(label, '은', '는')} ${name}${emergencyCopula(name)}.`);
       } else {
-        sentences.push(`${lead}, ${name}${emergencyCopula(name)}.`);
+        sentences.push(`${openMode === 'closed' ? '그래도 ' : ''}제일 가까운 ${label}${emergencyJosa(label, '은', '는')} ${name}${emergencyCopula(name)}.`);
       }
 
-      // 3) 거리·도보 시간·방향 — 쉼표로 끊어 숨을 넣는다
+      // 3) 거리 — 방위는 읽지 않는다. 걸어서 몇 분·몇 미터만 말한다
       if (item.distance < 25) {
-        sentences.push('바로 앞이에요.');
+        sentences.push('바로 앞이에요. 금방 가요.');
       } else {
-        const compass = emergencyCompass(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
-        sentences.push(`걸어서 ${walkMin}분, ${emergencySpeakDistance(item.distance)}, ${compass.text}쪽이에요.`);
+        sentences.push(`여기서 걸어서 ${walkMin}분이면 도착해요. 거리는 ${emergencySpeakDistance(item.distance)} 정도예요.`);
       }
       // 카페는 영업시간을 확인할 수 없으니 확인해 보라고 분명히 말한다
-      if (type === 'coffee') sentences.push('영업 중인지 확인하고 가세요.');
+      if (type === 'coffee') sentences.push('가시기 전에 영업 중인지 한번 확인해 보세요.');
 
       return sentences.join(' ');
     }
@@ -4487,7 +4501,7 @@
         if (voice) { emergencyTts.voice = voice; u.voice = voice; }
         u.lang = (voice && voice.lang) || 'ko-KR';
         // 네비처럼 차분하게 — Google 목소리는 1.0이면 살짝 빠르다
-        u.rate = /google/.test(emergencyVoiceName(voice)) ? 0.98 : 1;
+        u.rate = /google/.test(emergencyVoiceName(voice)) ? 0.98 : 0.95; // 조금 천천히 — 급하게 들리지 않게
         u.pitch = 1;
         u.volume = 1;
         u.onstart = () => { emergencyTts.started = true; emergencyHideTtsPrompt(); };
