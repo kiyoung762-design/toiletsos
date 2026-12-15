@@ -1105,6 +1105,10 @@
         <span>🚶</span>
         <span>도보 경로 안내</span>
       </button>
+      <!-- 🚗 차량: 카카오맵 앱 길찾기(차량)로 열고, 미설치면 카카오맵 웹 길찾기로 넘긴다 -->
+      <a id="emergencyCarNavBtn" href="#" onclick="emergencyNavigateByCar(); return false;" class="mt-2 w-full py-3 rounded-2xl bg-black/25 border border-white/40 text-white font-black text-sm active:scale-95 transition flex items-center justify-center gap-2">
+        <span>🚗</span><span>차로 갈 때 — 네비로 안내</span>
+      </a>
       <button type="button" onclick="emergencyShowOnMap()" class="mt-2 w-full py-2.5 rounded-2xl bg-white/15 border border-white/30 text-white text-xs font-bold active:scale-95">
         🗺️ 지도에서 위치 보기
       </button>
@@ -3970,6 +3974,7 @@
       clearTimeout(emergencyState.timeoutId);
       // 안내 중인 음성도 같이 멈춘다 (화면을 닫으면 말도 끝)
       clearTimeout(emergencyTts.promptTimer);
+      clearTimeout(emergencyTts.carFallbackTimer);
       try { window.speechSynthesis.cancel(); } catch (e) {}
       emergencyHideTtsPrompt();
       const overlay = document.getElementById('emergencyOverlay');
@@ -4471,6 +4476,61 @@
       paintEmergencyTtsUI();
       emergencyHideTtsPrompt();
       emergencyAutoSpeak(item, type, opts);
+
+      // 🚗 차로 갈 때 버튼은 카카오맵 웹 길찾기 주소를 늘 들고 있게 한다(길게 눌러 복사·새 창)
+      const carBtn = document.getElementById('emergencyCarNavBtn');
+      if (carBtn) carBtn.setAttribute('href', emergencyKakaoWebRouteUrl(item));
+    }
+
+    // -------------------------------------------------------------------------
+    // 🚗 차로 갈 때 — 네비로 안내
+    // 카카오내비는 공식 URL 스킴을 지원하지 않는다(카카오모빌리티 안내, 2025-05).
+    // 카카오맵 앱의 길찾기 스킴은 공식 문서에 있다(apis.map.kakao.com → URL Scheme):
+    //   kakaomap://route?sp=위도,경도&ep=위도,경도&by=car
+    // 그래서 앱이 있으면 카카오맵 차량 길찾기로 열어 주고(거기서 카카오내비로 이어짐),
+    // 앱이 없거나 스킴을 못 열면 카카오맵 웹 길찾기(https://map.kakao.com/link/to/이름,위도,경도)로 보낸다.
+    // -------------------------------------------------------------------------
+    function emergencyKakaoWebRouteUrl(item) {
+      if (!item) return 'https://map.kakao.com/link/';
+      const name = (item.name || '목적지').trim();
+      return `https://map.kakao.com/link/to/${encodeURIComponent(name)},${item.lat},${item.lng}`;
+    }
+
+    function emergencyKakaoAppRouteUrl(item) {
+      if (!item) return '';
+      const sp = `${Number(currentUserPos.lat).toFixed(6)},${Number(currentUserPos.lng).toFixed(6)}`;
+      const ep = `${Number(item.lat).toFixed(6)},${Number(item.lng).toFixed(6)}`;
+      return `kakaomap://route?sp=${sp}&ep=${ep}&by=car`;
+    }
+
+    function emergencyNavigateByCar() {
+      const item = emergencyState.best;
+      if (!item) return;
+      const webUrl = emergencyKakaoWebRouteUrl(item);
+      const appUrl = emergencyKakaoAppRouteUrl(item);
+      const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || '');
+      // PC에서는 앱 스킴을 시도하지 않고 바로 카카오맵 웹 길찾기로 보낸다
+      if (!isMobile) {
+        window.open(webUrl, '_blank', 'noopener');
+        return;
+      }
+      // 앱이 열리면 화면이 가려지므로(hidden) 폴백을 보내지 않는다
+      let leftApp = false;
+      const onVisibility = () => { if (document.visibilityState === 'hidden') leftApp = true; };
+      document.addEventListener('visibilitychange', onVisibility);
+      const cleanup = () => document.removeEventListener('visibilitychange', onVisibility);
+      clearTimeout(emergencyTts.carFallbackTimer);
+      emergencyTts.carFallbackTimer = setTimeout(() => {
+        cleanup();
+        if (!leftApp && document.visibilityState === 'visible') window.location.href = webUrl;
+      }, 1200);
+      try {
+        window.location.href = appUrl;
+      } catch (e) {
+        clearTimeout(emergencyTts.carFallbackTimer);
+        cleanup();
+        window.location.href = webUrl;
+      }
     }
 
     // 긴급 모드 결과 → 앱 지도로 넘어가 그 카테고리 모드에서 이어준다

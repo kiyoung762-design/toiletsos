@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v43'; // v43: 긴급 모드 음성 안내(TTS) — 결과가 나오면 "가장 가까운 화장실은 도보 3분 거리, ○○입니다"처럼 한 번 읽어 주고, 다시 듣기·소리 끄기 버튼과 자동 재생 차단 시 🔊 버튼
+const CACHE_NAME = 'toiletsos-v44'; // v44: 긴급 모드에 🚗 '차로 갈 때 — 네비로 안내' 추가(카카오맵 앱 차량 길찾기 스킴 → 미설치면 카카오맵 웹 길찾기) + 음성 안내(TTS) 유지
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
