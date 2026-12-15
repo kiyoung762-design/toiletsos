@@ -4098,21 +4098,65 @@
           }, options);
         } catch (e) { resolve(); }
       });
+      // 한 페이지에 15곳씩 온다. 가까운 순 정렬이라 대개 첫 페이지로 충분하지만,
+      // 약국은 '지금 문 연 곳'을 찾아야 하므로 3페이지(45곳)까지 본다 — 지도 약국 모드와 같은 범위.
+      // (첫 페이지만 보면 가까운 15곳이 모두 문 닫았을 때 2km 밖 24시간 약국을 놓친다)
+      const maxPages = type === 'pharmacy' ? 3 : 1;
       const runCategory = () => new Promise((resolve) => {
         if (!cfg.code) { resolve(); return; }
-        try {
-          ps.categorySearch(cfg.code, (data, status) => {
-            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) data.forEach(add);
-            resolve();
-          }, options);
-        } catch (e) { resolve(); }
+        const runPage = (pageNum) => {
+          try {
+            ps.categorySearch(cfg.code, (data, status, pagination) => {
+              if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+                data.forEach(add);
+                if (pagination && pagination.hasNextPage && pageNum < maxPages) {
+                  pagination.nextPage();
+                  return;
+                }
+              }
+              resolve();
+            }, options);
+          } catch (e) { resolve(); }
+        };
+        runPage(1);
       });
 
-      // 가까운 순으로 이미 정렬돼 오므로 첫 페이지만 받는다(호출 수를 아낀다)
       await runCategory();
       // 카테고리 검색이 비었거나 코드가 없는 유형(로또)만 키워드로 한 번 더 본다
       if (!collected.size) await Promise.all(cfg.keywords.map((kw) => runKeyword(kw)));
       return Array.from(collected.values());
+    }
+
+    // 약국: 가장 가까운 후보가 전부 문을 닫았을 때 — 야간·24시 약국 이름으로 한 번 더 넓게 찾는다.
+    // 지도 약국 모드는 키워드 검색(야간약국·공공심야약국 등)까지 해서 문 연 약국을 보여 주는데
+    // 긴급 안내만 그걸 놓쳐 "지금 문 연 약국이 없어요"라고 말하던 문제를 막는다 (2026-12-16 00:05 신고).
+    const EMERGENCY_PHARMACY_NIGHT_KEYWORDS = ['24시약국', '야간약국', '심야약국', '공공심야약국', '365약국'];
+
+    async function emergencySearchPharmacyNight(lat, lng) {
+      const ps = emergencyKakaoPlaces();
+      if (!ps) return [];
+      const options = {
+        location: new kakao.maps.LatLng(lat, lng),
+        radius: EMERGENCY_SEARCH_RADIUS,
+        sort: kakao.maps.services.SortBy.DISTANCE
+      };
+      const found = new Map();
+      await Promise.all(EMERGENCY_PHARMACY_NIGHT_KEYWORDS.map((kw) => new Promise((resolve) => {
+        try {
+          ps.keywordSearch(kw, (data, status) => {
+            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) {
+              data.forEach((d) => {
+                // 이름에 '약국'이 없으면 약국이 아니다 (키워드 검색은 상호 매칭이라 다른 업종이 섞인다)
+                if (!/약국/.test((d.place_name || '').trim())) return;
+                const item = emergencySpotFromKakao('pharmacy', d);
+                if (item && !found.has(item.id)) found.set(item.id, item);
+              });
+            }
+            resolve();
+          }, options);
+        } catch (e) { resolve(); }
+      })));
+      return Array.from(found.values());
     }
 
     async function findEmergencyCategorySpot(type, lat, lng, mySeq, fresh) {
@@ -4171,6 +4215,25 @@
         }
         return 'unknown';
       };
+
+      // 약국: 가장 가까운 후보(45곳)가 전부 문을 닫았으면 야간·24시 약국 이름으로 한 번 더 찾는다.
+      // 지도 약국 모드(키워드 검색 포함)는 문 연 약국을 보여 주는데 긴급 안내만 '없다'고 하는 일을 없앤다.
+      if (type === 'pharmacy' && !items.some((it) => openState(it) === 'open')) {
+        try {
+          const extra = await emergencySearchPharmacyNight(lat, lng);
+          if (stale()) return;
+          const seen = new Set(items.map((it) => it.id));
+          const added = extra.filter((it) => !seen.has(it.id));
+          if (added.length) {
+            await loadPharmacyHoursFor(added);
+            if (stale()) return;
+            items = items
+              .concat(added.map((it) => ({ ...it, distance: calcDistanceMeters(lat, lng, it.lat, it.lng) })))
+              .sort((a, b) => a.distance - b.distance);
+          }
+        } catch (e) {}
+      }
+
       const openList = items.filter((it) => openState(it) === 'open');
       const unknownList = items.filter((it) => openState(it) === 'unknown');
       const closedList = items.filter((it) => openState(it) === 'closed');

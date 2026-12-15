@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v46'; // v46: 긴급 모드 '차로 갈 때' 버튼을 티맵으로 — tmap://route?goalname=&goalx=(경도)&goaly=(위도)로 목적지를 넣어 앱을 열고(안드로이드는 intent:// + browser_fallback_url), 티맵이 없으면 카카오맵 차량 길찾기로 폴백, 라벨은 '🚗 티맵으로 안내'
+const CACHE_NAME = 'toiletsos-v47'; // v47: 긴급 모드 약국 안내가 '문 연 약국이 없어요'라고 잘못 말하던 문제 수정 — 후보를 3페이지(45곳)까지 보고, 그래도 다 닫았으면 야간·24시 약국 이름(24시약국·야간약국·심야약국·공공심야약국·365약국)으로 한 번 더 찾아 문 연 약국을 안내
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
