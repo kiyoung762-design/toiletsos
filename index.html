@@ -1087,6 +1087,20 @@
 
       <p id="emergencyNote" class="hidden mt-3 text-[11px] font-bold text-white/90 bg-black/20 rounded-xl px-2.5 py-1.5 leading-relaxed"></p>
 
+      <!-- 🔊 음성 안내: 결과가 나오면 한 번 읽어 주고, 다시 듣기·소리 끄기를 둔다 -->
+      <div class="mt-3 flex items-center justify-center gap-1.5">
+        <button type="button" id="emergencySpeakAgainBtn" onclick="emergencyReplaySpeech()" class="px-3 py-2 rounded-2xl bg-white/20 border border-white/40 text-white text-[11px] font-black active:scale-95 transition flex items-center gap-1">
+          <span>🔊</span><span>다시 듣기</span>
+        </button>
+        <button type="button" id="emergencyMuteBtn" onclick="toggleEmergencyTts()" aria-pressed="false" class="px-3 py-2 rounded-2xl bg-white/10 border border-white/25 text-white/90 text-[11px] font-bold active:scale-95 transition">
+          🔈 소리 끄기
+        </button>
+      </div>
+      <!-- 자동 재생이 막힌 브라우저에서만 나타나는 버튼 -->
+      <button type="button" id="emergencyTtsPrompt" onclick="emergencyReplaySpeech()" class="hidden mt-2 w-full py-3 rounded-2xl bg-amber-300 text-[#7c2d12] text-sm font-black shadow-xl active:scale-95 items-center justify-center gap-2 animate-pulse">
+        <span>🔊</span><span>눌러서 음성 안내 듣기</span>
+      </button>
+
       <button type="button" onclick="emergencyStartWalk()" class="mt-5 w-full py-4 rounded-3xl bg-white text-[#d8342f] font-black text-xl shadow-2xl active:scale-95 transition flex items-center justify-center gap-2">
         <span>🚶</span>
         <span>도보 경로 안내</span>
@@ -3873,6 +3887,13 @@
       emergencyState.cat = 'restroom'; // 열 때는 늘 화장실부터 (급할 때 한 번에 답)
       emergencyState.seq += 1;
       const mySeq = emergencyState.seq;
+      // 열 때마다 새로 읽는다 (이전 안내를 끊고 다시 시작)
+      emergencyTts.lastKey = '';
+      emergencyTts.lastText = '';
+      clearTimeout(emergencyTts.promptTimer);
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      emergencyHideTtsPrompt();
+      paintEmergencyTtsUI();
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
       paintEmergencyChips();
@@ -3947,6 +3968,10 @@
     function closeEmergencyMode() {
       emergencyState.seq += 1; // 진행 중인 탐색·GPS 응답 취소
       clearTimeout(emergencyState.timeoutId);
+      // 안내 중인 음성도 같이 멈춘다 (화면을 닫으면 말도 끝)
+      clearTimeout(emergencyTts.promptTimer);
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      emergencyHideTtsPrompt();
       const overlay = document.getElementById('emergencyOverlay');
       if (overlay) {
         overlay.classList.add('hidden');
@@ -4001,7 +4026,12 @@
         setEmergencyFinding(true, '주변에서 화장실 정보를 찾지 못했어요 · 동네 이름으로 찾아보세요');
         return;
       }
-      renderEmergencyResult(best, fresh, { type: 'restroom', noneOpen: !openNow.length });
+      // 문 닫아서 건너뛴 가까운 곳 수 — 음성 안내에 그대로 반영한다
+      const bestIdx = candidates.indexOf(best);
+      const skippedClosed = bestIdx > 0
+        ? candidates.slice(0, bestIdx).filter((it) => isRestroomCurrentlyClosed(it, 'restroom')).length
+        : 0;
+      renderEmergencyResult(best, fresh, { type: 'restroom', noneOpen: !openNow.length, openMode: openNow.length ? 'open' : 'closed', skippedClosed });
     }
 
     // 카카오 로컬 카테고리·키워드 검색으로 가장 가까운 곳을 찾는다 (편의점·약국·카페·로또)
@@ -4142,6 +4172,12 @@
       // 가까운 순서대로 '연' 곳 → (영업시간 모르는 곳) → (다 문었을 때만 가장 가까운 곳)
       const best = openList[0] || unknownList[0] || closedList[0] || items[0];
       const noneOpen = !openList.length && !unknownList.length;
+      const openMode = openList.length ? 'open' : (unknownList.length ? 'unknown' : 'closed');
+      // 더 가까운데 문 닫은 곳 / 영업시간을 몰라 건너뛴 곳 — 음성 안내가 실제 판정을 말하게 한다
+      const bestIdx = items.indexOf(best);
+      const nearer = bestIdx > 0 ? items.slice(0, bestIdx) : [];
+      const skippedClosed = nearer.filter((it) => openState(it) === 'closed').length;
+      const skippedUnknown = nearer.filter((it) => openState(it) === 'unknown').length;
 
       // 데이터가 없는 지역(해외 등)에서 엉뚝한 먼 곳을 보여주지 않는다
       if (!best || best.distance > EMERGENCY_SEARCH_RADIUS) {
@@ -4150,7 +4186,7 @@
         setEmergencyFinding(true, `주변에서 ${cat.obj} 찾지 못했어요 · 동네 이름으로 찾아보세요`);
         return;
       }
-      renderEmergencyResult(best, fresh, { type, noneOpen });
+      renderEmergencyResult(best, fresh, { type, noneOpen, openMode, skippedClosed, skippedUnknown });
     }
 
     // 방위각 → 방향 이름 (거리·방향을 긴급 화면에서 바로 보여준다)
@@ -4162,6 +4198,198 @@
       const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
       const names = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
       return { deg, text: names[Math.round(deg / 45) % 8] };
+    }
+
+    // -------------------------------------------------------------------------
+    // 🔊 긴급 모드 음성 안내 (TTS)
+    // 결과가 나오면 한 번만 읽어 준다. 예) "가장 가까운 화장실은 도보 3분 거리,
+    // 롯데마트 수완점입니다." / "지금 문 연 가장 가까운 약국은 도보 10분 거리,
+    // 24시새벽약국입니다." — 카테고리·이름·거리·도보 시간·영업 판정을 문장에 담고,
+    // 문 닫은 곳(또는 영업시간 미확인)을 건너뛰었으면 그 사실을 먼저 말한다.
+    // 자동 재생이 막히면(제스처 없는 호출) 화면의 🔊 버튼을 띄워 직접 듣게 한다.
+    // -------------------------------------------------------------------------
+    const EMERGENCY_TTS_MUTE_KEY = 'spoton_emergency_tts_muted';
+    const emergencyTts = { muted: false, lastKey: '', lastText: '', started: false, promptTimer: null, voice: null };
+    try { emergencyTts.muted = localStorage.getItem(EMERGENCY_TTS_MUTE_KEY) === '1'; } catch (e) {}
+
+    function emergencyTtsSupported() {
+      return typeof window.speechSynthesis !== 'undefined' && typeof window.SpeechSynthesisUtterance !== 'undefined';
+    }
+
+    function emergencyPickKoreanVoice() {
+      try {
+        const voices = window.speechSynthesis.getVoices() || [];
+        return voices.find((v) => /^ko([-_]|$)/i.test(v.lang || '')) || null;
+      } catch (e) { return null; }
+    }
+
+    if (emergencyTtsSupported()) {
+      try { window.speechSynthesis.addEventListener('voiceschanged', () => { emergencyTts.voice = emergencyPickKoreanVoice(); }); } catch (e) {}
+      emergencyTts.voice = emergencyPickKoreanVoice();
+    }
+
+    // 받침에 맞춰 은/는·이/가를 고른다 (어색한 조사로 읽지 않도록)
+    function emergencyJosa(word, withBatchim, withoutBatchim) {
+      const text = (word || '').trim();
+      if (!text) return withoutBatchim;
+      const code = text.charCodeAt(text.length - 1);
+      const hasBatchim = code >= 0xac00 && code <= 0xd7a3 && (code - 0xac00) % 28 !== 0;
+      return hasBatchim ? withBatchim : withoutBatchim;
+    }
+
+    // 화면의 숫자를 말로 읽기 좋은 형태로 (800m → 800미터, 1.2km → 1.2킬로미터)
+    function emergencySpeakDistance(meters) {
+      if (!Number.isFinite(meters)) return '';
+      if (meters < 1000) return `${Math.max(10, Math.round(meters / 10) * 10)}미터`;
+      return `${(meters / 1000).toFixed(1).replace(/\.0$/, '')}킬로미터`;
+    }
+
+    function emergencyWalkMinutes(meters) {
+      return Math.max(1, Math.round((Number.isFinite(meters) ? meters : 0) / 67));
+    }
+
+    // 안내 문장 만들기 — opts.openMode: open | unknown | closed, opts.skippedClosed/skippedUnknown: 건너뛴 가까운 곳 수
+    function buildEmergencySpeech(item, type, opts = {}) {
+      if (!item) return '';
+      const cat = EMERGENCY_CATS[type] || EMERGENCY_CATS.restroom;
+      const label = cat.label;
+      const name = (item.name || label).trim();
+      const walkMin = emergencyWalkMinutes(item.distance);
+      const openMode = opts.openMode || 'open';
+      const skippedClosed = opts.skippedClosed || 0;
+      const skippedUnknown = opts.skippedUnknown || 0;
+      const sentences = [];
+
+      // 1) 실제 판정을 먼저 알린다 — 문 닫은 곳을 건너뛰었는지, 문 연 곳이 하나도 없었는지
+      if (openMode === 'closed') {
+        sentences.push(type === 'lotto'
+          ? '지금은 로또 판매 시간이 아니에요.'
+          : `지금 문 연 ${label}${emergencyJosa(label, '이', '가')} 없어서, 가장 가까운 곳으로 안내합니다.`);
+      } else if (skippedClosed > 0) {
+        sentences.push(skippedClosed === 1
+          ? `더 가까운 ${label}${emergencyJosa(label, '이', '가')} 문을 닫아서, 문 연 곳으로 안내합니다.`
+          : `더 가까운 ${label} ${skippedClosed}곳이 문을 닫아서, 문 연 곳으로 안내합니다.`);
+      } else if (skippedUnknown > 0) {
+        sentences.push(`더 가까운 ${label}${emergencyJosa(label, '은', '는')} 영업시간이 확인되지 않아, 확인된 곳으로 안내합니다.`);
+      }
+
+      // 2) 본 문장 — 카테고리 · 도보 시간 · 이름
+      let subject;
+      if (type === 'lotto') subject = openMode === 'closed' ? '가장 가까운 로또판매점' : '지금 판매 중인 가장 가까운 로또판매점';
+      else if (openMode === 'open') subject = `지금 문 연 가장 가까운 ${label}`;
+      else if (openMode === 'unknown') subject = type === 'coffee' ? `가장 가까운 ${label}` : `영업시간이 확인되지 않은 가장 가까운 ${label}`;
+      else subject = `가장 가까운 ${label}`;
+      sentences.push(`${subject}${emergencyJosa(label, '은', '는')} 도보 ${walkMin}분 거리, ${name}입니다.`);
+
+      // 3) 거리와 방향 — 걷는 사람이 바로 쓸 수 있게 한 문장 더
+      if (item.distance < 25) {
+        sentences.push('바로 앞이에요.');
+      } else {
+        const compass = emergencyCompass(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
+        sentences.push(`여기서 ${emergencySpeakDistance(item.distance)}, ${compass.text}쪽이에요.`);
+      }
+      // 카페는 영업시간을 확인할 수 없으니 확인해 보라고 분명히 말한다
+      if (type === 'coffee') sentences.push('영업 중인지 확인하고 가세요.');
+
+      return sentences.join(' ');
+    }
+
+    function emergencyShowTtsPrompt() {
+      const el = document.getElementById('emergencyTtsPrompt');
+      if (!el) return;
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+    }
+
+    function emergencyHideTtsPrompt() {
+      const el = document.getElementById('emergencyTtsPrompt');
+      if (!el) return;
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+    }
+
+    function paintEmergencyTtsUI() {
+      const muteBtn = document.getElementById('emergencyMuteBtn');
+      if (muteBtn) {
+        muteBtn.textContent = emergencyTts.muted ? '🔇 소리 켜기' : '🔈 소리 끄기';
+        muteBtn.setAttribute('aria-pressed', emergencyTts.muted ? 'true' : 'false');
+      }
+      const replayBtn = document.getElementById('emergencySpeakAgainBtn');
+      if (replayBtn) replayBtn.classList.toggle('opacity-50', !emergencyTtsSupported());
+    }
+
+    function emergencySpeak(text, manual) {
+      if (!text) return;
+      if (!emergencyTtsSupported()) {
+        if (manual) showToast('이 브라우저에서는 음성 안내를 쓸 수 없어요');
+        return;
+      }
+      emergencyTts.started = false;
+      clearTimeout(emergencyTts.promptTimer);
+      try { window.speechSynthesis.cancel(); } catch (e) {} // 앞의 안내를 끊고 새 결과만 읽는다
+      try {
+        const u = new SpeechSynthesisUtterance(text);
+        u.lang = 'ko-KR';
+        u.rate = 1.03; // 너무 빠르지 않게 (1.0~1.05)
+        u.pitch = 1;
+        u.volume = 1;
+        const voice = emergencyTts.voice || emergencyPickKoreanVoice();
+        if (voice) { emergencyTts.voice = voice; u.voice = voice; }
+        u.onstart = () => { emergencyTts.started = true; emergencyHideTtsPrompt(); };
+        u.onend = () => { emergencyHideTtsPrompt(); };
+        u.onerror = (e) => {
+          const err = e && e.error;
+          if (err === 'interrupted' || err === 'canceled') return; // 새 안내로 교체된 경우
+          if (!manual) emergencyShowTtsPrompt();
+        };
+        window.speechSynthesis.speak(u);
+        console.info('[긴급음성]', text);
+      } catch (e) {
+        emergencyShowTtsPrompt();
+        return;
+      }
+      // 1.5초 안에 발화가 시작되지 않으면 자동 재생이 막힌 것으로 보고 버튼을 띄운다
+      emergencyTts.promptTimer = setTimeout(() => {
+        if (!emergencyTts.started) emergencyShowTtsPrompt();
+      }, 1500);
+    }
+
+    // 결과가 바뀔 때 자동으로 한 번 읽는다 (같은 곳·같은 도보 시간이면 다시 읽지 않는다)
+    function emergencyAutoSpeak(item, type, opts = {}) {
+      const text = buildEmergencySpeech(item, type, opts);
+      if (!text) return;
+      emergencyTts.lastText = text;
+      if (emergencyTts.muted) { emergencyHideTtsPrompt(); return; }
+      const key = `${type}|${item.id || item.name}|${emergencyWalkMinutes(item.distance)}|${opts.openMode || 'open'}|${opts.skippedClosed || 0}|${opts.skippedUnknown || 0}`;
+      if (key === emergencyTts.lastKey) return;
+      emergencyTts.lastKey = key;
+      emergencySpeak(text, false);
+    }
+
+    // 🔊 다시 듣기 (자동 재생이 막힌 화면의 버튼도 여기로 온다)
+    function emergencyReplaySpeech() {
+      if (emergencyTts.muted) setEmergencyTtsMuted(false); // 직접 누르면 소리를 켠 것으로 본다
+      if (!emergencyTts.lastText) {
+        showToast('아직 안내할 곳을 찾지 못했어요');
+        return;
+      }
+      emergencySpeak(emergencyTts.lastText, true);
+    }
+
+    function setEmergencyTtsMuted(muted) {
+      emergencyTts.muted = !!muted;
+      try { localStorage.setItem(EMERGENCY_TTS_MUTE_KEY, muted ? '1' : '0'); } catch (e) {}
+      if (emergencyTts.muted) {
+        clearTimeout(emergencyTts.promptTimer);
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+        emergencyHideTtsPrompt();
+      }
+      paintEmergencyTtsUI();
+    }
+
+    function toggleEmergencyTts() {
+      setEmergencyTtsMuted(!emergencyTts.muted);
+      showToast(emergencyTts.muted ? '🔇 음성 안내를 껐어요' : '🔊 음성 안내를 켰어요 · 결과가 나오면 읽어 드려요');
     }
 
     function renderEmergencyResult(item, fresh, opts = {}) {
@@ -4238,6 +4466,11 @@
         noteEl.textContent = notes.join(' · ');
         noteEl.classList.toggle('hidden', notes.length === 0);
       }
+
+      // 🔊 결과를 한 번 읽어 준다 (소리를 껐으면 읽지 않고 다시 듣기만 남긴다)
+      paintEmergencyTtsUI();
+      emergencyHideTtsPrompt();
+      emergencyAutoSpeak(item, type, opts);
     }
 
     // 긴급 모드 결과 → 앱 지도로 넘어가 그 카테고리 모드에서 이어준다

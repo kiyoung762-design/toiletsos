@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v42'; // v42: 입구 정리 — 스플래시의 '지금 급해요' 버튼 제거(⚡로 통일), 첫 화면 하단의 가까운 곳 이름·주소 카드 제거(목록·찜 얇은 바), 부제를 생활 긴급 안내 톤으로
+const CACHE_NAME = 'toiletsos-v43'; // v43: 긴급 모드 음성 안내(TTS) — 결과가 나오면 "가장 가까운 화장실은 도보 3분 거리, ○○입니다"처럼 한 번 읽어 주고, 다시 듣기·소리 끄기 버튼과 자동 재생 차단 시 🔊 버튼
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
