@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v45'; // v45: 긴급 모드 음성 안내를 네비(티맵)처럼 — 한국어 목소리를 자연스러운 순위로 고르고(Google 한국어 우선, voiceschanged 대응, 실패 시 다음 목소리로 폴백), '...입니다' 대신 짧은 '...이에요' 마디를 쉼표로 끊어 읽고(걸어서 10분, 650미터, 북쪽이에요), 1.2km를 '1킬로미터 200미터'처럼 읽으며 rate 0.98/1.0·pitch 1.0
+const CACHE_NAME = 'toiletsos-v46'; // v46: 긴급 모드 '차로 갈 때' 버튼을 티맵으로 — tmap://route?goalname=&goalx=(경도)&goaly=(위도)로 목적지를 넣어 앱을 열고(안드로이드는 intent:// + browser_fallback_url), 티맵이 없으면 카카오맵 차량 길찾기로 폴백, 라벨은 '🚗 티맵으로 안내'
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
