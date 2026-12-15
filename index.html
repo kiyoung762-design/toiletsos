@@ -171,7 +171,7 @@
         <span>🚨</span>
         <span>지금 급해요</span>
       </button>
-      <p class="text-[11px] text-white/85 font-bold">누르면 가장 가까운 화장실을 바로 알려드려요</p>
+      <p class="text-[11px] text-white/85 font-bold">누르면 카테고리별 가장 가까운 곳을 바로 알려드려요</p>
       <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="mt-1 w-full py-2.5 rounded-2xl bg-white/15 border border-white/35 text-white font-bold text-xs active:scale-95 transition">
         지도에서 둘러보기 →
       </button>
@@ -231,7 +231,7 @@
         <i class="fa-solid fa-phone-volume text-xs"></i>
       </button>
 
-      <button onclick="startEmergencyMode()" title="긴급 모드: 가장 가까운 화장실 바로 안내" class="w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center active:scale-95 transition sos-pulse">
+      <button onclick="startEmergencyMode()" title="긴급 모드: 카테고리별 가장 가까운 곳 바로 안내" class="w-9 h-9 bg-red-600 hover:bg-red-700 text-white rounded-xl shadow-xs flex items-center justify-center active:scale-95 transition sos-pulse">
         <i class="fa-solid fa-bolt text-xs"></i>
       </button>
     </div>
@@ -1071,7 +1071,7 @@
     </div>
   </div>
 
-  <!-- ⚡ 긴급 모드 오버레이: 가장 가까운 화장실 하나만 크게 (목록 없음) -->
+  <!-- ⚡ 긴급 모드 오버레이: 카테고리별 가장 가까운 곳 하나만 크게 (목록 없음) -->
   <div id="emergencyOverlay" class="hidden fixed inset-0 z-[95] flex-col text-white" style="background: linear-gradient(180deg, #e11d48 0%, #dc2626 55%, #ea580c 100%);">
     <div class="flex items-center justify-between px-4 pt-4 pb-1 w-full max-w-md mx-auto">
       <div class="flex items-center gap-1.5">
@@ -1083,20 +1083,31 @@
       </button>
     </div>
 
+    <!-- 카테고리 선택: 고르면 그 카테고리의 가장 가까운 곳을 바로 안내 -->
+    <div class="w-full max-w-md mx-auto px-3 pt-1 pb-2">
+      <div id="emergencyCatBar" class="flex flex-wrap items-center justify-center gap-1.5" role="tablist" aria-label="긴급 모드 카테고리">
+        <button type="button" onclick="setEmergencyCategory('restroom')" id="emCat_restroom" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white text-[#d8342f] shadow-lg active:scale-95 transition">🚽 화장실</button>
+        <button type="button" onclick="setEmergencyCategory('convenience')" id="emCat_convenience" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white/15 border border-white/30 text-white active:scale-95 transition">🏪 편의점</button>
+        <button type="button" onclick="setEmergencyCategory('pharmacy')" id="emCat_pharmacy" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white/15 border border-white/30 text-white active:scale-95 transition">💊 약국</button>
+        <button type="button" onclick="setEmergencyCategory('coffee')" id="emCat_coffee" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white/15 border border-white/30 text-white active:scale-95 transition">☕ 카페</button>
+        <button type="button" onclick="setEmergencyCategory('lotto')" id="emCat_lotto" class="px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white/15 border border-white/30 text-white active:scale-95 transition">🍀 로또판매점</button>
+      </div>
+    </div>
+
     <!-- 찾는 중 -->
     <div id="emergencyFinding" class="flex-1 flex flex-col items-center justify-center gap-4 px-6 text-center w-full max-w-md mx-auto">
       <div class="w-16 h-16 rounded-full border-4 border-white/25 border-t-white animate-spin"></div>
-      <p class="text-xl font-black leading-snug">가장 가까운 화장실을<br />찾고 있어요</p>
+      <p id="emergencyFindingTitle" class="text-xl font-black leading-snug">가장 가까운 화장실을<br />찾고 있어요</p>
       <p id="emergencyFindingSub" class="text-xs font-bold text-white/85">위치 확인 중…</p>
     </div>
 
-    <!-- 결과: 이름 · 거리 · 예상 도보 시간 · 도보 경로 버튼 하나 -->
+    <!-- 결과: 이름 · 거리 · 방향 · 예상 도보 시간 · 도보 경로 버튼 하나 -->
     <div id="emergencyResult" class="hidden flex-1 flex-col justify-center px-5 pb-4 w-full max-w-md mx-auto">
-      <p class="text-xs font-black text-white/85 tracking-wide">🚻 가장 가까운 화장실</p>
+      <p id="emergencyCatLabel" class="text-xs font-black text-white/85 tracking-wide">🚻 가장 가까운 화장실</p>
       <h2 id="emergencyName" class="text-[30px] leading-tight font-black mt-1.5 break-keep">-</h2>
       <p id="emergencyAddress" class="text-[12px] font-bold text-white/80 mt-1 truncate">-</p>
 
-      <div class="mt-6 flex items-end gap-6">
+      <div class="mt-6 flex items-end gap-5">
         <div>
           <p class="text-[11px] font-bold text-white/75">지금 여기서</p>
           <p id="emergencyDistance" class="text-4xl font-black leading-none mt-1">-</p>
@@ -1105,18 +1116,28 @@
           <p class="text-[11px] font-bold text-white/75">걸어서</p>
           <p id="emergencyWalk" class="text-4xl font-black leading-none mt-1">-</p>
         </div>
+        <div>
+          <p class="text-[11px] font-bold text-white/75">방향</p>
+          <p class="leading-none mt-1 flex items-baseline gap-1">
+            <span id="emergencyDirArrow" class="inline-block text-2xl font-black" style="transform: rotate(0deg)">↑</span>
+            <span id="emergencyDirText" class="text-base font-black">-</span>
+          </p>
+        </div>
       </div>
 
       <p id="emergencyNote" class="hidden mt-3 text-[11px] font-bold text-white/90 bg-black/20 rounded-xl px-2.5 py-1.5 leading-relaxed"></p>
 
-      <button type="button" onclick="emergencyStartWalk()" class="mt-6 w-full py-5 rounded-3xl bg-white text-[#d8342f] font-black text-xl shadow-2xl active:scale-95 transition flex items-center justify-center gap-2">
+      <button type="button" onclick="emergencyStartWalk()" class="mt-5 w-full py-4 rounded-3xl bg-white text-[#d8342f] font-black text-xl shadow-2xl active:scale-95 transition flex items-center justify-center gap-2">
         <span>🚶</span>
         <span>도보 경로 안내</span>
       </button>
-      <button type="button" onclick="closeEmergencyMode(); startManualLocationPick();" class="mt-2 w-full py-3 rounded-2xl bg-white/15 border border-white/30 text-white text-xs font-bold active:scale-95">
+      <button type="button" onclick="emergencyShowOnMap()" class="mt-2 w-full py-2.5 rounded-2xl bg-white/15 border border-white/30 text-white text-xs font-bold active:scale-95">
+        🗺️ 지도에서 위치 보기
+      </button>
+      <button type="button" onclick="closeEmergencyMode(); startManualLocationPick();" class="mt-1.5 w-full py-2.5 rounded-2xl bg-white/10 border border-white/25 text-white text-[11px] font-bold active:scale-95">
         📍 위치가 틀렸어요 · 지도에서 찍기
       </button>
-      <p class="mt-2.5 text-center text-[11px] font-bold text-white/70">앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요</p>
+      <p id="emergencyDisclaimer" class="mt-2.5 text-center text-[11px] font-bold text-white/70">앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요</p>
     </div>
 
     <p class="px-6 pb-5 text-center text-[11px] font-bold text-white/70 leading-relaxed w-full max-w-md mx-auto">
@@ -3792,7 +3813,95 @@
     // 2) GPS 좌표가 도착하면 그 기준으로 다시 계산해 덮어쓴다.
     // 위치 권한이 거부되면 기존 '동네 검색' 흐름(위치 안내 + 동네명 검색 모달)으로 넘긴다.
     // =========================================================================
-    let emergencyState = { best: null, seq: 0, fresh: false, accuracy: null, timeoutId: null };
+    let emergencyState = { best: null, seq: 0, fresh: false, accuracy: null, timeoutId: null, cat: 'restroom' };
+
+    // ⚡ 긴급 모드 카테고리 — 앱의 모드 중 급할 때 바로 쓰는 다섯 가지
+    // · 화장실: 내장·공공 화장실 데이터(기존 그대로)
+    // · 약국: 카카오 카테고리(PM9) 검색 + 내장 영업시간(data/ph) → 지금 문 연 곳 먼저
+    // · 편의점·카페: 카카오 로컬 카테고리 검색(CS2·CE7)으로 실시간
+    // · 로또판매점: 카카오 키워드 검색 + 내장 1등 명당 데이터(data/lotto-wins.json)
+    // 장소는 카카오 응답·내장 데이터에 있는 곳만 쓴다(지어내지 않는다).
+    const EMERGENCY_CATS = {
+      restroom: {
+        emoji: '🚽', label: '화장실', obj: '화장실을', mode: 'restroom',
+        finding: '가장 가까운 화장실을<br />찾고 있어요',
+        resultLabel: '🚻 가장 가까운 화장실',
+        disclaimer: '앱이 아는 가장 가까운 개방 화장실입니다 · 현장 사정과 다를 수 있어요'
+      },
+      convenience: {
+        emoji: '🏪', label: '편의점', obj: '편의점을', mode: 'convenience',
+        finding: '지금 문 연 편의점을<br />찾고 있어요',
+        resultLabel: '🏪 가장 가까운 편의점',
+        disclaimer: '카카오 지도 기준 가장 가까운 편의점입니다 · 실제 영업과 다를 수 있어요'
+      },
+      pharmacy: {
+        emoji: '💊', label: '약국', obj: '약국을', mode: 'pharmacy',
+        finding: '지금 문 연 약국을<br />찾고 있어요',
+        resultLabel: '💊 가장 가까운 약국',
+        disclaimer: '공개된 영업시간 기준입니다 · 실제 영업과 다를 수 있어요'
+      },
+      coffee: {
+        emoji: '☕', label: '카페', obj: '카페를', mode: 'coffee',
+        finding: '가장 가까운 카페를<br />찾고 있어요',
+        resultLabel: '☕ 가장 가까운 카페',
+        disclaimer: '카카오 지도에는 카페 영업시간이 없어요 · 열었는지 확인하고 가세요'
+      },
+      lotto: {
+        emoji: '🍀', label: '로또판매점', obj: '로또판매점을', mode: 'lotto',
+        finding: '지금 판매 중인 로또판매점을<br />찾고 있어요',
+        resultLabel: '🍀 가장 가까운 로또판매점',
+        disclaimer: '카카오 지도 기준 가장 가까운 판매점입니다 · 실제 영업과 다를 수 있어요'
+      }
+    };
+    const EMERGENCY_CAT_ORDER = ['restroom', 'convenience', 'pharmacy', 'coffee', 'lotto'];
+    const EMERGENCY_SEARCH_RADIUS = 20000; // 카카오 로컬 검색 반경 상한
+    // 카카오 로컬 category_group_code: CE7=카페, CS2=편의점, PM9=약국 (로또는 코드가 없어 키워드로 찾는다)
+    const EMERGENCY_CATEGORY_SEARCH = {
+      convenience: { code: 'CS2', keywords: ['편의점', 'GS25', 'CU', '세븐일레븐', '이마트24'] },
+      pharmacy: { code: 'PM9', keywords: ['약국', '365약국', '야간약국', '공공심야약국'] },
+      coffee: { code: 'CE7', keywords: ['카페'] },
+      lotto: { code: null, keywords: ['로또', '복권'] }
+    };
+
+    function paintEmergencyChips() {
+      EMERGENCY_CAT_ORDER.forEach((key) => {
+        const btn = document.getElementById(`emCat_${key}`);
+        if (!btn) return;
+        const active = key === emergencyState.cat;
+        btn.className = active
+          ? 'px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white text-[#d8342f] shadow-lg active:scale-95 transition'
+          : 'px-2.5 py-1.5 rounded-xl text-[11px] font-black bg-white/15 border border-white/30 text-white active:scale-95 transition';
+      });
+    }
+
+    function applyEmergencyLabels() {
+      const cat = EMERGENCY_CATS[emergencyState.cat] || EMERGENCY_CATS.restroom;
+      const title = document.getElementById('emergencyFindingTitle');
+      if (title) title.innerHTML = cat.finding;
+      const label = document.getElementById('emergencyCatLabel');
+      if (label) label.textContent = cat.resultLabel;
+      const disclaimer = document.getElementById('emergencyDisclaimer');
+      if (disclaimer) disclaimer.textContent = cat.disclaimer;
+    }
+
+    // 카테고리 칩을 누르면 같은 위치에서 그 카테고리의 가장 가까운 곳으로 바꾼다
+    function setEmergencyCategory(cat) {
+      if (!EMERGENCY_CATS[cat] || emergencyState.cat === cat) return;
+      emergencyState.cat = cat;
+      emergencyState.best = null;
+      emergencyState.seq += 1;
+      const mySeq = emergencyState.seq;
+      paintEmergencyChips();
+      applyEmergencyLabels();
+      setEmergencyFinding(true, '위치 확인 중…');
+      playTmapChimeSound(false);
+      findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, emergencyState.fresh);
+      clearTimeout(emergencyState.timeoutId);
+      emergencyState.timeoutId = setTimeout(() => {
+        if (emergencyState.seq !== mySeq || emergencyState.best) return;
+        setEmergencyFinding(true, '주변 정보를 찾는 중이에요 · 잠시만 기다려 주세요');
+      }, 9000);
+    }
 
     function startEmergencyMode() {
       dismissIntroSplash();
@@ -3801,10 +3910,13 @@
       emergencyState.best = null;
       emergencyState.fresh = false;
       emergencyState.accuracy = null;
+      emergencyState.cat = 'restroom'; // 열 때는 늘 화장실부터 (급할 때 한 번에 답)
       emergencyState.seq += 1;
       const mySeq = emergencyState.seq;
       overlay.classList.remove('hidden');
       overlay.classList.add('flex');
+      paintEmergencyChips();
+      applyEmergencyLabels();
       setEmergencyFinding(true, hasGrantedLocation ? '가장 가까운 곳 계산 중…' : '위치 확인 중…');
       playTmapChimeSound(true);
 
@@ -3816,6 +3928,7 @@
       clearTimeout(emergencyState.timeoutId);
       emergencyState.timeoutId = setTimeout(() => {
         if (emergencyState.seq !== mySeq || emergencyState.best) return;
+        if (emergencyState.cat !== 'restroom') return; // 카테고리 검색은 조금 더 기다린다
         handleEmergencyNoLocation('위치를 가져오지 못했어요 · 동네 이름으로 찾거나 지도를 눌러 주세요');
       }, 4000);
 
@@ -3823,7 +3936,9 @@
       try {
         navigator.geolocation.getCurrentPosition(
           (pos) => {
-            if (emergencyState.seq !== mySeq) return;
+            // 카테고리를 바꿔도 GPS 좌표는 그대로 반영한다(탐색만 새 번호로 다시 돌린다)
+            const ov = document.getElementById('emergencyOverlay');
+            if (!ov || ov.classList.contains('hidden')) return;
             hasGrantedLocation = true;
             emergencyState.accuracy = Number.isFinite(pos.coords.accuracy) ? pos.coords.accuracy : null;
             lastLocationAccuracy = emergencyState.accuracy;
@@ -3837,7 +3952,7 @@
             gpsLastAppliedPos = { lat: currentUserPos.lat, lng: currentUserPos.lng };
             gpsLastAppliedAt = Date.now();
             startLiveLocationTracking();
-            findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, mySeq, true);
+            findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, emergencyState.seq, true);
           },
           () => {
             // 실패해도 위에서 찾은 결과를 유지한다 (4초 타이머가 둘 다 없을 때만 모달)
@@ -3879,7 +3994,13 @@
       }
     }
 
+    // 카테고리에 따라 알맞은 곳을 찾는다 (화장실은 내장·공공 데이터, 나머지는 카카오 로컬 검색)
     async function findEmergencyNearest(lat, lng, mySeq, fresh) {
+      if ((emergencyState.cat || 'restroom') === 'restroom') return findEmergencyRestroom(lat, lng, mySeq, fresh);
+      return findEmergencyCategorySpot(emergencyState.cat, lat, lng, mySeq, fresh);
+    }
+
+    async function findEmergencyRestroom(lat, lng, mySeq, fresh) {
       // 늦게 도착한 옛 계산이 새 결과를 덮지 않도록 요청 번호를 둔다
       emergencyState.req = (emergencyState.req || 0) + 1;
       const reqId = emergencyState.req;
@@ -3920,14 +4041,176 @@
         setEmergencyFinding(true, '주변에서 화장실 정보를 찾지 못했어요 · 동네 이름으로 찾아보세요');
         return;
       }
-      renderEmergencyResult(best, fresh, !openNow.length);
+      renderEmergencyResult(best, fresh, { type: 'restroom', noneOpen: !openNow.length });
     }
 
-    function renderEmergencyResult(item, fresh, noneOpen) {
+    // 카카오 로컬 카테고리·키워드 검색으로 가장 가까운 곳을 찾는다 (편의점·약국·카페·로또)
+    function emergencyKakaoPlaces() {
+      if (!(window.kakao && window.kakao.maps && window.kakao.maps.services)) return null;
+      return new kakao.maps.services.Places();
+    }
+
+    // 앱의 카테고리 모드와 같은 id 형식(type_kakaoid)을 써서, 안내 후 앱 모드로 넘어가도 같은 곳을 가리킨다
+    function emergencySpotFromKakao(type, d) {
+      const name = (d.place_name || '').trim();
+      if (!name) return null;
+      const catName = (d.category_name || '').trim();
+      const item = {
+        id: `${type}_${d.id}`,
+        rawPlaceId: d.id,
+        placeUrl: d.place_url || '',
+        name,
+        category: catName ? catName.split('>').pop().trim() : (EMERGENCY_CATS[type]?.label || '매장'),
+        address: d.road_address_name || d.address_name || '',
+        roadAddress: d.road_address_name || '',
+        lat: parseFloat(d.y),
+        lng: parseFloat(d.x),
+        hours: '매장별 운영시간 상이',
+        phone: d.phone || '전화번호 미등록'
+      };
+      if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return null;
+      const st = getStoreOperatingStatus(item, type);
+      item.hours = st.hoursLabel;
+      return item;
+    }
+
+    // 카페 자리에 끼어드는 학습·방 시설은 카페로 보지 않는다 (앱 커피 모드와 같은 기준)
+    const EMERGENCY_CAFE_EXCLUDE = /키즈\s*카페|스터디\s*카페|독서실|고시원|룸\s*카페|만화\s*카페|멀티방|PC방|피시방|코인노래방|노래연습장/;
+
+    async function emergencySearchCategory(type, lat, lng) {
+      const ps = emergencyKakaoPlaces();
+      const cfg = EMERGENCY_CATEGORY_SEARCH[type];
+      if (!ps || !cfg) return null;
+      const collected = new Map();
+      const add = (d) => {
+        const item = emergencySpotFromKakao(type, d);
+        if (!item) return;
+        const catName = d.category_name || '';
+        if (type === 'coffee' && EMERGENCY_CAFE_EXCLUDE.test(`${item.name} ${catName}`)) return;
+        if (type === 'lotto' && /음식점|주점|호프|노래|PC방|피시방/.test(catName)) return;
+        if (!collected.has(item.id)) collected.set(item.id, item);
+      };
+      const options = {
+        location: new kakao.maps.LatLng(lat, lng),
+        radius: EMERGENCY_SEARCH_RADIUS,
+        sort: kakao.maps.services.SortBy.DISTANCE
+      };
+      const runKeyword = (kw) => new Promise((resolve) => {
+        try {
+          ps.keywordSearch(kw, (data, status) => {
+            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) data.forEach(add);
+            resolve();
+          }, options);
+        } catch (e) { resolve(); }
+      });
+      const runCategory = () => new Promise((resolve) => {
+        if (!cfg.code) { resolve(); return; }
+        try {
+          ps.categorySearch(cfg.code, (data, status) => {
+            if (status === kakao.maps.services.Status.OK && Array.isArray(data)) data.forEach(add);
+            resolve();
+          }, options);
+        } catch (e) { resolve(); }
+      });
+
+      // 가까운 순으로 이미 정렬돼 오므로 첫 페이지만 받는다(호출 수를 아낀다)
+      await runCategory();
+      // 카테고리 검색이 비었거나 코드가 없는 유형(로또)만 키워드로 한 번 더 본다
+      if (!collected.size) await Promise.all(cfg.keywords.map((kw) => runKeyword(kw)));
+      return Array.from(collected.values());
+    }
+
+    async function findEmergencyCategorySpot(type, lat, lng, mySeq, fresh) {
+      const cat = EMERGENCY_CATS[type];
+      if (!cat) return;
+      const stale = () => emergencyState.seq !== mySeq || emergencyState.cat !== type;
+
+      let list = null;
+      try {
+        list = await emergencySearchCategory(type, lat, lng);
+      } catch (e) { list = null; }
+      if (stale()) return;
+      if (list === null) {
+        emergencyState.best = null;
+        clearTimeout(emergencyState.timeoutId);
+        setEmergencyFinding(true, '카카오 지도 검색을 불러오지 못했어요 · 잠시 후 다시 시도해 주세요');
+        return;
+      }
+
+      let items = list
+        .filter((item) => item && Number.isFinite(item.lat) && Number.isFinite(item.lng))
+        .map((item) => ({ ...item, distance: calcDistanceMeters(lat, lng, item.lat, item.lng) }))
+        .sort((a, b) => a.distance - b.distance);
+
+      if (!items.length) {
+        emergencyState.best = null;
+        clearTimeout(emergencyState.timeoutId);
+        setEmergencyFinding(true, `주변 20km 안에서 ${cat.obj} 찾지 못했어요`);
+        return;
+      }
+
+      // 약국은 내장 영업시간(data/ph)을 붙여 '지금 문 연 곳'을 먼저 고른다
+      if (type === 'pharmacy') {
+        await loadPharmacyHoursFor(items);
+        if (stale()) return;
+      }
+      // 로또는 내장 1등 명당 데이터(data/lotto-wins.json)로 배출 이력을 붙인다
+      if (type === 'lotto') {
+        await loadLottoWins();
+        if (stale()) return;
+        items.forEach((it) => { it.lottoWin = matchLottoWin(it); });
+      }
+
+      // 「지금 문 연」 곳만 대상으로 가장 가까운 곳을 고른다.
+      // · 약국: 내장 영업시간(data/ph)으로 판정 — 모르는 곳은 '모름'으로 따로 둔다
+      // · 편의점·로또: 앱이 쓰는 영업시간 규칙(24시간 체인·판매 시간)으로 판정
+      // · 카페: 카카오 검색 응답에 영업시간이 없어 판정할 수 없다 → 가장 가까운 곳 + '확인해 보세요' 안내
+      const openState = (it) => {
+        if (type === 'pharmacy') {
+          const ph = getPharmacyOperatingInfo(it);
+          if (ph.closed) return 'closed';
+          return ph.known ? 'open' : 'unknown';
+        }
+        if (type === 'convenience' || type === 'lotto') {
+          return getStoreOperatingStatus(it, type).closed ? 'closed' : 'open';
+        }
+        return 'unknown';
+      };
+      const openList = items.filter((it) => openState(it) === 'open');
+      const unknownList = items.filter((it) => openState(it) === 'unknown');
+      const closedList = items.filter((it) => openState(it) === 'closed');
+      // 가까운 순서대로 '연' 곳 → (영업시간 모르는 곳) → (다 문었을 때만 가장 가까운 곳)
+      const best = openList[0] || unknownList[0] || closedList[0] || items[0];
+      const noneOpen = !openList.length && !unknownList.length;
+
+      // 데이터가 없는 지역(해외 등)에서 엉뚝한 먼 곳을 보여주지 않는다
+      if (!best || best.distance > EMERGENCY_SEARCH_RADIUS) {
+        emergencyState.best = null;
+        clearTimeout(emergencyState.timeoutId);
+        setEmergencyFinding(true, `주변에서 ${cat.obj} 찾지 못했어요 · 동네 이름으로 찾아보세요`);
+        return;
+      }
+      renderEmergencyResult(best, fresh, { type, noneOpen });
+    }
+
+    // 방위각 → 방향 이름 (거리·방향을 긴급 화면에서 바로 보여준다)
+    function emergencyCompass(lat1, lng1, lat2, lng2) {
+      const toRad = (d) => (d * Math.PI) / 180;
+      const dLng = toRad(lng2 - lng1);
+      const y = Math.sin(dLng) * Math.cos(toRad(lat2));
+      const x = Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) - Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(dLng);
+      const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+      const names = ['북', '북동', '동', '남동', '남', '남서', '서', '북서'];
+      return { deg, text: names[Math.round(deg / 45) % 8] };
+    }
+
+    function renderEmergencyResult(item, fresh, opts = {}) {
+      const type = opts.type || emergencyState.cat || 'restroom';
       emergencyState.best = item;
       emergencyState.fresh = !!fresh;
       clearTimeout(emergencyState.timeoutId);
       setEmergencyFinding(false);
+      applyEmergencyLabels();
 
       const box = document.getElementById('emergencyResult');
       if (box) {
@@ -3940,14 +4223,50 @@
       const walkEl = document.getElementById('emergencyWalk');
       const noteEl = document.getElementById('emergencyNote');
 
-      if (nameEl) nameEl.textContent = item.name || '공중화장실';
+      if (nameEl) nameEl.textContent = item.name || (type === 'restroom' ? '공중화장실' : '매장');
       if (addrEl) addrEl.textContent = item.address || '주소 정보 없음';
       // 거리·도보 시간은 앱 목록과 같은 기준(약 4km/h, 분당 67m)
       if (distEl) distEl.textContent = formatDistanceText(item.distance);
       if (walkEl) walkEl.textContent = `약 ${Math.max(1, Math.round(item.distance / 67))}분`;
 
+      // 방향: 현재 위치에서 그 곳이 어느 쪽인지 (아주 가까우면 방향 대신 '바로 앞')
+      const dirTextEl = document.getElementById('emergencyDirText');
+      const dirArrowEl = document.getElementById('emergencyDirArrow');
+      const compass = emergencyCompass(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
+      if (item.distance < 25) {
+        if (dirTextEl) dirTextEl.textContent = '바로 앞';
+        if (dirArrowEl) {
+          dirArrowEl.textContent = '•';
+          dirArrowEl.style.transform = 'rotate(0deg)';
+        }
+      } else {
+        if (dirTextEl) dirTextEl.textContent = compass.text;
+        if (dirArrowEl) {
+          dirArrowEl.textContent = '↑';
+          dirArrowEl.style.transform = `rotate(${Math.round(compass.deg)}deg)`;
+        }
+      }
+
       const notes = [];
-      if (noneOpen) notes.push('지금 문 연 곳이 없어 가장 가까운 곳을 보여드려요');
+      if (opts.noneOpen) notes.push('지금 문 연 곳이 없어 가장 가까운 곳을 보여드려요');
+      // 영업 상태를 실제 데이터로 알 수 있는 곳(약국)만 영업 여부를 같이 적는다
+      if (type === 'pharmacy') {
+        const ph = getPharmacyOperatingInfo(item);
+        notes.push(`💊 ${ph.statusLabel}${ph.night ? ' · 🌙 공공심야약국' : ''}`);
+      } else if (type === 'lotto') {
+        if (opts.noneOpen) {
+          notes.pop();
+          notes.push('지금은 로또 판매 시간이 아니에요 · 평일 08:30~22:00, 토요일은 20:00 마감');
+        }
+        notes.push(item.lottoWin ? `🥇 1등 ${item.lottoWin.c}회 배출 지점` : '1등 배출 이력 정보는 없어요');
+        if (item.hours) notes.push(item.hours);
+      } else if (type === 'convenience') {
+        if (item.hours) notes.push(item.hours);
+      } else if (type === 'coffee') {
+        // 카페는 영업시간을 확인할 수 없으니 지어내지 않고 그대로 알린다
+        const named24h = /24시|24시간|무인/.test(`${item.name} ${item.category || ''}`);
+        notes.push(named24h ? '24시간 매장으로 표시된 곳이에요' : '카페 영업시간은 매장마다 달라요 · 열었는지 확인해 보세요');
+      }
       if (!fresh) {
         notes.push(manualPosSet
           ? '내가 찍은 위치 기준이에요 · 지도에서 다시 찍으면 바뀝니다'
@@ -3961,22 +4280,41 @@
       }
     }
 
-    // 긴급 모드 결과 → 앱 지도에서 도보 경로 안내로 이어준다
-    function emergencyStartWalk() {
+    // 긴급 모드 결과 → 앱 지도로 넘어가 그 카테고리 모드에서 이어준다
+    function emergencyGoToApp(openRoute) {
       const item = emergencyState.best;
       if (!item) return;
+      const mode = (EMERGENCY_CATS[emergencyState.cat] || EMERGENCY_CATS.restroom).mode;
       closeEmergencyMode();
-      if (appMode !== 'restroom') switchAppMode('restroom');
-      appMode = 'restroom';
+      if (appMode !== mode) switchAppMode(mode);
+      appMode = mode;
       selectedRestroom = item;
       if (!filteredRestrooms.some((r) => r.id === item.id)) {
-        filteredRestrooms = [item, ...filteredRestrooms].sort((a, b) => a.distance - b.distance);
+        filteredRestrooms = [item, ...filteredRestrooms].sort((a, b) => (a.distance || 0) - (b.distance || 0));
+      }
+      isCenterLockOnUser = false;
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakaoMap.panTo(new kakao.maps.LatLng(item.lat, item.lng));
+      } else if (leafletMap) {
+        leafletMap.panTo([item.lat, item.lng]);
       }
       updateMobileSpotlightCard();
       renderListContainers();
       renderMapMarkers();
-      startInAppRoute('walk');
-      showToast(`⚡ 「${item.name}」 도보 경로 안내`);
+      if (openRoute) {
+        startInAppRoute('walk');
+        showToast(`⚡ 「${item.name}」 도보 경로 안내`);
+      } else {
+        showToast(`🗺️ 「${item.name}」 지도에서 보기`);
+      }
+    }
+
+    function emergencyStartWalk() {
+      emergencyGoToApp(true);
+    }
+
+    function emergencyShowOnMap() {
+      emergencyGoToApp(false);
     }
 
     // =========================================================================

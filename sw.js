@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v40'; // v40: 평점 팝업 — 띄운 것도 기록(하루 1회·모두 2회)
+const CACHE_NAME = 'toiletsos-v41'; // v41: 긴급 모드 카테고리(화장실·편의점·약국·카페·로또) — 지금 문 연 가장 가까운 곳 + 거리·방향
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
