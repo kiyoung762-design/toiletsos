@@ -4243,7 +4243,7 @@
       if (/yuna|유나/.test(name)) score += 25;            // iOS 한국어 목소리
       if (/samsung|삼성/.test(name)) score += 12;         // 기기 내장 — 오프라인에서도 안정적
       if (/natural|neural|premium|enhanced|wavenet|studio|hd/.test(name)) score += 30;
-      if (/espeak|compact|pico|robot|기계/.test(name)) score -= 30; // 기계음으로 유명한 목소리는 피한다
+      if (/espeak|pico|robot|기계/.test(name)) score -= 30; // 기계음으로 유명한 목소리는 피한다
       if (lang === 'ko-kr') score += 6;
       if (!v.localService) score += 2;                    // 온라인 목소리가 대체로 더 자연스럽다
       return score;
