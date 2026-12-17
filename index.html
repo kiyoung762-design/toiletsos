@@ -385,8 +385,8 @@
                     <button id="routeModeBtn_walk" onclick="startInAppRoute('walk')" class="px-2.5 py-1 rounded-lg text-[11px] font-black bg-emerald-600 text-white transition">
                       🚶 도보경로
                     </button>
-                    <button id="routeModeBtn_drive" onclick="startInAppRoute('drive')" class="px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition">
-                      🚗 자동차경로
+                    <button id="routeModeBtn_drive" onclick="navigateByTmapSelected()" class="px-2.5 py-1 rounded-lg text-[11px] font-black text-slate-600 transition">
+                      🚗 티맵
                     </button>
                   </div>
                   <button onclick="stopInAppRoute()" title="경로 안내 종료" class="w-7 h-7 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center text-xs font-black">
@@ -658,9 +658,9 @@
           <span>🚶</span>
           <span>도보경로</span>
         </button>
-        <button type="button" onclick="closeDetailModal(); startInAppRoute('drive');" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
+        <button type="button" onclick="navigateByTmapSelected()" class="bg-blue-600 hover:bg-blue-700 text-white font-black text-xs py-3 rounded-2xl shadow flex items-center justify-center gap-1 active:scale-95">
           <span>🚗</span>
-          <span>자동차경로</span>
+          <span>티맵 안내</span>
         </button>
         <button type="button" onclick="shareRestroom()" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-black text-xs py-3 rounded-2xl flex items-center justify-center gap-1 active:scale-95">
           <i class="fa-solid fa-share-nodes"></i>
@@ -2754,7 +2754,7 @@
                 </div>
                 <div class="flex items-center gap-1 shrink-0">
                   <button onclick="event.stopPropagation(); selectRestroomById('${item.id}', false); startInAppRoute('walk');" class="px-2 py-1.5 rounded-lg bg-emerald-600 text-white text-[10px] font-black">🚶도보</button>
-                  <button onclick="event.stopPropagation(); selectRestroomById('${item.id}', false); startInAppRoute('drive');" class="px-2 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black">🚗차량</button>
+                  <button onclick="event.stopPropagation(); selectRestroomById('${item.id}', false); navigateByTmapById('${item.id}');" class="px-2 py-1.5 rounded-lg bg-blue-600 text-white text-[10px] font-black">🚗티맵</button>
                 </div>
               </div>
             `;
@@ -3974,7 +3974,7 @@
       clearTimeout(emergencyState.timeoutId);
       // 안내 중인 음성도 같이 멈춘다 (화면을 닫으면 말도 끝)
       clearTimeout(emergencyTts.promptTimer);
-      clearTimeout(emergencyTts.carFallbackTimer);
+      clearTimeout(tmapFallbackTimer);
       try { window.speechSynthesis.cancel(); } catch (e) {}
       emergencyHideTtsPrompt();
       const overlay = document.getElementById('emergencyOverlay');
@@ -4644,11 +4644,11 @@
 
       // 🚗 차로 갈 때 버튼은 카카오맵 웹 길찾기 주소를 늘 들고 있게 한다(길게 눌러 복사·새 창)
       const carBtn = document.getElementById('emergencyCarNavBtn');
-      if (carBtn) carBtn.setAttribute('href', emergencyKakaoWebRouteUrl(item));
+      if (carBtn) carBtn.setAttribute('href', tmapKakaoWebRouteUrl(item));
     }
 
     // -------------------------------------------------------------------------
-    // 🚗 차로 갈 때 — 티맵으로 안내
+    // 🚗 차량 안내 — 앱 안의 모든 차량 버튼(목록·상세·경로 배너·긴급 모드)이 이 한 곳으로 모인다
     // 티맵은 앱 스킴을 공개 문서로 안내하지 않는다(apis.openapi.sk.com 문서는 SDK용 invokeRoute만
     // rGoName/rGoX/rGoY로 설명). 실제로 쓰이는 스킴은 SKT 문의 답변·커뮤니티에서 같은 형식으로 확인된다:
     //   Android: tmap://route?goalname=이름&goalx=경도&goaly=위도   (x=경도, y=위도)
@@ -4658,14 +4658,20 @@
     // 크롬이 '알 수 없는 주소' 오류 화면에 머무는 대신 그 주소(카카오맵 차량 길찾기)로 보내 준다.
     // 그래도 아무 일도 없으면(스킴을 무시하는 브라우저·PC) 1.5초 뒤 카카오맵 차량 길찾기로 폴백한다.
     // -------------------------------------------------------------------------
-    function emergencyKakaoWebRouteUrl(item) {
+    function tmapHasCoords(item) {
+      return !!item && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng));
+    }
+
+    function tmapKakaoWebRouteUrl(item) {
       if (!item) return 'https://map.kakao.com/link/';
       const name = (item.name || '목적지').trim();
+      // 좌표가 없는 항목은 이름으로 카카오맵 검색을 연다(없는 좌표를 지어내지 않는다)
+      if (!tmapHasCoords(item)) return `https://map.kakao.com/link/search/${encodeURIComponent(name)}`;
       return `https://map.kakao.com/link/to/${encodeURIComponent(name)},${item.lat},${item.lng}`;
     }
 
-    function emergencyTmapAppUrl(item) {
-      if (!item) return '';
+    function tmapAppUrl(item) {
+      if (!tmapHasCoords(item)) return '';
       const ua = navigator.userAgent || '';
       const name = encodeURIComponent((item.name || '목적지').trim());
       const lng = Number(item.lng).toFixed(6);
@@ -4674,19 +4680,24 @@
         return `tmap://route?rGoName=${name}&rGoX=${lng}&rGoY=${lat}`;
       }
       if (/Android/i.test(ua)) {
-        const fallback = encodeURIComponent(emergencyKakaoWebRouteUrl(item));
+        const fallback = encodeURIComponent(tmapKakaoWebRouteUrl(item));
         return `intent://route?goalname=${name}&goalx=${lng}&goaly=${lat}#Intent;scheme=tmap;package=com.skt.tmap.ku;S.browser_fallback_url=${fallback};end`;
       }
       return '';
     }
 
     // 티맵이 없을 때를 대비한 카카오맵 차량 길찾기 링크(길게 눌러 복사·새 창에도 쓴다)
-    function emergencyNavigateByCar() {
-      const item = emergencyState.best;
-      if (!item) return;
-      const webUrl = emergencyKakaoWebRouteUrl(item);
-      const appUrl = emergencyTmapAppUrl(item);
-      // PC(스킴을 쓸 수 없는 환경)에서는 카카오맵 웹 차량 길찾기로 바로 보낸다
+    let tmapFallbackTimer = null;
+
+    // 어떤 장소든 넘기면 티맵 앱 차량 길안내를 연다
+    function navigateByTmap(item) {
+      if (!item) {
+        showToast('먼저 안내받을 장소를 선택해 주세요.');
+        return;
+      }
+      const webUrl = tmapKakaoWebRouteUrl(item);
+      const appUrl = tmapAppUrl(item);
+      // PC(스킴을 쓸 수 없는 환경)·좌표 없는 항목은 카카오맵 웹 차량 길찾기로 바로 보낸다
       if (!appUrl) {
         window.open(webUrl, '_blank', 'noopener');
         return;
@@ -4696,8 +4707,8 @@
       const onVisibility = () => { if (document.visibilityState === 'hidden') leftApp = true; };
       document.addEventListener('visibilitychange', onVisibility);
       const cleanup = () => document.removeEventListener('visibilitychange', onVisibility);
-      clearTimeout(emergencyTts.carFallbackTimer);
-      emergencyTts.carFallbackTimer = setTimeout(() => {
+      clearTimeout(tmapFallbackTimer);
+      tmapFallbackTimer = setTimeout(() => {
         cleanup();
         if (leftApp || document.visibilityState !== 'visible') return;
         showToast('🚗 티맵이 안 열려 카카오맵으로 안내해요');
@@ -4706,11 +4717,39 @@
       try {
         window.location.href = appUrl;
       } catch (e) {
-        clearTimeout(emergencyTts.carFallbackTimer);
+        clearTimeout(tmapFallbackTimer);
         cleanup();
         window.location.href = webUrl;
       }
     }
+
+    // 목록 카드·지도 핀에서 id로 바로 티맵 안내 (목록·현재 모드 데이터에서 찾는다)
+    function navigateByTmapById(id) {
+      const key = String(id);
+      const target = (filteredRestrooms || []).find((r) => String(r.id) === key)
+        || getActiveSourceList().find((r) => String(r.id) === key)
+        || (selectedRestroom && String(selectedRestroom.id) === key ? selectedRestroom : null);
+      if (!target) {
+        showToast('안내할 장소를 찾지 못했어요. 다시 선택해 주세요.');
+        return;
+      }
+      selectedRestroom = target;
+      navigateByTmap(target);
+    }
+
+    // 지금 고른 장소(핀을 찍었거나 목록에서 지정한 곳·경로 배너의 목적지)로 티맵 안내
+    function navigateByTmapSelected() {
+      navigateByTmap(selectedRestroom);
+    }
+
+    // 긴급 모드 '티맵으로 안내' 버튼 → 같은 공용 함수
+    function emergencyNavigateByCar() {
+      navigateByTmap(emergencyState.best);
+    }
+
+    // 예전 이름 — 다른 곳에서 부르던 곳이 있어도 그대로 동작하게 남겨 둔다
+    function emergencyKakaoWebRouteUrl(item) { return tmapKakaoWebRouteUrl(item); }
+    function emergencyTmapAppUrl(item) { return tmapAppUrl(item); }
 
     // 긴급 모드 결과 → 앱 지도로 넘어가 그 카테고리 모드에서 이어준다
     function emergencyGoToApp(openRoute) {
