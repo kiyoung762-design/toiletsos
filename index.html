@@ -1528,6 +1528,8 @@
     // =====================================================================
     // 공유 딥링크 — 카톡 카드의 「급똥에서 열기」로 받은 장소를 바로 연다
     // 형식: ?place=<이름>&lat=<위도>&lng=<경도>&addr=<주소>&cat=<분류>&mode=<앱 모드>
+    //   &nav=drive 를 붙이면 상세 화면 대신 지도 위에 차량 경로를 바로 그린다 —
+    //   티맵이 설치되지 않은 폰에서 티맵 버튼을 누르면 이 주소로 되돌아온다.
     // =====================================================================
     const APP_MODES = ['restroom', 'coffee', 'convenience', 'daiso', 'pharmacy', 'lotto'];
 
@@ -1547,6 +1549,7 @@
           address: (sp.get('addr') || '').trim(),
           category: (sp.get('cat') || '').trim(),
           mode: APP_MODES.includes(mode) ? mode : 'restroom',
+          nav: (sp.get('nav') || '').trim() === 'drive' ? 'drive' : '',
           isShared: true,
           distance: 0
         };
@@ -4642,9 +4645,9 @@
       emergencyHideTtsPrompt();
       emergencyAutoSpeak(item, type, opts);
 
-      // 🚗 차로 갈 때 버튼은 카카오맵 웹 길찾기 주소를 늘 들고 있게 한다(길게 눌러 복사·새 창)
+      // 🚗 차로 갈 때 버튼은 길게 눌러도 같은 곳으로 가게 우리 앱 주소를 들고 있게 한다
       const carBtn = document.getElementById('emergencyCarNavBtn');
-      if (carBtn) carBtn.setAttribute('href', tmapKakaoWebRouteUrl(item));
+      if (carBtn) carBtn.setAttribute('href', buildInAppDriveLink(item));
     }
 
     // -------------------------------------------------------------------------
@@ -4655,13 +4658,17 @@
     //   iOS    : tmap://route?rGoName=이름&rGoX=경도&rGoY=위도
     // 출발지는 넘기지 않는다 — 티맵이 현재 위치를 출발지로 잡는 게 기본 동작이다.
     // 안드로이드는 intent:// 로 감싸 S.browser_fallback_url 을 함께 넘긴다. 티맵이 없을 때
-    // 크롬이 '알 수 없는 주소' 오류 화면에 머무는 대신 그 주소(카카오맵 차량 길찾기)로 보내 준다.
-    // 그래도 아무 일도 없으면(스킴을 무시하는 브라우저·PC) 1.5초 뒤 카카오맵 차량 길찾기로 폴백한다.
+    // 크롬이 '알 수 없는 주소' 오류 화면에 머무는 대신 그 주소로 보내 준다 — 이제 카카오맵이 아니라
+    // 이 앱 자신의 주소(?nav=drive)로 돌아와 지도 위에 차량 경로를 그린다.
+    // 그래도 아무 일도 없으면(스킴을 무시하는 브라우저·iOS·PC) 1.5초 뒤 우리 지도에 차량 경로를 표시한다.
+    // 티맵을 쓰지 않는 사람도 카카오맵으로 빠져나가지 않고 여기서 차량 길을 본다.
     // -------------------------------------------------------------------------
     function tmapHasCoords(item) {
       return !!item && Number.isFinite(Number(item.lat)) && Number.isFinite(Number(item.lng));
     }
 
+    // 예전에 차량 버튼이 쓰던 카카오맵 웹 차량 길찾기 주소 — 이제 화면에서는 쓰지 않고
+    // (티맵이 없어도 우리 지도에 그린다) 예전 이름을 부르던 곳이 있어 함수만 남겨 둔다
     function tmapKakaoWebRouteUrl(item) {
       if (!item) return 'https://map.kakao.com/link/';
       const name = (item.name || '목적지').trim();
@@ -4680,26 +4687,73 @@
         return `tmap://route?rGoName=${name}&rGoX=${lng}&rGoY=${lat}`;
       }
       if (/Android/i.test(ua)) {
-        const fallback = encodeURIComponent(tmapKakaoWebRouteUrl(item));
+        const fallback = encodeURIComponent(buildInAppDriveLink(item));
         return `intent://route?goalname=${name}&goalx=${lng}&goaly=${lat}#Intent;scheme=tmap;package=com.skt.tmap.ku;S.browser_fallback_url=${fallback};end`;
       }
       return '';
     }
 
-    // 티맵이 없을 때를 대비한 카카오맵 차량 길찾기 링크(길게 눌러 복사·새 창에도 쓴다)
+    // 티맵이 없을 때 돌아올 우리 앱 주소 — 열면 그 장소의 차량 경로를 지도에 바로 그린다
+    function buildInAppDriveLink(item) {
+      const u = new URL('./', location.href);
+      const sp = new URLSearchParams();
+      sp.set('place', (item && item.name) || '목적지');
+      sp.set('lat', Number(item.lat).toFixed(6));
+      sp.set('lng', Number(item.lng).toFixed(6));
+      if (item && item.address) sp.set('addr', item.address);
+      if (item && item.category) sp.set('cat', item.category);
+      sp.set('mode', APP_MODES.includes(appMode) ? appMode : 'restroom');
+      sp.set('nav', 'drive');
+      u.search = sp.toString();
+      u.hash = '';
+      return u.href;
+    }
+
+    // 티맵이 안 열린 경우를 기다리는 타이머(1.5초)
     let tmapFallbackTimer = null;
 
-    // 어떤 장소든 넘기면 티맵 앱 차량 길안내를 연다
+    // 티맵이 없을 때: 카카오맵으로 나가지 않고 앱 안 지도에 차량 경로를 그린다
+    let lastDriveFallbackToastAt = 0;
+    function showInAppDriveRoute(item, opts = {}) {
+      if (!item) {
+        showToast('먼저 안내받을 장소를 선택해 주세요.');
+        return;
+      }
+      clearTimeout(tmapFallbackTimer);
+      // 긴급 모드·상세 화면이 지도를 가리고 있으면 먼저 닫아 경로가 보이게 한다
+      const emergency = document.getElementById('emergencyOverlay');
+      if (emergency && !emergency.classList.contains('hidden')) closeEmergencyMode();
+      const modal = document.getElementById('detailModal');
+      if (modal && !modal.classList.contains('hidden')) closeDetailModal();
+      selectedRestroom = item;
+      isCenterLockOnUser = false;
+      if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+        kakaoMap.panTo(new kakao.maps.LatLng(item.lat, item.lng));
+      } else if (leafletMap) {
+        leafletMap.panTo([item.lat, item.lng]);
+      }
+      updateMobileSpotlightCard();
+      renderListContainers();
+      renderMapMarkers();
+      startInAppRoute('drive');
+      const now = Date.now();
+      if (!opts.silent && now - lastDriveFallbackToastAt > 3000) {
+        lastDriveFallbackToastAt = now;
+        showToast('🗺️ 티맵이 없어 지도에 차량 경로를 표시했어요');
+      }
+    }
+
+    // 어떤 장소든 넘기면 티맵 앱 차량 길안내를 연다. 티맵이 없으면(안드로이드 intent 폴백·iOS·PC·
+    // 인앱 브라우저) 카카오맵으로 나가지 않고 우리 앱 지도에 차량 경로를 그려 준다
     function navigateByTmap(item) {
       if (!item) {
         showToast('먼저 안내받을 장소를 선택해 주세요.');
         return;
       }
-      const webUrl = tmapKakaoWebRouteUrl(item);
       const appUrl = tmapAppUrl(item);
-      // PC(스킴을 쓸 수 없는 환경)·좌표 없는 항목은 카카오맵 웹 차량 길찾기로 바로 보낸다
+      // PC(스킴을 쓸 수 없는 환경)·좌표 없는 항목은 바로 우리 지도에 차량 경로를 표시한다
       if (!appUrl) {
-        window.open(webUrl, '_blank', 'noopener');
+        showInAppDriveRoute(item);
         return;
       }
       // 앱이 열리면 화면이 가려지므로(hidden) 폴백을 보내지 않는다
@@ -4711,15 +4765,15 @@
       tmapFallbackTimer = setTimeout(() => {
         cleanup();
         if (leftApp || document.visibilityState !== 'visible') return;
-        showToast('🚗 티맵이 안 열려 카카오맵으로 안내해요');
-        setTimeout(() => { window.location.href = webUrl; }, 900);
+        // 티맵이 안 열렸다(미설치·스킴 차단) — 카카오맵 대신 우리 지도에 차량 경로를 그린다
+        showInAppDriveRoute(item);
       }, 1500);
       try {
         window.location.href = appUrl;
       } catch (e) {
         clearTimeout(tmapFallbackTimer);
         cleanup();
-        window.location.href = webUrl;
+        showInAppDriveRoute(item);
       }
     }
 
@@ -4945,6 +4999,11 @@
       renderListContainers();
       renderMapMarkers();
       deepLinkDetailOpened = true;
+      // 티맵이 없어 우리 앱으로 되돌아온 경우 — 상세 화면을 띄우지 않고 지도 위에 차량 경로를 그린다
+      if (deepLinkPlace && deepLinkPlace.nav === 'drive') {
+        showInAppDriveRoute(item, { silent: !!options.silent });
+        return;
+      }
       openSelectedDetailModal();
       // 카톡으로 받은 링크로 처음 온 방문자에게 "앱 설치"도 함께 권한다
       showInstallBannerForSharedPlace();

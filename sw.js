@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v49'; // v49: 차량 안내를 앱 전체에서 티맵으로 통일 — 긴급 모드뿐 아니라 목록 카드 '🚗티맵', 상세 화면 '🚗 티맵 안내', 경로 배너 '🚗 티맵'이 모두 같은 공용 함수(navigateByTmap)로 티맵 앱을 열고, 티맵이 없으면 카카오맵 차량 길찾기로 넘긴다
+const CACHE_NAME = 'toiletsos-v50'; // v50: 티맵 미설치·PC에서 카카오맵으로 나가지 않고 우리 지도에 차량 경로 표시 — intent 폴백 주소를 우리 앱(?nav=drive)으로 바꾸고, 1.5초 뒤에도 앱이 안 열리면 startInAppRoute('drive')로 지도에 그리고 토스트
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
