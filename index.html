@@ -4696,6 +4696,12 @@
     // 티맵이 없을 때 돌아올 우리 앱 주소 — 열면 그 장소의 차량 경로를 지도에 바로 그린다
     function buildInAppDriveLink(item) {
       const u = new URL('./', location.href);
+      u.hash = '';
+      // 좌표가 없는 항목은 지어내지 않고 앱 첫 화면 주소만 돌려준다
+      if (!tmapHasCoords(item)) {
+        u.search = '';
+        return u.href;
+      }
       const sp = new URLSearchParams();
       sp.set('place', (item && item.name) || '목적지');
       sp.set('lat', Number(item.lat).toFixed(6));
@@ -4717,6 +4723,11 @@
     function showInAppDriveRoute(item, opts = {}) {
       if (!item) {
         showToast('먼저 안내받을 장소를 선택해 주세요.');
+        return;
+      }
+      // 좌표가 없는 항목은 지도에 경로를 그릴 수 없다 (없는 좌표를 지어내지 않는다)
+      if (!tmapHasCoords(item)) {
+        showToast('이 장소는 좌표가 없어 지도에 경로를 그릴 수 없어요.');
         return;
       }
       clearTimeout(tmapFallbackTimer);
