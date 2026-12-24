@@ -134,6 +134,24 @@
       background: #eef2ff; border: 1px solid #c7d2fe; color: #3730a3; font-size: 10.5px; font-weight: 800; white-space: nowrap; letter-spacing: -.01em; }
     .today[hidden] { display: none; }
     .today b { color: #1d4ed8; font-size: 11.5px; font-weight: 900; }
+
+    /* 🎯 내 위치 버튼 — 따라가기(followMe) 켜짐 표시 */
+    @keyframes followRingPulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(37, 99, 235, 0.28); }
+      50% { box-shadow: 0 0 0 6px rgba(37, 99, 235, 0.12), 0 4px 12px rgba(37, 99, 235, 0.28); }
+    }
+    #locateBtnFloat.following {
+      background: #2563eb !important;
+      border-color: #1d4ed8 !important;
+      color: #ffffff !important;
+      animation: followRingPulse 1.8s ease-in-out infinite;
+    }
+    #locateBtnFloat.following i { color: #ffffff !important; }
+    #locateBtnHeader.following {
+      background: #dbeafe;
+      color: #1d4ed8;
+      box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, 0.6);
+    }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
@@ -1399,7 +1417,7 @@
         if (forceRelayout) {
           if (typeof kakaoMap !== 'undefined' && kakaoMap && typeof kakaoMap.relayout === 'function') {
             kakaoMap.relayout();
-            if (typeof isCenterLockOnUser !== 'undefined' && isCenterLockOnUser && typeof currentUserPos !== 'undefined' && window.kakao && window.kakao.maps) {
+            if (typeof followMe !== 'undefined' && followMe && typeof currentUserPos !== 'undefined' && window.kakao && window.kakao.maps) {
               kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
             }
           }
@@ -1497,7 +1515,7 @@
     let leafletMap = null;
     let userMarker = null;
     let mapMarkers = [];
-    let isCenterLockOnUser = true;
+    let followMe = true;
     let hasGrantedLocation = false;
     let manualPosSet = false; // 지도를 눌러 직접 찍은 위치인지 (GPS 없이도 거리 계산에 사용)
     let lastLocationAccuracy = null; // m 단위 (아이폰 '대략적 위치'만 켜면 수 km까지 나온다)
@@ -1931,14 +1949,18 @@
     // ---------------------------------------------------------------------
     // · watchPosition으로 계속 감시하고, 5초가 지났거나 10m 이상 움직였을 때만 반영한다
     //   (가만히 서 있을 때의 떨림·불필요한 네트워크·배터리 낭비를 막는다)
-    // · 따라가기 모드(on)에서는 마커를 보간으로 미끄러지듯 옮기고, 30m 이상 벗어났을 때만
-    //   지도 중심을 panTo로 부드럽게 옮긴다 (잦은 pan은 어지럽다)
-    // · 지도를 손으로 움직이면 따라가기 해제, '내 위치' 버튼을 다시 누르면 재개
+    // · 따라가기 모드(followMe=true)에서는 마커를 보간으로 미끄러지듯 옮기고,
+    //   지도 중심이 내 위치에서 2.5m 넘게 벗어나면 panTo로 부드럽게 따라온다
+    //   (예전에는 '이번에 움직인 거리'가 30m 이상일 때만 중심을 옮겨서, 5초마다 5~7m씩
+    //    걷는 동안에는 지도가 그대로 서 있고 내 위치 마커만 밀려나 갔다)
+    // · 지도 줌은 건드리지 않고 중심만 옮긴다 (사용자가 정한 줌 레벨 존중)
+    // · 지도를 손으로 드래그하면 따라가기 해제, '🎯 내 위치' 버튼을 누르면 재개
     // · 화면이 꺼지거나 다른 앱으로 가면 감시를 잠시 멈춘다
     // =====================================================================
     const GPS_MIN_INTERVAL_MS = 5000;   // 최소 반영 간격
     const GPS_MIN_MOVE_M = 10;          // 이만큼 움직이면 간격과 상관없이 반영
-    const GPS_RECENTER_MIN_M = 30;      // 이만큼 벗어나야 지도 중심도 따라 이동
+    const GPS_FOLLOW_DEADBAND_M = 2.5;  // 지도 중심이 이보다 가까우면(1~2m GPS 노이즈) 중심을 옮기지 않는다
+    const GPS_FOLLOW_MIN_PAN_MS = 450;  // 중심 이동 최소 간격 (연속 panTo가 겹치지 않게)
     const GPS_RESEARCH_MIN_M = 100;     // 이만큼 움직이면 주변 목록을 다시 찾는다
     const GPS_RESEARCH_MIN_MS = 20000;
 
@@ -1947,6 +1969,24 @@
     let gpsMarkerDrawPos = null;      // 지금 화면에 그려져 있는 마커 좌표 (보간 시작점)
     let gpsMarkerAnimFrame = null;
     let gpsLastResearchAt = 0;
+    let followPanTimer = null;        // followMapToUserIfNeeded가 잠시 뒤 다시 따라가는 타이머
+    let lastFollowPanAt = 0;
+    let programmaticPanTimer = null;  // isProgrammaticPan 해제 타이머
+    let isProgrammaticPan = false;    // 코드가 부른 panTo/setView 때문에 따라가기가 풀리지 않게 하는 가드
+    let userMapPointerDown = false;   // 지도 위에 손가락·마우스를 누르고 있는 중인지
+    let gpsFirstFixHandled = false;   // 이번 실행에서 첫 GPS 수신 처리(따라가기 켜기)를 했는지
+
+    // 지도 엔진과 무관하게: 지도 위에 포인터를 누르고 있는 동안인지 기록
+    function bindMapPointerTracking() {
+      const el = document.getElementById('mapContainer');
+      if (!el || el.dataset.followPointerBound === '1') return;
+      el.dataset.followPointerBound = '1';
+      const down = () => { userMapPointerDown = true; };
+      const up = () => { userMapPointerDown = false; };
+      el.addEventListener('pointerdown', down, true);
+      el.addEventListener('touchstart', down, { capture: true, passive: true });
+      ['pointerup', 'pointercancel', 'touchend', 'touchcancel', 'mouseup'].forEach((t) => el.addEventListener(t, up, true));
+    }
 
     function startLiveLocationTracking() {
       if (!navigator.geolocation || gpsWatchId !== null) return;
@@ -2006,15 +2046,20 @@
 
       gpsLastAppliedAt = info.now || Date.now();
       gpsLastAppliedPos = { lat, lng };
+      startLiveLocationTracking(); // 아직 감시 중이 아니면 여기서 실시간 추적을 켠다 (이미 켰으면 그대로)
 
       // 마커는 이전 자리에서 새 자리로 미끄러지듯 옮긴다
       animateUserMarkerTo(lat, lng, mapEngine === 'kakao' ? 900 : 650);
 
-      // 따라가기 모드: 가까우면 마커만, 30m 이상 벗어나면 지도 중심도 부드럽게
-      if (isCenterLockOnUser) {
-        const far = !Number.isFinite(info.moved) || info.moved >= GPS_RECENTER_MIN_M;
-        if (far) panMapToUserSmooth();
+      // 위치 권한 허용 뒤 첫 GPS 수신이면 따라가기(followMe)를 켠다
+      if (!gpsFirstFixHandled) {
+        gpsFirstFixHandled = true;
+        if (!manualPosSet) setFollowMode(true, { recenter: false });
       }
+
+      // 따라가기 모드: 지도 중심이 내 위치에서 2.5m 넘게 벗어나면 부드럽게 따라온다
+      // (이동 거리가 아니라 '지도 중심과의 거리'를 본다 — 걷는 동안에도 지도가 움직인다)
+      if (followMe) followMapToUserIfNeeded();
 
       // 동네 이름·주변 목록은 크게 움직였을 때만 다시 계산한다
       if (!Number.isFinite(info.moved) || info.moved >= GPS_RESEARCH_MIN_M) {
@@ -2070,39 +2115,100 @@
       gpsMarkerAnimFrame = requestAnimationFrame(step);
     }
 
+    // 지금 지도 화면의 중심 좌표 (엔진별)
+    function getMapCenterCoords() {
+      try {
+        if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
+          const c = kakaoMap.getCenter();
+          return { lat: c.getLat(), lng: c.getLng() };
+        }
+        if (leafletMap) {
+          const c = leafletMap.getCenter();
+          return { lat: c.lat, lng: c.lng };
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    // 지도 중심이 내 위치에서 얼마나 벗어났는지 보고, 2.5m 이상 벗어났을 때만 부드럽게 중심을 옮긴다
+    function followMapToUserIfNeeded(force = false) {
+      if (!followMe) return;
+      const center = getMapCenterCoords();
+      if (!center) return;
+      const offsetM = calcDistanceMeters(center.lat, center.lng, currentUserPos.lat, currentUserPos.lng);
+      if (!force && offsetM < GPS_FOLLOW_DEADBAND_M) return;
+      const now = Date.now();
+      const wait = force ? 0 : Math.max(0, GPS_FOLLOW_MIN_PAN_MS - (now - lastFollowPanAt));
+      if (wait > 0) {
+        // 너무 잦게 겹치면 잠시 뒤 최신 위치로 한 번만 따라간다
+        if (!followPanTimer) {
+          followPanTimer = setTimeout(() => {
+            followPanTimer = null;
+            if (followMe) followMapToUserIfNeeded(false);
+          }, wait);
+        }
+        return;
+      }
+      lastFollowPanAt = now;
+      panMapToUserSmooth();
+    }
+
+    // 코드가 직접 옮기는 지도 이동 — 이 사이에 발생한 이벤트로 따라가기가 풀리지 않게 표시해 둔다
+    function markProgrammaticPan() {
+      isProgrammaticPan = true;
+      clearTimeout(programmaticPanTimer);
+      programmaticPanTimer = setTimeout(() => { isProgrammaticPan = false; }, 1200);
+    }
+
     function panMapToUserSmooth() {
+      markProgrammaticPan();
       try {
         if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
           kakaoMap.panTo(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
         } else if (leafletMap) {
-          leafletMap.panTo([currentUserPos.lat, currentUserPos.lng], { animate: true, duration: 0.8, easeLinearity: 0.35 });
+          leafletMap.panTo([currentUserPos.lat, currentUserPos.lng], { animate: true, duration: 0.65, easeLinearity: 0.35 });
         }
-      } catch (e) {}
+      } catch (e) {
+        isProgrammaticPan = false;
+      }
     }
 
-    // 따라가기 모드 on/off. 지도를 손으로 움직이면 off, 버튼을 누르면 토글
+    // 따라가기 모드 on/off. 지도를 손으로 드래그하면 off, '🎯 내 위치' 버튼을 누르면 on + 내 위치로 이동
     function setFollowMode(on, opts = {}) {
       const next = !!on;
-      const changed = next !== !!isCenterLockOnUser;
-      isCenterLockOnUser = next;
+      const changed = next !== !!followMe;
+      followMe = next;
+      if (!next) {
+        clearTimeout(followPanTimer);
+        followPanTimer = null;
+      }
       syncFollowModeUI();
-      if (next && opts.recenter !== false) panMapToUserSmooth();
+      if (next && opts.recenter !== false) {
+        lastFollowPanAt = Date.now();
+        panMapToUserSmooth();
+      }
       if (opts.toast && changed) {
         showToast(next
-          ? '내 위치 따라가기를 켰어요 · 이동하면 지도가 부드럽게 따라와요'
-          : '따라가기를 껐어요 · 다시 누르면 내 위치로 돌아와요');
+          ? '내 위치를 따라가요 · 이동하면 지도가 함께 움직여요'
+          : '지도 따라가기를 잠시 멈췄어요 · 🎯 버튼을 누르면 다시 따라가요');
       }
     }
 
     function syncFollowModeUI() {
-      const on = !!isCenterLockOnUser;
+      const on = !!followMe;
       const headerBtn = document.getElementById('locateBtnHeader');
       const headerIcon = document.getElementById('gpsStatusIcon');
       const floatBtn = document.getElementById('locateBtnFloat');
-      const title = on ? '내 위치 따라가기 켜짐 · 다시 누르면 해제' : '내 위치로 이동 · 따라가기 켜기';
-      if (headerBtn) headerBtn.title = title;
+      const title = on ? '내 위치 따라가기 켜짐 · 지도를 끌면 잠시 멈춤' : '내 위치로 이동 · 따라가기 켜기';
+      if (headerBtn) {
+        headerBtn.title = title;
+        headerBtn.classList.toggle('following', on);
+        headerBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
       if (floatBtn) {
         floatBtn.title = title;
+        floatBtn.classList.toggle('following', on);
+        floatBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
         floatBtn.classList.toggle('text-blue-600', on);
         floatBtn.classList.toggle('text-slate-400', !on);
       }
@@ -2112,12 +2218,8 @@
       }
     }
 
-    // '내 위치' 버튼: 꺼져 있으면 켜고, 켜져 있으면 끈다
+    // '🎯 내 위치' 버튼: 누르면 언제나 따라가기 켜기 + 지금 내 위치로 이동
     function toggleFollowMyLocation() {
-      if (isCenterLockOnUser && !manualPosSet) {
-        setFollowMode(false, { toast: true });
-        return;
-      }
       manualPosSet = false; // 직접 찍어 둔 위치가 있어도 GPS로 돌아온다
       setFollowMode(true, { toast: true });
       if (!navigator.geolocation) {
@@ -3707,7 +3809,7 @@
       renderMapMarkers();
 
       if (panToMap) {
-        isCenterLockOnUser = false;
+        setFollowMode(false, { recenter: false });
         if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
           kakaoMap.panTo(new kakao.maps.LatLng(target.lat, target.lng));
         } else if (leafletMap) {
@@ -3950,6 +4052,7 @@
             updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
             gpsLastAppliedPos = { lat: currentUserPos.lat, lng: currentUserPos.lng };
             gpsLastAppliedAt = Date.now();
+            gpsFirstFixHandled = true; // 첫 GPS 수신 — 따라가기는 안내를 시작할 때 켠다
             startLiveLocationTracking();
             findEmergencyNearest(currentUserPos.lat, currentUserPos.lng, emergencyState.seq, true);
           },
@@ -4748,7 +4851,8 @@
       const modal = document.getElementById('detailModal');
       if (modal && !modal.classList.contains('hidden')) closeDetailModal();
       selectedRestroom = item;
-      isCenterLockOnUser = false;
+      setFollowMode(false, { recenter: false });
+      markProgrammaticPan();
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         kakaoMap.panTo(new kakao.maps.LatLng(item.lat, item.lng));
       } else if (leafletMap) {
@@ -4839,7 +4943,8 @@
       if (!filteredRestrooms.some((r) => r.id === item.id)) {
         filteredRestrooms = [item, ...filteredRestrooms].sort((a, b) => (a.distance || 0) - (b.distance || 0));
       }
-      isCenterLockOnUser = false;
+      setFollowMode(false, { recenter: false });
+      markProgrammaticPan();
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         kakaoMap.panTo(new kakao.maps.LatLng(item.lat, item.lng));
       } else if (leafletMap) {
@@ -5004,7 +5109,8 @@
       const item = resolveDeepLinkItem();
       item.distance = calcDistanceMeters(currentUserPos.lat, currentUserPos.lng, item.lat, item.lng);
       selectedRestroom = item;
-      isCenterLockOnUser = false;
+      setFollowMode(false, { recenter: false });
+      markProgrammaticPan();
 
       if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
         kakaoMap.setLevel(3);
@@ -5803,6 +5909,8 @@
         return;
       }
       activeInAppRoute = mode;
+      // 경로 안내를 시작하면 내 위치 따라가기(followMe)를 켠다 — 지도 중심만 따라오고 줌은 그대로 둔다
+      setFollowMode(true, { recenter: false });
       renderMapMarkers();
 
       const banner = document.getElementById('inAppRouteBanner');
@@ -5984,8 +6092,9 @@
     }
 
     function moveToMyCurrentLocation(resetScale50 = false) {
-      isCenterLockOnUser = true;
+      setFollowMode(true, { recenter: false }); // 따라가기 켜짐 표시(실제 중심 이동은 위치를 받은 뒤)
       if (resetScale50) {
+        markProgrammaticPan();
         if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
           kakaoMap.setLevel(2); // 50m (50:1) 상세 축척 복귀
           kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
@@ -6013,8 +6122,10 @@
           // 이 위치를 기준으로 이후 움직임을 비교하고, 실시간 감시를 켠다
           gpsLastAppliedPos = { lat: currentUserPos.lat, lng: currentUserPos.lng };
           gpsLastAppliedAt = Date.now();
+          gpsFirstFixHandled = true; // 첫 GPS 수신 — 따라가기 상태는 위에서 이미 켜 둠
           startLiveLocationTracking();
 
+          markProgrammaticPan();
           if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
             if (resetScale50) kakaoMap.setLevel(2);
             kakaoMap.setCenter(new kakao.maps.LatLng(currentUserPos.lat, currentUserPos.lng));
@@ -6057,7 +6168,7 @@
         currentUserPos.lat = c.lat;
         currentUserPos.lng = c.lng;
       }
-      isCenterLockOnUser = false;
+      setFollowMode(false, { recenter: false });
       updateUserLocationMarker();
       updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
       if (appMode === 'restroom') fetchRealtimeNearbyRestrooms();
@@ -6078,8 +6189,16 @@
       if (!container || typeof L === 'undefined') return;
       leafletMap = L.map(container, { zoomControl: false }).setView([currentUserPos.lat, currentUserPos.lng], 16);
       leafletMap.on('zoomend moveend', scheduleMarkerRender);
+      bindMapPointerTracking();
       // 손으로 지도를 끌면 따라가기를 해제한다 (버튼을 다시 누르면 재개)
-      leafletMap.on('dragstart', () => setFollowMode(false));
+      leafletMap.on('dragstart', () => setFollowMode(false, { toast: true }));
+      // movestart는 코드가 부른 panTo/setView(또는 관성 이동)에서도 발생한다 —
+      // 코드 이동(isProgrammaticPan)이나 사용자 드래그(포인터를 누른 채 이동)가 아니면 무시
+      leafletMap.on('movestart', () => {
+        if (isProgrammaticPan || !userMapPointerDown) return;
+        setFollowMode(false, { toast: true });
+      });
+      leafletMap.on('moveend', () => { isProgrammaticPan = false; });
       ensureKakaoShareSdk();
       L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
         attribution: '&copy; OpenStreetMap &copy; CARTO',
@@ -6087,6 +6206,7 @@
       }).addTo(leafletMap);
       updateUserLocationMarker();
       renderAllUI();
+      initLocationFlow(); // 카카오맵 경로와 같이: 지도가 준비되면 첫 위치·실시간 추적을 시작한다
       if (deepLinkPlace) applyDeepLinkPlace({ silent: true });
     }
 
@@ -6109,9 +6229,10 @@
               level: 3
             });
             // 이동·확대할 때마다 보이는 범위의 마커·숫자 클러스터를 다시 그린다
-            kakao.maps.event.addListener(kakaoMap, 'idle', scheduleMarkerRender);
+            kakao.maps.event.addListener(kakaoMap, 'idle', () => { isProgrammaticPan = false; scheduleMarkerRender(); });
+            bindMapPointerTracking();
             // 손으로 지도를 끌면 따라가기를 해제한다 (버튼을 다시 누르면 재개)
-            kakao.maps.event.addListener(kakaoMap, 'dragstart', () => setFollowMode(false));
+            kakao.maps.event.addListener(kakaoMap, 'dragstart', () => setFollowMode(false, { toast: true }));
             updateUserLocationMarker();
             updateCurrentRegionLabel(currentUserPos.lat, currentUserPos.lng);
             fetchRealtimeNearbyRestrooms();
@@ -6645,9 +6766,10 @@
       currentUserPos.lng = lng;
       manualPosSet = true;
       saveUserPos(currentUserPos);
-      isCenterLockOnUser = true;
+      setFollowMode(true, { recenter: false });
       // 찍은 지점을 화면 가운데로 (주변을 바로 볼 수 있게)
       try {
+        markProgrammaticPan();
         if (mapEngine === 'kakao' && kakaoMap && window.kakao && window.kakao.maps) {
           kakaoMap.setLevel(3);
           kakaoMap.setCenter(new kakao.maps.LatLng(lat, lng));

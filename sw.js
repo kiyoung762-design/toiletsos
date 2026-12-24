@@ -2,7 +2,7 @@
  * - 앱 껍데기(index.html)는 캐시해 두고, 데이터와 지도는 항상 네트워크 우선
  * - 오프라인이면 마지막으로 열었던 화면을 보여줌
  */
-const CACHE_NAME = 'toiletsos-v51'; // v51: 헤더 아래 👀 오늘 방문자 수 띠 추가 · v50: 티맵 미설치·PC에서 카카오맵으로 나가지 않고 우리 지도에 차량 경로 표시 — intent 폴백 주소를 우리 앱(?nav=drive)으로 바꾸고, 1.5초 뒤에도 앱이 안 열리면 startInAppRoute('drive')로 지도에 그리고 토스트
+const CACHE_NAME = 'toiletsos-v52'; // v52: 이동하면 지도가 내 위치를 따라오게 수리 — 따라가기(followMe)일 때 '이번에 움직인 거리 30m 이상'이 아니라 지도 중심과 내 위치의 거리(2.5m 이상)를 보고 부드럽게 panTo, 줌은 존중. 지도를 드래그하면 해제(dragstart·isProgrammaticPan 가드), 🎯 내 위치 버튼을 누르면 항상 재개 + 활성 링(.following). 긴급 모드·경로 안내 시작 시 따라가기 켜짐 · v51: 헤더 아래 👀 오늘 방문자 수 띠 추가 — 기존 오늘 방문 카운터를 그대로 표시
 const APP_SHELL = ['./index.html', './manifest.json', './pkl-auth.js', './pkl-rate.js'];
 
 self.addEventListener('install', (event) => {
