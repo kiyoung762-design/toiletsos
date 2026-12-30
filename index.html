@@ -18,6 +18,8 @@
   <link rel="icon" type="image/png" sizes="16x16" href="./favicon-16.png" />
   <link rel="icon" href="./favicon.ico" sizes="any" />
 
+  <script>/* 10초 실사 영상 표지 — 이미 본 세션이면 깜빡임 없이 건너뛴다 (?cover=1 재시청) */try{var _seen=sessionStorage.getItem('toiletsos_cover_v1')==='1';var _force=/(^|[?&])cover=1/.test(location.search);if(_seen&&!_force)document.documentElement.className+=' cover-skip';}catch(e){}</script>
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
 
@@ -152,53 +154,88 @@
       color: #1d4ed8;
       box-shadow: inset 0 0 0 1.5px rgba(37, 99, 235, 0.6);
     }
+
+    /* ───────────────── 첫 진입 10초 실사 영상 표지 ───────────────── */
+    html.cover-lock, html.cover-lock body { overflow: hidden; overscroll-behavior: none; }
+    .cover-skip .cover { display: none !important; }
+    .cover { position: fixed; inset: 0; z-index: 120; display: flex; align-items: flex-end; justify-content: center;
+      background: #140809; overflow: hidden; isolation: isolate; opacity: 1; transition: opacity .28s ease; }
+    .cover--out { opacity: 0; pointer-events: none; }
+    .cover-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 34%; z-index: -3; background: #140809; }
+    .cover-shade { position: absolute; inset: 0; z-index: -2; pointer-events: none;
+      background:
+        radial-gradient(125% 56% at 50% 114%, rgba(216,52,47,.46) 0%, rgba(216,52,47,.15) 34%, transparent 62%),
+        linear-gradient(180deg, rgba(12,5,6,.58) 0%, rgba(12,5,6,.12) 12%, rgba(12,5,6,0) 26%, rgba(12,5,6,.10) 42%, rgba(12,5,6,.72) 62%, rgba(12,5,6,.95) 80%, #0d0506 100%),
+        radial-gradient(ellipse 92% 72% at 50% 42%, transparent 42%, rgba(6,2,3,.42) 82%, rgba(4,1,2,.80) 100%);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,.07), inset 0 0 110px rgba(0,0,0,.5); }
+    .cover--still { background: #0d0506 url("assets/video/toiletsos_cover_poster.webp") center 34%/cover no-repeat; }
+    .cover--still .cover-video { display: none; }
+    .cover-copy { position: relative; z-index: 1; width: 100%; max-width: 560px; margin: 0 auto;
+      padding: 0 22px calc(30px + env(safe-area-inset-bottom, 0px)); text-align: center;
+      display: flex; flex-direction: column; align-items: center;
+      animation: coverRise .8s .15s cubic-bezier(.2,.7,.2,1) both; }
+    @keyframes coverRise { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+    .cover-kicker { display: inline-flex; align-items: center; gap: 7px; height: 28px; padding: 0 12px; border-radius: 999px;
+      font-size: 11.5px; font-weight: 800; letter-spacing: .2px; color: #ffd9d6;
+      background: rgba(20,8,9,.55); border: 1px solid rgba(255,120,112,.5); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+    .cover-kdot { width: 6px; height: 6px; border-radius: 50%; background: #ff5a52; box-shadow: 0 0 8px rgba(255,90,82,.95); flex: 0 0 auto; }
+    .cover-title { margin-top: 10px; font-size: clamp(56px, 17vw, 78px); line-height: 1; font-weight: 900; letter-spacing: -.045em;
+      color: #fff; text-shadow: 0 4px 26px rgba(0,0,0,.6), 0 0 38px rgba(216,52,47,.45); }
+    .cover-title em { font-style: normal; background: linear-gradient(180deg,#fff 0%,#ffd2ce 52%,#ff8f86 100%);
+      -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+      filter: drop-shadow(0 4px 18px rgba(255,90,82,.35)); }
+    .cover-rule { display: block; width: 64px; height: 3px; margin: 14px 0 12px; border-radius: 99px;
+      background: linear-gradient(90deg, transparent, #ffb3ad 22%, #ff5a52 50%, #ffb3ad 78%, transparent);
+      box-shadow: 0 0 14px rgba(255,90,82,.6); }
+    .cover-line { font-size: clamp(14.5px, 4.1vw, 17.5px); font-weight: 800; letter-spacing: -.15px; color: #fff;
+      text-shadow: 0 2px 12px rgba(0,0,0,.75); }
+    .cover-cta { margin-top: 20px; width: min(360px, 88vw); height: 60px; border-radius: 18px; border: 1px solid #fff;
+      background: linear-gradient(180deg,#ffffff 0%,#fff1ef 52%,#ffd8d4 100%);
+      color: #c21824; font-size: clamp(18px, 5vw, 20px); font-weight: 900; letter-spacing: -.3px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      box-shadow: 0 14px 34px rgba(216,52,47,.42), inset 0 2px 0 rgba(255,255,255,.6);
+      animation: coverPulse 2.2s ease-in-out infinite; transition: transform .08s ease, filter .12s ease; }
+    .cover-cta .cover-arrow { font-size: 22px; line-height: 1; margin-top: -2px; }
+    .cover-cta:hover { filter: brightness(1.04); }
+    .cover-cta:active, .cover-quick:active { transform: translateY(1px) scale(.99); }
+    .cover-cta:focus-visible, .cover-quick:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+    @keyframes coverPulse { 0%,100% { box-shadow: 0 14px 34px rgba(216,52,47,.42), 0 0 0 0 rgba(255,255,255,.45), inset 0 2px 0 rgba(255,255,255,.6); }
+      50% { box-shadow: 0 14px 34px rgba(216,52,47,.5), 0 0 0 10px rgba(255,255,255,0), inset 0 2px 0 rgba(255,255,255,.6); } }
+    .cover-quick { margin-top: 10px; width: min(360px, 88vw); height: 52px; border-radius: 16px; border: 1.5px solid rgba(255,255,255,.72);
+      background: rgba(20,8,9,.42); color: #fff; font-size: 16px; font-weight: 900; letter-spacing: -.2px;
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+      box-shadow: 0 8px 22px rgba(0,0,0,.35); transition: transform .08s ease, background .15s ease; }
+    .cover-quick:active { background: rgba(255,255,255,.18); }
+    .cover-quick .cover-quick-sub { font-size: 11px; font-weight: 700; opacity: .82; }
+    @media (prefers-reduced-motion: reduce) {
+      .cover-copy { animation: none; }
+      .cover-cta { animation: none; }
+      .cover { transition: none; }
+    }
+    @media (min-width: 700px) and (min-height: 600px) {
+      .cover-copy { padding-bottom: calc(52px + env(safe-area-inset-bottom, 0px)); }
+    }
+    @media print { .cover { display: none !important; } }
   </style>
 </head>
 <body class="flex flex-col w-full h-full select-none">
 
   <!-- ===================================================================== -->
-  <!-- 0. 오프닝 스플래시 화면 (앱 아이콘 이미지 + 앱 이름 '급똥') -->
+  <!-- 0. 첫 진입 10초 실사 영상 표지 — 급할 때, 가장 가까운 곳으로 -->
   <!-- ===================================================================== -->
-  <div id="introSplashOverlay" onclick="dismissIntroSplash()" style="background: linear-gradient(180deg, #c21824 0%, #b01518 55%, #8a0a11 100%);" class="fixed inset-0 z-[100] flex flex-col items-center p-8 text-white cursor-pointer overflow-hidden transition-opacity duration-500">
-    <!-- 아이콘과 같은 색 계열의 부드러운 광원 효과 -->
-    <div style="background: radial-gradient(circle at 50% 38%, rgba(255,255,255,0.18), rgba(255,255,255,0) 62%);" class="absolute inset-0 pointer-events-none"></div>
-
-    <!-- 중앙: 앱 아이콘 + 앱 이름 -->
-    <div class="relative z-10 flex flex-col items-center text-center space-y-6 my-auto">
-      <img
-        src="./icon-512.png"
-        alt="급똥 앱 아이콘"
-        class="w-36 h-36 rounded-[30px] shadow-2xl shadow-black/35 ring-1 ring-white/25"
-      />
-
-      <div class="space-y-2">
-        <h1 class="font-serif-kr text-5xl sm:text-6xl font-black tracking-tight text-white drop-shadow-[0_6px_24px_rgba(0,0,0,0.45)]">
-          급똥
-        </h1>
-        <p class="text-sm sm:text-base font-black text-white tracking-tight">
-          급할 때, 가장 가까운 곳으로
-        </p>
-        <p class="text-xs sm:text-sm font-bold text-white/85 tracking-wide">
-          화장실 · 편의점 · 약국 · 커피 · 다이소 · 로또
-        </p>
-      </div>
-
-      <div class="pt-1 flex flex-wrap items-center justify-center gap-1.5 max-w-xs">
-        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🚻 개방화장실</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">☕ 브랜드커피</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🏪 편의점</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">💊 영업중약국</span>
-        <span class="px-2.5 py-1 rounded-xl bg-white/15 border border-white/30 text-[11px] font-bold text-white">🍀 로또판매점</span>
-      </div>
-    </div>
-
-    <!-- 하단 시작 버튼: 입구에서는 지도로만 — 급한 안내는 상단 ⚡ 하나로 모았다 -->
-    <div class="relative z-10 mb-4 flex flex-col items-center gap-2 w-full max-w-xs">
-      <button type="button" onclick="event.stopPropagation(); dismissIntroSplash();" class="w-full py-4 rounded-2xl bg-white hover:bg-white text-[#d8342f] font-black text-lg shadow-2xl ring-4 ring-white/25 active:scale-95 transition flex items-center justify-center gap-2">
-        <span>🗺️</span>
-        <span>지도에서 둘러보기</span>
-      </button>
-      <p class="text-[11px] text-white/85 font-bold leading-snug">급하면 지도 위 ⚡ 를 누르면 가장 가까운 곳을 알려드려요</p>
+  <div id="cover" class="cover" role="dialog" aria-modal="true" aria-label="급똥 — 지금 문 연 가장 가까운 화장실 · 약국">
+    <video id="coverVideo" class="cover-video" autoplay muted loop playsinline preload="auto" poster="assets/video/toiletsos_cover_poster.webp" disablepictureinpicture aria-hidden="true" tabindex="-1">
+      <source src="assets/video/toiletsos_cover_loop.mp4" type="video/mp4">
+    </video>
+    <div class="cover-shade" aria-hidden="true"></div>
+    <div class="cover-copy">
+      <p class="cover-kicker"><i class="cover-kdot" aria-hidden="true"></i>급할 때, 가장 가까운 곳으로</p>
+      <p class="cover-title" aria-label="급똥">급<em>똥</em></p>
+      <i class="cover-rule" aria-hidden="true"></i>
+      <p class="cover-line">지금 문 연 가장 가까운 화장실 · 약국</p>
+      <button type="button" class="cover-cta" id="coverCta">화장실 찾으러 가기 <span class="cover-arrow" aria-hidden="true">›</span></button>
+      <button type="button" class="cover-quick" id="coverQuick"><span aria-hidden="true">⚡</span> 바로 찾기 <span class="cover-quick-sub">· 가장 가까운 곳 안내</span></button>
     </div>
   </div>
 
@@ -1402,10 +1439,9 @@
       }
     }
 
-    // 1) 인트로 2초 타이머 & 가로/세로 회전 시 재출현 원천 차단
-    let introSplashTimer = null;
-    let isIntroShownInThisPageLoad = true;
+    // 1) 첫 진입 10초 실사 영상 표지 — 세션 1회 재생(?cover=1 재시청) · prefers-reduced-motion: reduce → 포스터 정지
     let orientationSyncTimers = [];
+    let introCoverClosed = false;
 
     function syncViewportHeightForInAppBrowser(forceRelayout = false) {
       try {
@@ -1428,32 +1464,55 @@
       } catch (e) {}
     }
 
-    function dismissIntroSplash() {
-      clearTimeout(introSplashTimer);
-      isIntroShownInThisPageLoad = true;
-      const overlay = document.getElementById('introSplashOverlay');
-      if (overlay) {
-        overlay.classList.add('opacity-0');
-        setTimeout(() => {
-          overlay.classList.add('hidden');
-          overlay.classList.remove('flex', 'opacity-0');
-        }, 320);
+    function closeIntroCover() {
+      if (introCoverClosed) return;
+      introCoverClosed = true;
+      const el = document.getElementById('cover');
+      const v = document.getElementById('coverVideo');
+      if (v) { try { v.pause(); } catch (e) {} }
+      document.documentElement.classList.remove('cover-lock');
+      if (el) {
+        el.classList.add('cover--out');
+        setTimeout(() => { if (el.parentNode) el.parentNode.removeChild(el); }, 300);
       }
       syncViewportHeightForInAppBrowser(true);
     }
 
-    function showIntroSplash(durationMs = 3000, isManual = false) {
-      if (!isManual && isIntroShownInThisPageLoad) return;
-      isIntroShownInThisPageLoad = true;
-      const overlay = document.getElementById('introSplashOverlay');
-      if (!overlay) return;
-      overlay.classList.remove('hidden', 'opacity-0');
-      overlay.classList.add('flex');
-      clearTimeout(introSplashTimer);
-      introSplashTimer = setTimeout(() => dismissIntroSplash(), durationMs);
-    }
+    function dismissIntroSplash() { closeIntroCover(); }
 
-    introSplashTimer = setTimeout(() => dismissIntroSplash(), 3000);
+    (function initIntroCover() {
+      const el = document.getElementById('cover');
+      if (!el) { introCoverClosed = true; return; }
+      const root = document.documentElement;
+      if (root.classList.contains('cover-skip')) {
+        if (el.parentNode) el.parentNode.removeChild(el);
+        introCoverClosed = true;
+        return;
+      }
+      try { sessionStorage.setItem('toiletsos_cover_v1', '1'); } catch (e) {}
+      root.classList.add('cover-lock');
+      const v = document.getElementById('coverVideo');
+      let reduced = false;
+      try { reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches; } catch (e) {}
+      if (reduced) {
+        // 움직임 최소화 설정: 영상은 받지 않고 포스터 정지 화면만 보여준다
+        el.classList.add('cover--still');
+        if (v) { try { v.pause(); v.removeAttribute('autoplay'); v.setAttribute('preload', 'none'); const s = v.querySelector('source'); if (s) s.remove(); } catch (e) {} }
+      } else if (v) {
+        try { const p = v.play(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+        // 영상이 끝내 열리지 않으면 포스터 정지 화면으로 자연스럽게 넘어간다
+        v.addEventListener('error', () => { if (!introCoverClosed) el.classList.add('cover--still'); }, true);
+      }
+      const cta = document.getElementById('coverCta');
+      if (cta) cta.addEventListener('click', (e) => { e.stopPropagation(); closeIntroCover(); });
+      const quick = document.getElementById('coverQuick');
+      if (quick) quick.addEventListener('click', (e) => {
+        e.stopPropagation();
+        closeIntroCover();
+        if (typeof startEmergencyMode === 'function') startEmergencyMode();
+      });
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !introCoverClosed) closeIntroCover(); });
+    })();
     const DEFAULT_KAKAO_KEY = '560058eeac56bf51018986bbd66d431c';
     // 관리자 모드 비밀번호: 저장소에는 salt를 붙여 SHA-256으로 만든 해시만 둔다.
     // 평문 비밀번호는 금고(vault)의 GEUPDDONG_ADMIN 항목에만 있다.
