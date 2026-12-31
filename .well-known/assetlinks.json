@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.daonsoft.geupddong",
+      "sha256_cert_fingerprints": [
+        "9E:51:8F:29:8C:F1:38:51:75:92:3F:4B:CD:3D:0A:B6:B7:5E:E9:27:E8:10:1C:12:55:20:1D:39:33:8C:CD:22"
+      ]
+    }
+  }
+]
