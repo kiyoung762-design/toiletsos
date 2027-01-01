@@ -137,6 +137,29 @@
     .today[hidden] { display: none; }
     .today b { color: #1d4ed8; font-size: 11.5px; font-weight: 900; }
 
+    /* ───────────────── 쿠팡 파트너스(AF1925764) 한 줄 배너 ─────────────────
+       헤더 바로 아래 한 줄 띠 — 지도·버튼을 가리지 않는 일반 흐름(shrink-0).
+       공정위 대가성 문구를 늘 함께 보이고, ✕ 로 그날 하루 닫을 수 있다.
+       쿠팡 이미지·iframe 은 쓰지 않고 변형도 하지 않는다. */
+    .cp-bar { flex: none; background: #fff8f0; border-bottom: 1px solid #ffe1c2; }
+    .cp-bar[hidden] { display: none; }
+    .cp-row { display: flex; align-items: center; gap: 4px; padding: 5px 8px 3px 10px; }
+    .cp-link { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 6px; height: 28px;
+      text-decoration: none; color: #1f2937; -webkit-tap-highlight-color: transparent; }
+    .cp-link:active { opacity: .7; }
+    .cp-tag { flex: none; font-size: 9px; font-weight: 800; letter-spacing: .1px; line-height: 1.5;
+      color: #9a4a12; background: #ffe8d1; border: 1px solid #ffc897; border-radius: 5px; padding: 1px 5px; white-space: nowrap; }
+    .cp-ic { flex: none; font-size: 13px; line-height: 1; }
+    .cp-label { flex: 0 1 auto; min-width: 0; font-size: 12px; font-weight: 800; letter-spacing: -.2px; color: #1f2937;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .cp-cta { flex: none; margin-left: auto; font-size: 11px; font-weight: 900; letter-spacing: -.2px; color: #c21824;
+      background: #ffffff; border: 1px solid #f6c9bd; border-radius: 8px; padding: 3px 8px; white-space: nowrap; }
+    .cp-x { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+      background: #fff1e2; border: 1px solid #ffe1c2; color: #9a7a58; font-size: 11px; line-height: 1; }
+    .cp-x:active { transform: scale(.93); }
+    .cp-note { margin: 0; padding: 0 10px 4px; font-size: 9px; font-weight: 400; line-height: 1.35; letter-spacing: -.1px;
+      color: #94a3b8; word-break: keep-all; }
+
     /* 🎯 내 위치 버튼 — 따라가기(followMe) 켜짐 표시 */
     @keyframes followRingPulse {
       0%, 100% { box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.32), 0 4px 12px rgba(37, 99, 235, 0.28); }
@@ -301,6 +324,22 @@
   <!-- 👀 오늘 방문자 수 — 아래 번호(오늘) 카운터를 그대로 보여 준다 -->
   <div class="visit-strip shrink-0">
     <span class="today" id="todayVisitors" hidden aria-live="polite" title="오늘 이 앱을 찾은 방문자 수">👀 오늘 방문자 <b id="todayCount">0</b>명</span>
+  </div>
+
+  <!-- 🛒 쿠팡 파트너스(AF1925764) 한 줄 배너 — 로켓배송·오늘의 특가 인기템 전 품목.
+       헤더 아래 일반 흐름이라 지도·버튼을 가리지 않는다. ✕ 로 그날 하루 닫을 수 있고,
+       공정위 대가성 문구를 늘 함께 보인다. 링크는 누를 때만 쿠팡으로 이동한다. -->
+  <div id="cpBar" class="cp-bar" role="complementary" aria-label="광고 · 쿠팡 파트너스" hidden>
+    <div class="cp-row">
+      <a class="cp-link" id="cpLink" href="https://link.coupang.com/re/AFFSRP?pageKey=%EB%A1%9C%EC%BC%93%EB%B0%B0%EC%86%A1&amp;lptag=AF1925764" target="_blank" rel="noopener sponsored" data-coupang="AF1925764">
+        <span class="cp-tag">파트너스 활동</span>
+        <span class="cp-ic" aria-hidden="true">🚀</span>
+        <span class="cp-label">로켓배송 · 오늘의 특가 인기템</span>
+        <span class="cp-cta">쿠팡에서 보기 ›</span>
+      </a>
+      <button type="button" class="cp-x" id="cpClose" onclick="dismissCoupangBar(event)" aria-label="쿠팡 배너 닫기" title="오늘 하루 이 배너 숨기기">✕</button>
+    </div>
+    <p class="cp-note" id="cpNote">이 포스팅은 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.</p>
   </div>
 
   <!-- 카카오톡·네이버 등 인앱 브라우저: GPS가 막히는 환경이라 바로 대안을 준다 -->
@@ -6860,10 +6899,37 @@
       el.classList.toggle('flex', !!on);
     }
 
+    // =========================================================================
+    // 쿠팡 파트너스(AF1925764) 한 줄 배너 — ✕ 로 그날 하루만 닫는다
+    // =========================================================================
+    var COUPANG_OFF_KEY = 'geupddong_coupang_off';
+    function coupangToday() {
+      var d = new Date();
+      var m = String(d.getMonth() + 1); if (m.length < 2) m = '0' + m;
+      var day = String(d.getDate()); if (day.length < 2) day = '0' + day;
+      return d.getFullYear() + '-' + m + '-' + day;
+    }
+    function initCoupangBar() {
+      var bar = document.getElementById('cpBar');
+      if (!bar) return;
+      var off = '';
+      try { off = localStorage.getItem(COUPANG_OFF_KEY) || ''; } catch (e) {}
+      if (off && off === coupangToday()) { bar.hidden = true; return; }
+      bar.hidden = false;
+    }
+    function dismissCoupangBar(ev) {
+      if (ev) { try { ev.preventDefault(); ev.stopPropagation(); } catch (e) {} }
+      var bar = document.getElementById('cpBar');
+      if (bar) bar.hidden = true;
+      try { localStorage.setItem(COUPANG_OFF_KEY, coupangToday()); } catch (e) {}
+    }
+
     // 화면 리사이즈 및 초기 구동
     window.addEventListener('resize', () => syncViewportHeightForInAppBrowser(true));
     window.onload = function () {
       syncViewportHeightForInAppBrowser(false);
+      // 쿠팡 한 줄 배너 — 오늘 이미 닫았으면 숨긴 채로 둔다
+      initCoupangBar();
       // 방문 수는 앱 화면과 상관없이 조용히 한 번 센다 (실패해도 그대로 진행)
       countVisitAndRenderStats();
       // 오버라이드를 먼저 받아야 숨긴 화장실이 첫 화면부터 빠진다 (실패해도 그대로 진행)
